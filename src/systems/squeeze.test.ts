@@ -85,6 +85,7 @@ describe('a Bunny that outgrew the hallway', () => {
       for (const seed of ['squeeze-a', 'squeeze-b', 'squeeze-c', 'squeeze-d', 'squeeze-e', 'squeeze-f']) {
         expect(rollsOut(seed, radius), seed).toEqual([]);
       }
-    });
+      // Six full world builds and path searches: ~6 s on a CI runner, past Vitest's 5 s default.
+    }, 30_000);
   }
 });
