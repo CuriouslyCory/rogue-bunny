@@ -26,7 +26,7 @@ cd "$(dirname "$0")/.."
 export VITE_E2E="${VITE_E2E:-submit}"
 export VITE_API_ORIGIN="${VITE_API_ORIGIN:-http://localhost:5173}"
 VITE_API_ORIGIN="${VITE_API_ORIGIN%/}"
-app_id=com.curiouslycory.dustbunny
+app_id=com.curiouslycory.roguebunny
 
 echo "▸ E2E build (VITE_E2E=$VITE_E2E, API $VITE_API_ORIGIN)"
 pnpm -s cap:build

@@ -1,4 +1,4 @@
-package com.curiouslycory.dustbunny;
+package com.curiouslycory.roguebunny;
 
 import com.getcapacitor.BridgeActivity;
 

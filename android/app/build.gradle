@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.curiouslycory.dustbunny"
+    namespace = "com.curiouslycory.roguebunny"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.curiouslycory.dustbunny"
+        applicationId "com.curiouslycory.roguebunny"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

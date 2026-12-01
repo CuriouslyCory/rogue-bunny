@@ -60,7 +60,7 @@ export function authOptions(env: Env = process.env): BetterAuthOptions {
     ...(enabled.includes('discord') ? { discord: credentials('discord') } : {}),
   };
   return {
-    appName: 'Dust Bunny',
+    appName: 'Dust Bunny: Gone Rogue',
     secret: env.BETTER_AUTH_SECRET,
     basePath: '/api/auth',
     baseURL: {

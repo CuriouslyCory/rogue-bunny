@@ -80,8 +80,8 @@ function logo(): HTMLElement {
         return s;
       }),
     );
-  const el = h('h1', { className: 'logo' }, word('Dust', 'logo-dust', 0), word('Bunny', 'logo-bunny', 4));
-  el.setAttribute('aria-label', 'Dust Bunny');
+  const el = h('h1', { className: 'logo' }, word('Dust', 'logo-dust', 0), word('Bunny', 'logo-bunny', 4), word('Gone Rogue', 'logo-sub', 9));
+  el.setAttribute('aria-label', 'Dust Bunny: Gone Rogue');
   return el;
 }
 
