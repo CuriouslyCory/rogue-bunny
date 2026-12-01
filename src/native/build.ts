@@ -4,7 +4,7 @@
  */
 
 /** The deployed site: the API the apps call unless VITE_API_ORIGIN says otherwise. */
-export const PRODUCTION_ORIGIN = 'https://rogue-bunny.vercel.app';
+export const PRODUCTION_ORIGIN = 'https://dustbunny-rogue.curiouslycory.com';
 
 /** Dust Bunny's production API (this game's predecessor). It holds real accounts and scores, so E2E builds must never call it. */
 export const DUST_BUNNY_ORIGIN = 'https://dustbunny.curiouslycory.com';
