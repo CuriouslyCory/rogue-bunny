@@ -12,8 +12,8 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const e2e = Boolean(process.env.VITE_E2E);
 
 const config: CapacitorConfig = {
-  appId: 'com.curiouslycory.dustbunny',
-  appName: 'Dust Bunny',
+  appId: 'com.curiouslycory.roguebunny',
+  appName: 'Dust Bunny: Gone Rogue',
   webDir: 'dist-native',
   backgroundColor: '#3b2a22',
   ...(e2e ? { server: { cleartext: true } } : {}),

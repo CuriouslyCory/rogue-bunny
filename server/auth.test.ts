@@ -12,15 +12,15 @@ describe('auth config', () => {
   it('allows the canonical and Vercel hosts, and loopback only outside production', () => {
     const vercel = {
       BETTER_AUTH_URL: 'https://dustbunny.example/',
-      VERCEL_PROJECT_PRODUCTION_URL: 'dust-bunny.vercel.app',
-      VERCEL_BRANCH_URL: 'dust-bunny-git-feat-x.vercel.app',
-      VERCEL_URL: 'dust-bunny-abc123.vercel.app',
+      VERCEL_PROJECT_PRODUCTION_URL: 'rogue-bunny.vercel.app',
+      VERCEL_BRANCH_URL: 'rogue-bunny-git-feat-x.vercel.app',
+      VERCEL_URL: 'rogue-bunny-abc123.vercel.app',
     };
     expect(allowedHosts({ ...vercel, VERCEL_ENV: 'production' })).toEqual([
       'dustbunny.example',
-      'dust-bunny.vercel.app',
-      'dust-bunny-git-feat-x.vercel.app',
-      'dust-bunny-abc123.vercel.app',
+      'rogue-bunny.vercel.app',
+      'rogue-bunny-git-feat-x.vercel.app',
+      'rogue-bunny-abc123.vercel.app',
     ]);
     expect(allowedHosts({ ...vercel, VERCEL_ENV: 'preview' })).toContain('localhost:*');
     expect(allowedHosts({})).toEqual(['localhost:*', '127.0.0.1:*']);

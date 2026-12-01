@@ -4,7 +4,7 @@
  */
 
 /** The deployed site: the API the apps call unless VITE_API_ORIGIN says otherwise. */
-export const PRODUCTION_ORIGIN = 'https://dustbunny.curiouslycory.com';
+export const PRODUCTION_ORIGIN = 'https://rogue-bunny.vercel.app';
 
 /** Marker prefix of the E2E build's console lines and status line (src/e2e/index.ts). */
 export const E2E_MARKER = '[e2e]';

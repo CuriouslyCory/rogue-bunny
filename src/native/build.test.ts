@@ -22,7 +22,7 @@ describe('resolveApiOrigin', () => {
     expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit', apiOrigin: `${PRODUCTION_ORIGIN}/` })).toThrow(/production API/);
     expect(() => resolveApiOrigin({ mode: 'production', command: 'build', e2e: '1', vercelEnv: 'production' })).toThrow(/production API/);
     expect(() =>
-      resolveApiOrigin({ mode: 'native', command: 'build', e2e: '1', apiOrigin: 'https://dust-bunny.vercel.app', vercelProductionUrl: 'dust-bunny.vercel.app' }),
+      resolveApiOrigin({ mode: 'native', command: 'build', e2e: '1', apiOrigin: 'https://rogue-bunny.example', vercelProductionUrl: 'rogue-bunny.example' }),
     ).toThrow(/production API/);
   });
 

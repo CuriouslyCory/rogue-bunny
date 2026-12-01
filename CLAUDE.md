@@ -1,4 +1,4 @@
-# Dust Bunny
+# Dust Bunny: Gone Rogue
 
 A three.js roguelike where the player is a dust bunny that grows by absorbing floor debris while avoiding cleaning hazards. Built with Vite + TypeScript, deployed as a static site (plus optional serverless API) on Vercel.
 
@@ -16,7 +16,7 @@ Read `docs/architecture.md` first. It covers the module map, game loop, events, 
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `CuriouslyCory/dust-bunny`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `CuriouslyCory/rogue-bunny`, managed with the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

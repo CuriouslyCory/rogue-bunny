@@ -128,6 +128,19 @@
   color: #fff3df;
 }
 
+/* Subtitle line ("Gone Rogue"): its own row under "Dust Bunny", smaller. */
+.logo-sub {
+  flex-basis: 100%;
+  justify-content: center;
+  margin-top: 0.12em;
+  font-size: 0.5em;
+  white-space: pre;
+}
+
+.logo-sub .logo-letter {
+  color: var(--honey);
+}
+
 @keyframes letter-bob {
   0%,
   100% {
