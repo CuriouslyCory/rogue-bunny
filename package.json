@@ -1,0 +1,41 @@
+{
+  "name": "dust-bunny",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && tsc -p tsconfig.api.json && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.api.json",
+    "sim": "tsx scripts/sim.ts",
+    "cap:build": "vite build --mode native",
+    "cap:sync": "pnpm cap:build && cap sync",
+    "cap:check": "tsx scripts/capCheck.ts",
+    "cap:ios:test": "scripts/cap-test.sh ios",
+    "cap:android:test": "scripts/cap-test.sh android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@capacitor/ios": "^8.6.0",
+    "@vercel/functions": "^3.10.1",
+    "better-auth": "1.7.12",
+    "pg": "^8.23.1",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0",
+    "@fontsource/fredoka": "^5.3.0",
+    "@fontsource/nunito": "^5.3.0",
+    "@types/node": "^26.6.5",
+    "@types/pg": "^8.23.1",
+    "@types/three": "^0.186.0",
+    "happy-dom": "^21.0.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5"
+  }
+}

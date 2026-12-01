@@ -1,0 +1,4113 @@
+{
+  "units": "cm (models with a \"units\" field: that unit)",
+  "up": "+Y",
+  "forward": "+Z",
+  "origin": "bottom centre at floor contact (broom: top of handle)",
+  "models": [
+    {
+      "triangles": 1456,
+      "footprintRadius": 18.3,
+      "height": 9.7,
+      "minY": 0.0,
+      "maxY": 9.7,
+      "sizeX": 34.5,
+      "sizeZ": 33.9,
+      "id": "roomba",
+      "file": "models/roomba.glb",
+      "bytes": 51728,
+      "notes": "side_brush node spins about its local Y (up) axis.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "side_brush": {
+          "pivot": [
+            7.71,
+            0.6,
+            9.19
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 688,
+      "footprintRadius": 22.6,
+      "height": 10.2,
+      "minY": -0.0,
+      "maxY": 10.2,
+      "sizeX": 13.8,
+      "sizeZ": 25.7,
+      "id": "lint_roller",
+      "file": "models/lint_roller.glb",
+      "bytes": 26164,
+      "notes": "Roller axis along X. drum node pivots on the roller axis at y = 3 cm; spin it about local X while rolling along Z.",
+      "nodes": {
+        "drum": {
+          "pivot": [
+            0.0,
+            3.0,
+            0.0
+          ]
+        },
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 424,
+      "footprintRadius": 47.7,
+      "height": 114.7,
+      "minY": -113.0,
+      "maxY": 1.7,
+      "sizeX": 36.0,
+      "sizeZ": 45.9,
+      "id": "broom",
+      "file": "models/broom.glb",
+      "bytes": 16036,
+      "notes": "Origin is the sweep pivot at the TOP of the handle; the floor is at y = -113. The head rests on the floor 40 cm forward (+Z). Rotate about Y through the origin to sweep.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 708,
+      "footprintRadius": 8.5,
+      "height": 24.5,
+      "minY": 0.0,
+      "maxY": 24.5,
+      "sizeX": 10.2,
+      "sizeZ": 13.6,
+      "id": "spray_bottle",
+      "file": "models/spray_bottle.glb",
+      "bytes": 25648,
+      "notes": "Nozzle points +Z; spray emits from about (0, 21.8, 8.5) in model space.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1224,
+      "footprintRadius": 14.2,
+      "height": 47.6,
+      "minY": 0.0,
+      "maxY": 47.6,
+      "sizeX": 28.2,
+      "sizeZ": 28.2,
+      "id": "mop",
+      "file": "models/mop.glb",
+      "bytes": 56572,
+      "notes": "Head footprint radius ~15 cm; stub handle leans back.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1116,
+      "footprintRadius": 27.5,
+      "height": 109.5,
+      "minY": 0.0,
+      "maxY": 109.5,
+      "sizeX": 30.8,
+      "sizeZ": 46.0,
+      "id": "upright_vacuum",
+      "file": "models/upright_vacuum.glb",
+      "bytes": 44296,
+      "notes": "Intake slot on the front of the base (+Z).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 2766,
+      "footprintRadius": 35.1,
+      "height": 20.4,
+      "minY": 0.0,
+      "maxY": 20.4,
+      "sizeX": 64.6,
+      "sizeZ": 69.4,
+      "id": "robovac_9000",
+      "file": "models/robovac_9000.glb",
+      "bytes": 98472,
+      "notes": "Boss. brush_l / brush_r nodes spin about local Y. Red visor eye uses an emissive material.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "brush_l": {
+          "pivot": [
+            -17.09,
+            1.0,
+            15.39
+          ]
+        },
+        "brush_r": {
+          "pivot": [
+            17.09,
+            1.0,
+            15.39
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1192,
+      "footprintRadius": 108.1,
+      "height": 85.0,
+      "minY": 0.0,
+      "maxY": 85.0,
+      "sizeX": 200.0,
+      "sizeZ": 90.0,
+      "id": "couch",
+      "file": "models/couch.glb",
+      "bytes": 37260,
+      "notes": "Skirt gap 6 cm under the frame (Bunny can slip under).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 760,
+      "footprintRadius": 60.2,
+      "height": 85.0,
+      "minY": 0.0,
+      "maxY": 85.0,
+      "sizeX": 90.0,
+      "sizeZ": 85.0,
+      "id": "armchair",
+      "file": "models/armchair.glb",
+      "bytes": 25476,
+      "notes": "Skirt gap 9 cm under the frame.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 252,
+      "footprintRadius": 62.3,
+      "height": 42.0,
+      "minY": 0.0,
+      "maxY": 42.0,
+      "sizeX": 110.0,
+      "sizeZ": 60.0,
+      "id": "coffee_table",
+      "file": "models/coffee_table.glb",
+      "bytes": 9448,
+      "notes": "Open underneath: 38 cm clearance below the top (no shelf or apron, so a Bunny under 38 cm can roll under).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1288,
+      "footprintRadius": 42.5,
+      "height": 180.0,
+      "minY": 0.0,
+      "maxY": 180.0,
+      "sizeX": 80.0,
+      "sizeZ": 30.0,
+      "id": "bookshelf",
+      "file": "models/bookshelf.glb",
+      "bytes": 71800,
+      "notes": "Open front faces +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1004,
+      "footprintRadius": 129.4,
+      "height": 105.0,
+      "minY": 0.0,
+      "maxY": 105.0,
+      "sizeX": 160.0,
+      "sizeZ": 205.0,
+      "id": "bed",
+      "file": "models/bed.glb",
+      "bytes": 33636,
+      "notes": "Foot of the bed faces +Z; 24 cm clearance underneath. Footprint 160 x 205 including head- and footboard.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 284,
+      "footprintRadius": 91.4,
+      "height": 75.0,
+      "minY": 0.0,
+      "maxY": 75.0,
+      "sizeX": 160.0,
+      "sizeZ": 90.0,
+      "id": "dining_table",
+      "file": "models/dining_table.glb",
+      "bytes": 10340,
+      "notes": "Open underneath (71 cm clearance below the top; legs 6 x 6 cm, 6 cm in from the edges).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 536,
+      "footprintRadius": 33.2,
+      "height": 90.0,
+      "minY": 0.0,
+      "maxY": 90.0,
+      "sizeX": 45.0,
+      "sizeZ": 46.0,
+      "id": "chair",
+      "file": "models/chair.glb",
+      "bytes": 18880,
+      "notes": "Seat faces +Z (backrest at -Z).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 412,
+      "footprintRadius": 68.2,
+      "height": 90.5,
+      "minY": 0.0,
+      "maxY": 90.5,
+      "sizeX": 122.0,
+      "sizeZ": 62.0,
+      "id": "kitchen_counter",
+      "file": "models/kitchen_counter.glb",
+      "bytes": 19280,
+      "notes": "Cabinet doors face +Z; worktop at 90 cm.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 488,
+      "footprintRadius": 49.6,
+      "height": 180.0,
+      "minY": 0.0,
+      "maxY": 180.0,
+      "sizeX": 75.0,
+      "sizeZ": 72.2,
+      "id": "fridge",
+      "file": "models/fridge.glb",
+      "bytes": 22792,
+      "notes": "Doors face +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 944,
+      "footprintRadius": 39.6,
+      "height": 79.0,
+      "minY": 0.0,
+      "maxY": 79.0,
+      "sizeX": 42.0,
+      "sizeZ": 67.7,
+      "id": "toilet",
+      "file": "models/toilet.glb",
+      "bytes": 27580,
+      "notes": "Bowl faces +Z, tank at the back (-Z).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 960,
+      "footprintRadius": 91.9,
+      "height": 64.3,
+      "minY": 0.0,
+      "maxY": 64.3,
+      "sizeX": 170.0,
+      "sizeZ": 75.0,
+      "id": "bathtub",
+      "file": "models/bathtub.glb",
+      "bytes": 34808,
+      "notes": "Long axis along X; tap end at +X. Includes a rubber duck.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 604,
+      "footprintRadius": 124.0,
+      "height": 1.3,
+      "minY": 0.0,
+      "maxY": 1.3,
+      "sizeX": 213.0,
+      "sizeZ": 140.0,
+      "id": "rug",
+      "file": "models/rug.glb",
+      "bytes": 30700,
+      "notes": "Flat (about 1 cm). Fringe along the X ends.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1364,
+      "footprintRadius": 27.0,
+      "height": 48.0,
+      "minY": 0.0,
+      "maxY": 48.0,
+      "sizeX": 51.2,
+      "sizeZ": 51.2,
+      "id": "laundry_basket",
+      "file": "models/laundry_basket.glb",
+      "bytes": 41972,
+      "notes": "Round wicker basket with clothes piled in.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 772,
+      "footprintRadius": 14.6,
+      "height": 11.3,
+      "minY": -0.2,
+      "maxY": 11.1,
+      "sizeX": 10.0,
+      "sizeZ": 28.7,
+      "id": "shoe",
+      "file": "models/shoe.glb",
+      "bytes": 24400,
+      "notes": "Sneaker, toe points +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 548,
+      "footprintRadius": 16.7,
+      "height": 2.8,
+      "minY": -0.2,
+      "maxY": 2.6,
+      "sizeX": 23.2,
+      "sizeZ": 25.2,
+      "id": "sock",
+      "file": "models/sock.glb",
+      "bytes": 16956,
+      "notes": "Lying flat, L-shaped.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 1383,
+      "footprintRadius": 13.4,
+      "height": 7.8,
+      "minY": 0.0,
+      "maxY": 7.8,
+      "sizeX": 26.4,
+      "sizeZ": 10.8,
+      "id": "slipper",
+      "file": "models/slipper.glb",
+      "bytes": 31096,
+      "notes": "Right house slipper, used for both feet. Toe along +X like the recipe (not +Z). Thick rounded sole, padded plush toe box over the front half with a fluffy rolled trim and a pom, open heel. The plush upper is the largest material (the one a GLB_TINTED id takes the instance colour on).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 564,
+      "footprintRadius": 6.6,
+      "height": 4.8,
+      "minY": 0.0,
+      "maxY": 4.8,
+      "sizeX": 6.4,
+      "sizeZ": 12.3,
+      "id": "toy_car",
+      "file": "models/toy_car.glb",
+      "bytes": 25160,
+      "notes": "Front faces +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 156,
+      "footprintRadius": 13.7,
+      "height": 3.1,
+      "minY": 0.0,
+      "maxY": 3.1,
+      "sizeX": 15.1,
+      "sizeZ": 23.0,
+      "id": "book",
+      "file": "models/book.glb",
+      "bytes": 8048,
+      "notes": "Lying flat, spine on -X.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 380,
+      "footprintRadius": 9.3,
+      "height": 2.2,
+      "minY": 0.0,
+      "maxY": 2.2,
+      "sizeX": 5.0,
+      "sizeZ": 18.2,
+      "id": "tv_remote",
+      "file": "models/tv_remote.glb",
+      "bytes": 19208,
+      "notes": "IR end points +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 1496,
+      "footprintRadius": 55.2,
+      "height": 31.4,
+      "minY": 0.0,
+      "maxY": 31.4,
+      "sizeX": 91.0,
+      "sizeZ": 106.5,
+      "id": "robo_mower",
+      "file": "models/robo_mower.glb",
+      "bytes": 55012,
+      "notes": "Robotic lawn mower, front +Z. blade node spins about its local Y axis (pivot under the centre).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "blade": {
+          "pivot": [
+            0.0,
+            2.2,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1416,
+      "footprintRadius": 65.4,
+      "height": 98.6,
+      "minY": 0.3,
+      "maxY": 98.9,
+      "sizeX": 78.2,
+      "sizeZ": 98.9,
+      "id": "lawn_mower",
+      "file": "models/lawn_mower.glb",
+      "bytes": 53208,
+      "notes": "Unmanned red push mower; deck centred on the origin, front +Z, handle and grass bag rise towards -Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 916,
+      "footprintRadius": 45.1,
+      "height": 40.0,
+      "minY": 0.0,
+      "maxY": 40.0,
+      "sizeX": 41.0,
+      "sizeZ": 87.7,
+      "id": "leaf_blower",
+      "file": "models/leaf_blower.glb",
+      "bytes": 37820,
+      "notes": "Orange backpack leaf blower set down on the ground; the blower tube runs along the floor to the nozzle at about (0, 4.5, 45) in model space, blowing +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 652,
+      "footprintRadius": 44.5,
+      "height": 69.5,
+      "minY": -0.0,
+      "maxY": 69.5,
+      "sizeX": 77.7,
+      "sizeZ": 68.0,
+      "id": "sprinkler",
+      "file": "models/sprinkler.glb",
+      "bytes": 30872,
+      "notes": "Impact sprinkler on a tripod. head node turns about the vertical axis through the origin; nozzle points +Z with its tip at about (0, 62.9, 13.7) in model space (head at rest).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "head": {
+          "pivot": [
+            0.0,
+            50.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 3034,
+      "footprintRadius": 177.5,
+      "height": 228.5,
+      "minY": -0.5,
+      "maxY": 228.0,
+      "sizeX": 223.0,
+      "sizeZ": 309.7,
+      "id": "street_sweeper",
+      "file": "models/street_sweeper.glb",
+      "bytes": 120756,
+      "notes": "Boss. Municipal street sweeper, front +Z. brush_l / brush_r nodes spin about local Y. Rooftop beacon and headlights use emissive materials.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "brush_l": {
+          "pivot": [
+            -75.0,
+            5.0,
+            120.0
+          ]
+        },
+        "brush_r": {
+          "pivot": [
+            75.0,
+            5.0,
+            120.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1746,
+      "footprintRadius": 640.3,
+      "height": 778.0,
+      "minY": 0.0,
+      "maxY": 778.0,
+      "sizeX": 1000.0,
+      "sizeZ": 800.0,
+      "id": "house_a",
+      "file": "models/house_a.glb",
+      "bytes": 101120,
+      "notes": "Two-storey gable house, ridge along X. Fills the 1000 x 800 footprint exactly; front door centred on +Z with a step.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1458,
+      "footprintRadius": 721.1,
+      "height": 548.0,
+      "minY": 0.0,
+      "maxY": 548.0,
+      "sizeX": 1200.0,
+      "sizeZ": 800.0,
+      "id": "house_b",
+      "file": "models/house_b.glb",
+      "bytes": 84024,
+      "notes": "Single-storey bungalow, ridge along X. Fills the 1200 x 800 footprint exactly; garage door on the +X half of the +Z face, front door (with step) on the -X half.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1732,
+      "footprintRadius": 636.4,
+      "height": 800.0,
+      "minY": 0.0,
+      "maxY": 800.0,
+      "sizeX": 900.0,
+      "sizeZ": 900.0,
+      "id": "house_c",
+      "file": "models/house_c.glb",
+      "bytes": 97716,
+      "notes": "Brick two-storey with a pyramid roof. Fills the 900 x 900 footprint exactly; front door centred on +Z under a white portico.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1100,
+      "footprintRadius": 257.1,
+      "height": 799.0,
+      "minY": 0.0,
+      "maxY": 799.0,
+      "sizeX": 477.2,
+      "sizeZ": 494.0,
+      "id": "tree_oak",
+      "file": "models/tree_oak.glb",
+      "bytes": 25208,
+      "notes": "Collision is the trunk only (radius 25 at the base); the lumpy canopy spreads to about r = 260.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 278,
+      "footprintRadius": 180.0,
+      "height": 900.0,
+      "minY": 0.0,
+      "maxY": 900.0,
+      "sizeX": 360.0,
+      "sizeZ": 360.0,
+      "id": "tree_pine",
+      "file": "models/tree_pine.glb",
+      "bytes": 10684,
+      "notes": "Collision is the trunk only (radius 20 at the base); stacked-cone canopy spreads to r = 180.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1332,
+      "footprintRadius": 216.2,
+      "height": 153.2,
+      "minY": -4.0,
+      "maxY": 149.2,
+      "sizeX": 180.6,
+      "sizeZ": 403.0,
+      "id": "car",
+      "file": "models/car.glb",
+      "bytes": 54976,
+      "notes": "Compact hatchback, front +Z. car_paint (light neutral) is the largest material and is tinted per instance.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 376,
+      "footprintRadius": 35.8,
+      "height": 120.0,
+      "minY": 0.0,
+      "maxY": 120.0,
+      "sizeX": 20.5,
+      "sizeZ": 48.8,
+      "id": "mailbox",
+      "file": "models/mailbox.glb",
+      "bytes": 17856,
+      "notes": "Wooden post with a rounded US-style mailbox; door faces +Z, red flag on the +X side.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 368,
+      "footprintRadius": 47.4,
+      "height": 104.7,
+      "minY": 0.0,
+      "maxY": 104.7,
+      "sizeX": 60.0,
+      "sizeZ": 75.0,
+      "id": "trash_can",
+      "file": "models/trash_can.glb",
+      "bytes": 19740,
+      "notes": "Green wheelie bin; lid hinges at the back (-Z) where the two wheels and the handle are.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 1436,
+      "footprintRadius": 90.1,
+      "height": 99.1,
+      "minY": 0.0,
+      "maxY": 99.1,
+      "sizeX": 56.0,
+      "sizeZ": 178.7,
+      "id": "bicycle",
+      "file": "models/bicycle.glb",
+      "bytes": 60636,
+      "notes": "Upright on its kickstand, front wheel +Z. bike_frame (light neutral) is the largest material and is tinted per instance.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 912,
+      "footprintRadius": 8.9,
+      "height": 40.7,
+      "minY": 0.0,
+      "maxY": 40.7,
+      "sizeX": 17.7,
+      "sizeZ": 17.7,
+      "id": "garden_gnome",
+      "file": "models/garden_gnome.glb",
+      "bytes": 35836,
+      "notes": "Red pointy hat, white beard, blue coat; faces +Z on a small stone base.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 1102,
+      "footprintRadius": 20.5,
+      "height": 75.0,
+      "minY": 0.0,
+      "maxY": 75.0,
+      "sizeX": 39.6,
+      "sizeZ": 35.4,
+      "id": "fire_hydrant",
+      "file": "models/fire_hydrant.glb",
+      "bytes": 36508,
+      "notes": "Red hydrant with silver caps: pumper cap faces +Z, hose caps on +/-X.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 1504,
+      "footprintRadius": 93.0,
+      "height": 139.0,
+      "minY": 0.4,
+      "maxY": 139.4,
+      "sizeX": 95.0,
+      "sizeZ": 154.0,
+      "id": "floor_scrubber",
+      "file": "models/floor_scrubber.glb",
+      "bytes": 62408,
+      "notes": "Ride-on sidewalk scrubber, front +Z. brush node (scrub disc under the front) spins about its local Y axis. Orange roof beacon and headlights are emissive.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "brush": {
+          "pivot": [
+            0.0,
+            5.0,
+            38.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1236,
+      "footprintRadius": 55.1,
+      "height": 106.8,
+      "minY": 0.0,
+      "maxY": 106.8,
+      "sizeX": 69.8,
+      "sizeZ": 89.3,
+      "id": "pressure_washer",
+      "file": "models/pressure_washer.glb",
+      "bytes": 56388,
+      "notes": "Wheeled gas pressure washer cart. head node turns about the vertical axis through the origin; the spray wand points +Z with its nozzle tip at about (0, 92.8, 45) in model space (head at rest). Hose runs from the pump to the swivel post.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "head": {
+          "pivot": [
+            0.0,
+            90.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 3196,
+      "footprintRadius": 369.0,
+      "height": 286.0,
+      "minY": 0.0,
+      "maxY": 286.0,
+      "sizeX": 263.0,
+      "sizeZ": 691.7,
+      "id": "street_flusher",
+      "file": "models/street_flusher.glb",
+      "bytes": 118600,
+      "notes": "Municipal street-flusher water truck, front +Z: white and blue tank body, cab at the front, spray bar with seven nozzles across the front bumper (bar at y = 38, z = 346; nozzles aim forward-down from z = 350). Amber light bar and headlights are emissive.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1752,
+      "footprintRadius": 93.0,
+      "height": 160.5,
+      "minY": 0.0,
+      "maxY": 160.5,
+      "sizeX": 87.8,
+      "sizeZ": 174.6,
+      "id": "litter_vacuum",
+      "file": "models/litter_vacuum.glb",
+      "bytes": 70340,
+      "notes": "Electric litter-vacuum cart (Glutton style), front +Z: green and white cart with a big ribbed intake hose arcing forward and down to a nozzle on the ground; the nozzle is centred at about (0, 5, 78) in model space with its mouth lip at z = 88.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 3316,
+      "footprintRadius": 481.0,
+      "height": 381.0,
+      "minY": 0.0,
+      "maxY": 381.0,
+      "sizeX": 273.0,
+      "sizeZ": 924.4,
+      "id": "garbage_truck",
+      "file": "models/garbage_truck.glb",
+      "bytes": 137832,
+      "notes": "Boss. Rear-loader garbage truck, cab +Z, compactor at -Z. brush_l / brush_r nodes (gutter brushes under the front bumper corners) spin about local Y. Amber roof beacons and headlights are emissive.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "brush_l": {
+          "pivot": [
+            -100.0,
+            5.0,
+            428.0
+          ]
+        },
+        "brush_r": {
+          "pivot": [
+            100.0,
+            5.0,
+            428.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1692,
+      "footprintRadius": 1697.1,
+      "height": 6000.0,
+      "minY": 0.0,
+      "maxY": 6000.0,
+      "sizeX": 2400.0,
+      "sizeZ": 2400.0,
+      "id": "building_office",
+      "file": "models/building_office.glb",
+      "bytes": 88256,
+      "notes": "Glass-and-steel office tower. Fills the 2400 x 2400 footprint exactly; banded teal curtain wall, recessed glass lobby behind a steel colonnade with a revolving door and canopy centred on +Z, mechanical plant on the roof.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 2136,
+      "footprintRadius": 1414.2,
+      "height": 9500.0,
+      "minY": 0.0,
+      "maxY": 9500.0,
+      "sizeX": 2000.0,
+      "sizeZ": 2000.0,
+      "id": "building_tower",
+      "file": "models/building_tower.glb",
+      "bytes": 117692,
+      "notes": "Slim glass skyscraper. Fills the 2000 x 2000 footprint exactly; granite podium with a recessed lobby (entrance centred on +Z), vertical-pier curtain wall, three setbacks under a pyramid crown topped at 9000 cm, then an antenna with a red beacon (emissive) to 9500 cm.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 3752,
+      "footprintRadius": 1280.6,
+      "height": 3200.0,
+      "minY": 0.0,
+      "maxY": 3200.0,
+      "sizeX": 2000.0,
+      "sizeZ": 1600.0,
+      "id": "building_apartment",
+      "file": "models/building_apartment.glb",
+      "bytes": 202176,
+      "notes": "Five-storey brick apartment block. Fills the 2000 x 1600 footprint exactly; stoop in a recessed entry centred on +Z, fire escape in a recessed bay on the +X side, wooden water tank on the roof reaching 3200 cm.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1920,
+      "footprintRadius": 1389.2,
+      "height": 1200.0,
+      "minY": 0.0,
+      "maxY": 1200.0,
+      "sizeX": 2400.0,
+      "sizeZ": 1400.0,
+      "id": "building_shops",
+      "file": "models/building_shops.glb",
+      "bytes": 109348,
+      "notes": "Two-storey shop row. Fills the 2400 x 1400 footprint exactly; three shopfronts on +Z recessed 120 cm under red / green / blue striped awnings that reach the edge, flat roof behind a parapet.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 3790,
+      "footprintRadius": 1486.6,
+      "height": 2000.0,
+      "minY": 0.0,
+      "maxY": 2000.0,
+      "sizeX": 2200.0,
+      "sizeZ": 2000.0,
+      "id": "building_brick",
+      "file": "models/building_brick.glb",
+      "bytes": 175260,
+      "notes": "Old four-storey brick warehouse / loft. Fills the 2200 x 2000 footprint exactly; arched windows, two arched loading doors and a central entrance on +Z, corbelled cornice and parapet.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "furniture"
+    },
+    {
+      "triangles": 1600,
+      "footprintRadius": 247.2,
+      "height": 154.0,
+      "minY": 0.0,
+      "maxY": 154.0,
+      "sizeX": 192.0,
+      "sizeZ": 465.0,
+      "id": "taxi",
+      "file": "models/taxi.glb",
+      "bytes": 69776,
+      "notes": "Yellow sedan cab with a roof sign and checker band, front +Z. Always yellow (not tinted).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 1188,
+      "footprintRadius": 619.2,
+      "height": 310.0,
+      "minY": 0.0,
+      "maxY": 310.0,
+      "sizeX": 265.0,
+      "sizeZ": 1212.0,
+      "id": "city_bus",
+      "file": "models/city_bus.glb",
+      "bytes": 53772,
+      "notes": "City bus, front +Z, doors on the -X side. car_paint (light neutral) is the largest material and is tinted per instance.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 1604,
+      "footprintRadius": 345.3,
+      "height": 306.0,
+      "minY": 0.0,
+      "maxY": 306.0,
+      "sizeX": 275.1,
+      "sizeZ": 654.0,
+      "id": "food_truck",
+      "file": "models/food_truck.glb",
+      "bytes": 66604,
+      "notes": "Step-van food truck, front +Z. Serving hatch with a propped awning on the +X side. car_paint (light neutral) is the largest material and is tinted per instance.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 460,
+      "footprintRadius": 110.7,
+      "height": 125.3,
+      "minY": 0.3,
+      "maxY": 125.6,
+      "sizeX": 192.0,
+      "sizeZ": 124.5,
+      "id": "dumpster",
+      "file": "models/dumpster.glb",
+      "bytes": 22712,
+      "notes": "Green steel dumpster with two black lids; slanted front faces +Z, fork pockets on the sides.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 252,
+      "footprintRadius": 28.3,
+      "height": 110.0,
+      "minY": 0.0,
+      "maxY": 110.0,
+      "sizeX": 42.0,
+      "sizeZ": 43.5,
+      "id": "newspaper_box",
+      "file": "models/newspaper_box.glb",
+      "bytes": 17464,
+      "notes": "Coin-op newspaper box on a pedestal; window and pull handle face +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 780,
+      "footprintRadius": 95.1,
+      "height": 220.0,
+      "minY": 0.0,
+      "maxY": 220.0,
+      "sizeX": 176.0,
+      "sizeZ": 183.2,
+      "id": "hot_dog_cart",
+      "file": "models/hot_dog_cart.glb",
+      "bytes": 39344,
+      "notes": "Stainless hot dog cart with a red and yellow umbrella; wheels at the -Z end, push handle at -Z, service side faces +Z along the long axis.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 800,
+      "footprintRadius": 22.0,
+      "height": 450.0,
+      "minY": 0.0,
+      "maxY": 450.0,
+      "sizeX": 42.0,
+      "sizeZ": 44.0,
+      "id": "street_lamp",
+      "file": "models/street_lamp.glb",
+      "bytes": 29532,
+      "notes": "Cast-iron city lamp post with a lantern head; the lantern glass is emissive warm white.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 924,
+      "footprintRadius": 70.7,
+      "height": 250.0,
+      "minY": 0.0,
+      "maxY": 250.0,
+      "sizeX": 100.0,
+      "sizeZ": 100.0,
+      "id": "phone_booth",
+      "file": "models/phone_booth.glb",
+      "bytes": 51428,
+      "notes": "Red phone booth; glazed door with handle faces +Z, lit TELEPHONE signs (emissive) on all four sides.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 2980,
+      "footprintRadius": 487.3,
+      "height": 310.0,
+      "minY": 0.0,
+      "maxY": 310.0,
+      "sizeX": 271.0,
+      "sizeZ": 931.0,
+      "id": "fire_truck",
+      "file": "models/fire_truck.glb",
+      "bytes": 130928,
+      "notes": "Red fire engine, front +Z: crew cab, silver equipment lockers, ladder along the roof, red/white light bar (emissive).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop"
+    },
+    {
+      "triangles": 2856,
+      "footprintRadius": 355.3,
+      "height": 375.0,
+      "minY": 0.0,
+      "maxY": 375.0,
+      "sizeX": 340.0,
+      "sizeZ": 635.0,
+      "id": "landfill_compactor",
+      "file": "models/landfill_compactor.glb",
+      "bytes": 136052,
+      "notes": "Landfill compactor (CAT 836 style), front +Z: yellow articulated body, cab over the hinge, four spiked steel drums, dozer blade with a trash rack at the front. beacon node (amber, half lit) spins about its local Y axis on the cab roof. mini_compactor reuses this file.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "beacon": {
+          "pivot": [
+            0.0,
+            348.0,
+            10.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 2620,
+      "footprintRadius": 1099.6,
+      "height": 457.0,
+      "minY": 0.0,
+      "maxY": 457.0,
+      "sizeX": 308.0,
+      "sizeZ": 2180.0,
+      "id": "freight_train",
+      "file": "models/freight_train.glb",
+      "bytes": 123108,
+      "notes": "Diesel freight locomotive (one unit), long axis along Z, cab at +Z: navy body with a yellow nose and sill stripe, two three-axle bogies on a short section of track (rails 144 cm apart, top of rail at y = 33). Headlights are emissive.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 2448,
+      "footprintRadius": 529.5,
+      "height": 350.0,
+      "minY": 0.0,
+      "maxY": 350.0,
+      "sizeX": 340.8,
+      "sizeZ": 1007.2,
+      "id": "snowplow",
+      "file": "models/snowplow.glb",
+      "bytes": 100516,
+      "notes": "Municipal snowplow truck, front +Z: orange cab and dump body heaped with salt, yellow plough blade angled across the front (right end forward), salt spreader disc at the back. Amber light bar and headlights are emissive.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1658,
+      "footprintRadius": 562.3,
+      "height": 299.4,
+      "minY": 0.6,
+      "maxY": 300.0,
+      "sizeX": 1103.3,
+      "sizeZ": 747.0,
+      "id": "crop_duster",
+      "file": "models/crop_duster.glb",
+      "bytes": 77356,
+      "notes": "Single-engine crop-dusting plane (Air Tractor style), nose +Z, on its taildragger gear with the thrust line level at y = 150: yellow low wing with spray booms along the trailing edge. propeller node (three blades with yellow tips) spins about its local Z axis; pivot at the spinner.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "propeller": {
+          "pivot": [
+            0.0,
+            150.0,
+            345.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 1016,
+      "footprintRadius": 706.1,
+      "height": 302.0,
+      "minY": -0.0,
+      "maxY": 302.0,
+      "sizeX": 302.0,
+      "sizeZ": 1382.0,
+      "id": "river_barge",
+      "file": "models/river_barge.glb",
+      "bytes": 54948,
+      "notes": "River barge, bow +Z: long dark hull with four red covered-hopper loads, push-tug at the stern (-Z) with push knees against the barge, a white three-deck house and a tall wheelhouse. Hull bottom on the floor (no water).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 2070,
+      "footprintRadius": 1380.5,
+      "height": 700.0,
+      "minY": 0.0,
+      "maxY": 700.0,
+      "sizeX": 2740.0,
+      "sizeZ": 1917.0,
+      "id": "water_bomber",
+      "file": "models/water_bomber.glb",
+      "bytes": 74780,
+      "notes": "Amphibious water-bomber (Canadair CL-415 style), nose +Z, standing on its wheels: yellow upper body, red boat hull, high straight wing with two turboprops, red wingtip floats, high tailplane on the fin.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 3798,
+      "footprintRadius": 1780.8,
+      "height": 2600.0,
+      "minY": 0.0,
+      "maxY": 2600.0,
+      "sizeX": 1443.9,
+      "sizeZ": 3450.0,
+      "id": "incinerator",
+      "file": "models/incinerator.glb",
+      "bytes": 173292,
+      "notes": "Boss. The Incinerator: rail-mounted waste-to-energy plant, front +Z. Grey plant hall on four rail bogies (rails at x = +/-460 along Z), boiler house and a brick and steel chimney with a soot-black rim (top centre at (0, 2600, -600)), feed conveyor rising into an intake mouth that glows orange (emissive furnace). brush_l / brush_r are the two upright intake roller drums at the front corners; they spin about local Y, pivots at their centres.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "brush_l": {
+          "pivot": [
+            -560.0,
+            240.0,
+            1500.0
+          ]
+        },
+        "brush_r": {
+          "pivot": [
+            560.0,
+            240.0,
+            1500.0
+          ]
+        }
+      },
+      "category": "hazard"
+    },
+    {
+      "triangles": 2326,
+      "footprintRadius": 148.0,
+      "height": 449.0,
+      "minY": -0.0,
+      "maxY": 449.0,
+      "sizeX": 287.1,
+      "sizeZ": 284.4,
+      "id": "tornado",
+      "file": "models/tornado.glb",
+      "bytes": 73884,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Wanderer that pulls. Twisting funnel under a wall-cloud cap (r 130); the funnel node (funnel, cap, flying debris and a lightning bolt) spins about its local Y axis through the origin (positive = counter-clockwise from above). Static debris skirt and dust puffs (r 150) in body.",
+      "nodes": {
+        "funnel": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 m"
+    },
+    {
+      "triangles": 1466,
+      "footprintRadius": 128.0,
+      "height": 14.9,
+      "minY": 0.0,
+      "maxY": 14.9,
+      "sizeX": 100.4,
+      "sizeZ": 246.0,
+      "id": "glacier_tongue",
+      "file": "models/glacier_tongue.glb",
+      "bytes": 58316,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Lane patrol: moves along its long axis (+Z). Tongue of ice about 230 long x 80 wide (246 x 100 with the terminal moraine) with curved transverse crevasses, lateral and medial moraine stripes, and a terminal moraine of rubble at the snout (+Z end).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 m"
+    },
+    {
+      "triangles": 1410,
+      "footprintRadius": 200.0,
+      "height": 110.0,
+      "minY": 0.0,
+      "maxY": 110.0,
+      "sizeX": 400.0,
+      "sizeZ": 400.0,
+      "id": "volcano",
+      "file": "models/volcano.glb",
+      "bytes": 41752,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Turret that fires. Cone with a breached rim, glowing lava streaks down the flanks and a lava pool in the crater: the crater node (emissive) sits at the vent, so projectiles launch from about (0, 96, 0) in model space (upwards out of the crater).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "crater": {
+          "pivot": [
+            0.0,
+            96.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 m"
+    },
+    {
+      "triangles": 1160,
+      "footprintRadius": 128.8,
+      "height": 19.9,
+      "minY": 0.0,
+      "maxY": 19.9,
+      "sizeX": 220.0,
+      "sizeZ": 190.0,
+      "id": "river_surge",
+      "file": "models/river_surge.glb",
+      "bytes": 37320,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Trail-layer that leaves a wet trail. Flood-surge head moving +Z: a curling brown wave front with a foam crest along the leading edge, churning muddy water with blue streaks and floating logs behind (the trail continues from the -Z end).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 m"
+    },
+    {
+      "triangles": 2132,
+      "footprintRadius": 292.0,
+      "height": 39.0,
+      "minY": 1.0,
+      "maxY": 39.9,
+      "sizeX": 575.1,
+      "sizeZ": 575.1,
+      "id": "hurricane",
+      "file": "models/hurricane.glb",
+      "bytes": 71164,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Cone blaster. Flat spiral cloud bands (r 300) around a clear eye (r 38, open to the ground). bands node (dense overcast, four spiral arms, lightning) spins about its local Y axis through the origin (positive = counter-clockwise from above, the way the arms trail). body is the eyewall. The wind cone blows +Z from the front of the eyewall at about (0, 20, 60) in model space.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "bands": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 m"
+    },
+    {
+      "triangles": 3028,
+      "footprintRadius": 309.9,
+      "height": 62.7,
+      "minY": 0.0,
+      "maxY": 62.7,
+      "sizeX": 599.8,
+      "sizeZ": 402.0,
+      "id": "ice_sheet",
+      "file": "models/ice_sheet.glb",
+      "bytes": 120896,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Boss. A slab of continental ice 600 wide pushing a bulldozed ridge of rubble at its front (+Z) cliff. Cracked blue-white surface; crevasses glow faintly (emissive); two glowing crevasse eyes with pressure-ridge brows near the front edge and a glowing crack mouth along the cliff. calving_l / calving_r are ice chunks at the front corners; their origin is their base centre on the ground, so they can tip or slide off when they calve.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "calving_l": {
+          "pivot": [
+            -232.0,
+            0.0,
+            122.0
+          ]
+        },
+        "calving_r": {
+          "pivot": [
+            232.0,
+            0.0,
+            122.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 m"
+    },
+    {
+      "triangles": 156,
+      "footprintRadius": 40.9,
+      "height": 33.6,
+      "minY": 0.0,
+      "maxY": 33.6,
+      "sizeX": 73.3,
+      "sizeZ": 59.5,
+      "id": "iceberg",
+      "file": "models/iceberg.glb",
+      "bytes": 10784,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Chip that calves off the Ice Sheet: jagged ice block with a dirty blue base and a smaller chunk beside it.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 m"
+    },
+    {
+      "triangles": 1568,
+      "footprintRadius": 92.9,
+      "height": 46.2,
+      "minY": 0.0,
+      "maxY": 46.2,
+      "sizeX": 184.0,
+      "sizeZ": 66.3,
+      "id": "mountain_range",
+      "file": "models/mountain_range.glb",
+      "bytes": 44088,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Elongated ridge of peaks, long axis along X: green foothills, brown and grey rock, snow caps above about 22 units.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 m"
+    },
+    {
+      "triangles": 760,
+      "footprintRadius": 128.5,
+      "height": 6.2,
+      "minY": 0.0,
+      "maxY": 6.2,
+      "sizeX": 221.7,
+      "sizeZ": 229.1,
+      "id": "lake",
+      "file": "models/lake.glb",
+      "bytes": 25612,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Nearly flat lake: deep and shallow water set just below a sandy shore ring and a grass ring, with a small wooded island.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 m"
+    },
+    {
+      "triangles": 1058,
+      "footprintRadius": 67.0,
+      "height": 23.6,
+      "minY": 0.0,
+      "maxY": 23.6,
+      "sizeX": 122.2,
+      "sizeZ": 124.3,
+      "id": "city_ruins",
+      "file": "models/city_ruins.glb",
+      "bytes": 55956,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. What is left of a city: a cracked grey pad with a cluster of tiny broken grey towers, scorched blocks and rubble piles.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 m"
+    },
+    {
+      "triangles": 1196,
+      "footprintRadius": 77.7,
+      "height": 35.6,
+      "minY": 0.0,
+      "maxY": 35.6,
+      "sizeX": 130.5,
+      "sizeZ": 137.7,
+      "id": "mesa",
+      "file": "models/mesa.glb",
+      "bytes": 42776,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Red flat-topped plateau: banded cliff strata over a tan talus apron, scrubby flat top, a small butte beside it and fallen boulders.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 m"
+    },
+    {
+      "triangles": 1490,
+      "footprintRadius": 75.7,
+      "height": 15.1,
+      "minY": 0.0,
+      "maxY": 15.1,
+      "sizeX": 131.2,
+      "sizeZ": 135.8,
+      "id": "forest_patch",
+      "file": "models/forest_patch.glb",
+      "bytes": 82584,
+      "notes": "Continent scale: 1 unit = 100 m, load at scale 0.01. Dense clump of tiny dark-green conifer cones on a forest-floor patch.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 m"
+    },
+    {
+      "triangles": 828,
+      "footprintRadius": 139.8,
+      "height": 79.7,
+      "minY": 0.9,
+      "maxY": 80.6,
+      "sizeX": 276.8,
+      "sizeZ": 175.7,
+      "id": "debris_satellite",
+      "file": "models/debris_satellite.glb",
+      "bytes": 47944,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Wanderer that pulls. Dead, tumbling satellite: gold-foil bus with a dish, a scorched flank and a red beacon; loose fragments (r 60 to 105, low) in body. panels node (both solar wings, tilted 25 deg about X, the right one snapped near the tip) spins about its local Y axis; pivot at the bus centre (0, 34, 0).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "panels": {
+          "pivot": [
+            0.0,
+            34.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "10 km"
+    },
+    {
+      "triangles": 2386,
+      "footprintRadius": 129.4,
+      "height": 32.7,
+      "minY": 13.5,
+      "maxY": 46.2,
+      "sizeX": 256.0,
+      "sizeZ": 137.5,
+      "id": "space_station",
+      "file": "models/space_station.glb",
+      "bytes": 106148,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Lane patrol: long axis along X (the truss, 250 long), moves along Z. Pressurised white modules run along Z through the middle (a capsule docked at the +Z end), white radiators off the truss, red/green nav lights at the truss ends. arrays node: eight blue solar wings at the truss ends (52 out from the truss); pivot on the truss axis (0, 24, 0); rotate it about local X to sun-track (keep within about +/-25 deg or the wings dip into the floor). It hovers: the lowest point is the modules' underside at y = 13.5.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "arrays": {
+          "pivot": [
+            0.0,
+            24.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "10 km"
+    },
+    {
+      "triangles": 2028,
+      "footprintRadius": 152.7,
+      "height": 67.9,
+      "minY": 0.0,
+      "maxY": 67.9,
+      "sizeX": 236.2,
+      "sizeZ": 265.1,
+      "id": "asat_laser",
+      "file": "models/asat_laser.glb",
+      "bytes": 86700,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Turret that fires. Anti-satellite laser emplacement: an octagonal armoured pad with a yellow and black hazard ring, four solar petals, radar domes and red warning lights. head node (turret drum, tracking dish at the back, long finned barrel with a red emissive lens) turns about the vertical axis through the origin; pivot (0, 20, 0). The barrel points +Z; the muzzle tip is at (0, 50, 147) in model space (head at rest).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "head": {
+          "pivot": [
+            0.0,
+            20.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "10 km"
+    },
+    {
+      "triangles": 1962,
+      "footprintRadius": 137.3,
+      "height": 46.7,
+      "minY": 0.8,
+      "maxY": 47.5,
+      "sizeX": 91.5,
+      "sizeZ": 243.2,
+      "id": "reentry_burn",
+      "file": "models/reentry_burn.glb",
+      "bytes": 64940,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Trail-layer that lays a fire trail. Re-entry capsule moving +Z: a white-hot heat shield at the front, the burnt back shell visible from above, a bow-shock collar of orange plasma round the front and sides, and a plasma trail (white core, orange, red, then smoke) streaming back to -Z with embers (the trail continues from the -Z end).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "10 km"
+    },
+    {
+      "triangles": 2544,
+      "footprintRadius": 324.0,
+      "height": 42.1,
+      "minY": 0.9,
+      "maxY": 43.0,
+      "sizeX": 621.5,
+      "sizeZ": 615.8,
+      "id": "globe_hurricane",
+      "file": "models/globe_hurricane.glb",
+      "bytes": 88832,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Cone blaster. A hurricane seen from orbit: flat white spiral cloud bands (r 330) with blue-grey shadows round a clear eye (r 40, open to the ocean). spiral node (dense overcast, five spiral arms, outer feeder bands, lightning) spins about its local Y axis through the origin (positive = counter-clockwise from above, the way the arms trail). body is the eyewall. The wind cone blows +Z from the front of the eyewall at about (0, 22, 68) in model space.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "spiral": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "10 km"
+    },
+    {
+      "triangles": 4184,
+      "footprintRadius": 255.0,
+      "height": 134.8,
+      "minY": 4.1,
+      "maxY": 138.9,
+      "sizeX": 503.6,
+      "sizeZ": 389.6,
+      "id": "orbital_sweeper",
+      "file": "models/orbital_sweeper.glb",
+      "bytes": 193924,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Boss. The Orbital Sweeper, a net-and-laser cleanup satellite (a vacuum cleaner for space), front +Z: a long white octagonal bus with red bands, a dust-bin canister on its back, a red emissive visor eye, an amber beacon and a cyan engine glow at the back (-Z). net node: the intake funnel (flattened, 235 wide, yellow lip, glowing cyan throat) and the orange capture net domed in front of it; pivot at its attachment to the bus, (0, 58, 50). wings node: two solar wings (6 panels, 490 tip to tip) on booms; pivot on the bus axis (0, 58, -40); rotate about local X to feather (any angle) or about local Z to flap (keep within +/-10 deg or the tips reach the floor). Two laser emitters on pylons beside the bus; lens tips at (+/-80, 62, 84) in model space, firing +Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "net": {
+          "pivot": [
+            0.0,
+            58.0,
+            50.0
+          ]
+        },
+        "wings": {
+          "pivot": [
+            0.0,
+            58.0,
+            -40.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "10 km"
+    },
+    {
+      "triangles": 200,
+      "footprintRadius": 51.9,
+      "height": 28.6,
+      "minY": 0.7,
+      "maxY": 29.3,
+      "sizeX": 100.0,
+      "sizeZ": 54.0,
+      "id": "mini_sweeper",
+      "file": "models/mini_sweeper.glb",
+      "bytes": 17392,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Kessler-swarm minion of the Orbital Sweeper, front +Z: a small white hexagonal bus with a red band, a red emissive eye, an intake funnel with a cyan throat at the front and two solar wings. Static (no animated nodes).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "10 km"
+    },
+    {
+      "triangles": 684,
+      "footprintRadius": 52.2,
+      "height": 9.0,
+      "minY": 0.0,
+      "maxY": 9.0,
+      "sizeX": 88.6,
+      "sizeZ": 97.0,
+      "id": "island",
+      "file": "models/island.glb",
+      "bytes": 23068,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Tropical island: a jungle-green hill on a sand beach inside a turquoise lagoon, ringed by a reef with a white surf line.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 816,
+      "footprintRadius": 46.5,
+      "height": 3.2,
+      "minY": 0.0,
+      "maxY": 3.2,
+      "sizeX": 79.9,
+      "sizeZ": 84.9,
+      "id": "atoll",
+      "file": "models/atoll.glb",
+      "bytes": 26800,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Ring-shaped coral atoll: a reef ring with a white surf line and a broken chain of sandy, palm-green islets round a pale turquoise lagoon with a deeper centre.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 1100,
+      "footprintRadius": 88.9,
+      "height": 9.0,
+      "minY": 0.0,
+      "maxY": 9.0,
+      "sizeX": 173.3,
+      "sizeZ": 65.2,
+      "id": "archipelago",
+      "file": "models/archipelago.glb",
+      "bytes": 32484,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. A curved chain of seven small green islands on sand rims, each in its own turquoise shallows, long axis along X.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 1230,
+      "footprintRadius": 102.6,
+      "height": 7.0,
+      "minY": 0.0,
+      "maxY": 7.0,
+      "sizeX": 200.0,
+      "sizeZ": 144.8,
+      "id": "ocean_patch",
+      "file": "models/ocean_patch.glb",
+      "bytes": 39760,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. A lifted lozenge of deep ocean (200 x 144): dark blue sides, a gently waved deep-blue surface with paler swells, a white surf rim and wind-streaked whitecaps.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 1600,
+      "footprintRadius": 223.8,
+      "height": 41.2,
+      "minY": 0.0,
+      "maxY": 41.2,
+      "sizeX": 358.8,
+      "sizeZ": 377.6,
+      "id": "landmass",
+      "file": "models/landmass.glb",
+      "bytes": 52640,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. A continent-sized chunk of land: a pale continental shelf and sandy coast round green lowlands, savanna and a tan desert, a lake, and a mountain chain with snow caps along a diagonal spine.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 5120,
+      "footprintRadius": 176.5,
+      "height": 353.5,
+      "minY": 0.0,
+      "maxY": 353.5,
+      "sizeX": 348.0,
+      "sizeZ": 349.4,
+      "id": "moon",
+      "file": "models/moon.glb",
+      "bytes": 108524,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. The Moon at true size (radius 1,737 km = 174 units): a grey cratered sphere resting ON the floor (origin at the bottom of the sphere), dark maria on the top face, crater bowls with pale rims.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 316,
+      "footprintRadius": 30.4,
+      "height": 23.1,
+      "minY": 0.0,
+      "maxY": 23.1,
+      "sizeX": 60.0,
+      "sizeZ": 15.8,
+      "id": "satellite",
+      "file": "models/satellite.glb",
+      "bytes": 18628,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Small intact satellite: gold-foil bus with a white dish and an antenna, two blue solar wings along X.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 624,
+      "footprintRadius": 36.9,
+      "height": 19.2,
+      "minY": 0.0,
+      "maxY": 19.2,
+      "sizeX": 18.7,
+      "sizeZ": 69.0,
+      "id": "rocket_stage",
+      "file": "models/rocket_stage.glb",
+      "bytes": 23136,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. Spent upper stage lying on its side, long axis along Z: white tank with an orange insulation band and a black ring, interstage collar at the front (+Z), engine bell at the back (-Z).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 616,
+      "footprintRadius": 34.2,
+      "height": 16.0,
+      "minY": 0.0,
+      "maxY": 16.0,
+      "sizeX": 60.8,
+      "sizeZ": 55.7,
+      "id": "space_junk",
+      "file": "models/space_junk.glb",
+      "bytes": 31572,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. A loose cluster of orbital junk: a torn solar panel, a bent truss, a spherical tank, a broken dish and scraps of foil and hull.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 510,
+      "footprintRadius": 59.0,
+      "height": 9.5,
+      "minY": 0.0,
+      "maxY": 9.5,
+      "sizeX": 105.9,
+      "sizeZ": 99.4,
+      "id": "cloud_swirl",
+      "file": "models/cloud_swirl.glb",
+      "bytes": 16300,
+      "notes": "Globe scale: 1 unit = 10 km, load at scale 0.01. A small weather system seen from orbit: a white cloud spiral (three trailing arms round a puffy core) with blue-grey shading.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "10 km"
+    },
+    {
+      "triangles": 1780,
+      "footprintRadius": 109.6,
+      "height": 80.4,
+      "minY": -0.1,
+      "maxY": 80.3,
+      "sizeX": 179.7,
+      "sizeZ": 200.5,
+      "id": "rogue_asteroid",
+      "file": "models/rogue_asteroid.glb",
+      "bytes": 58888,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Wanderer that pulls. A lumpy, cratered rock (about 140 x 115 x 80) with four pebbles caught in its gravity at r 80 to 105; scattered gravel on the floor in body. rock node (the rock and its pebbles) spins about its local Y axis; pivot at the rock centre (0, 40, 0).",
+      "nodes": {
+        "rock": {
+          "pivot": [
+            0.0,
+            40.0,
+            0.0
+          ]
+        },
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 2188,
+      "footprintRadius": 383.8,
+      "height": 119.8,
+      "minY": -0.7,
+      "maxY": 119.1,
+      "sizeX": 251.2,
+      "sizeZ": 485.7,
+      "id": "comet",
+      "file": "models/comet.glb",
+      "bytes": 59584,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Lane patrol riding an orbit. Comet moving +Z: an icy dark nucleus (radius 60, centre (0, 60, 0)) with frost patches and sunward jets, inside a glowing coma skirt (r 100); a curved cream dust tail and a straight blue ion tail stream back to -Z (to z = -375). tail node (both tails) has its pivot at the nucleus centre (0, 60, 0); scale it along Z / flutter it about Y. Nucleus radius 60 = 0.6 world units at scale 0.01.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "tail": {
+          "pivot": [
+            0.0,
+            60.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 1646,
+      "footprintRadius": 135.9,
+      "height": 77.4,
+      "minY": -6.0,
+      "maxY": 71.4,
+      "sizeX": 248.5,
+      "sizeZ": 245.1,
+      "id": "sunspot",
+      "file": "models/sunspot.glb",
+      "bytes": 60956,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Turret that fires flare bolts. A dark umbra (r 50) in a filamentary orange penumbra (r 106) with a bright faculae rim, flat on the floor. head node: a twisted magnetic flux tube (three emissive strands) rising from the back of the umbra and arching forward to a white-hot muzzle facing +Z; it turns about Y through its pivot at the origin (0, 0, 0). Muzzle at (0, 39, 77.3) in model space.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "head": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 524,
+      "footprintRadius": 152.1,
+      "height": 51.0,
+      "minY": -3.5,
+      "maxY": 47.5,
+      "sizeX": 136.0,
+      "sizeZ": 204.2,
+      "id": "sungrazer",
+      "file": "models/sungrazer.glb",
+      "bytes": 16572,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Trail-layer that lays an icy trail. A sungrazing comet moving +Z: a small white-hot head (r 20) at (0, 22, 46) in a yellow coma collar, and a short, wide tail fanning back to -Z (white, then orange, then icy blue at the end, where the trail continues).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 2746,
+      "footprintRadius": 230.3,
+      "height": 120.7,
+      "minY": -2.7,
+      "maxY": 118.0,
+      "sizeX": 190.9,
+      "sizeZ": 315.2,
+      "id": "solar_flare",
+      "file": "models/solar_flare.glb",
+      "bytes": 91060,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Cone blaster (blow). A bright flare ribbon patch (r 90) with two dark footpoints at x = +-58, and five flame tongues licking out to +Z (to r 240): the blast faces +Z. loop node: an arcade of three twisted emissive plasma loops (the tallest 120 high) rooted at the footpoints; it pulses / spins about its local Y axis; pivot at the origin (0, 0, 0).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "loop": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 7768,
+      "footprintRadius": 294.4,
+      "height": 379.1,
+      "minY": -0.3,
+      "maxY": 378.8,
+      "sizeX": 583.3,
+      "sizeZ": 585.3,
+      "id": "the_sun",
+      "file": "models/the_sun.glb",
+      "bytes": 223384,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Boss. The Sun: a granulated emissive ball (radius 270, squashed to 0.7 in Y: height 378, centre (0, 189, 0)) with a face on the +Z side: two dark sunspot eyes with white glints under heavy penumbra brows (eye centres at (-97.8, 286.3, 209.8) and (97.8, 286.3, 209.8)). corona node: a fringe of 32 flame tongues round the equator (to r 294), spins about Y; pivot at the centre (0, 189, 0). prominence_l / prominence_r: twisted plasma loops over the left (-X) / right (+X) shoulders, pivot on the surface midway between their roots; hide them when chipped.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "corona": {
+          "pivot": [
+            0.0,
+            189.0,
+            0.0
+          ]
+        },
+        "prominence_l": {
+          "pivot": [
+            -226.44,
+            291.94,
+            0.0
+          ]
+        },
+        "prominence_r": {
+          "pivot": [
+            226.44,
+            291.94,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 280,
+      "footprintRadius": 58.6,
+      "height": 77.6,
+      "minY": 0.0,
+      "maxY": 77.6,
+      "sizeX": 105.6,
+      "sizeZ": 99.0,
+      "id": "asteroid",
+      "file": "models/asteroid.glb",
+      "bytes": 11768,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A lumpy, cratered potato of grey-brown rock (about 120 x 100 x 80).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 400,
+      "footprintRadius": 84.0,
+      "height": 52.2,
+      "minY": 0.0,
+      "maxY": 52.2,
+      "sizeX": 142.4,
+      "sizeZ": 120.9,
+      "id": "asteroid_cluster",
+      "file": "models/asteroid_cluster.glb",
+      "bytes": 18400,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A loose clump of six rocks of different sizes, the biggest in the middle.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 372,
+      "footprintRadius": 73.7,
+      "height": 79.6,
+      "minY": 0.0,
+      "maxY": 79.6,
+      "sizeX": 142.0,
+      "sizeZ": 106.2,
+      "id": "comet_nucleus",
+      "file": "models/comet_nucleus.glb",
+      "bytes": 13956,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A two-lobed dark comet nucleus (a rubber duck like 67P) with white frost patches and two pale sunward jets.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 864,
+      "footprintRadius": 101.3,
+      "height": 37.5,
+      "minY": 2.5,
+      "maxY": 40.0,
+      "sizeX": 146.2,
+      "sizeZ": 148.4,
+      "id": "voyager_1",
+      "file": "models/voyager_1.glb",
+      "bytes": 37780,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Voyager 1: a big white dish facing up on a ten-sided silver bus with a gold record, the RTG boom (three dark power cylinders) to -X, the science boom and scan platform to +X, and the long magnetometer boom trailing back to -Z.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 320,
+      "footprintRadius": 101.5,
+      "height": 202.1,
+      "minY": 0.0,
+      "maxY": 202.1,
+      "sizeX": 200.1,
+      "sizeZ": 200.0,
+      "id": "moonlet",
+      "file": "models/moonlet.glb",
+      "bytes": 11684,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A small grey moon: a cratered sphere (radius 100) resting on the floor, darker crater floors and pale rims.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 392,
+      "footprintRadius": 102.2,
+      "height": 201.7,
+      "minY": 0.0,
+      "maxY": 201.7,
+      "sizeX": 192.9,
+      "sizeZ": 197.0,
+      "id": "icy_moon",
+      "file": "models/icy_moon.glb",
+      "bytes": 13040,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). An icy moon like Europa: a white and cream sphere (radius 100) criss-crossed by tan-brown crack lines.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 432,
+      "footprintRadius": 99.4,
+      "height": 200.0,
+      "minY": 0.0,
+      "maxY": 200.0,
+      "sizeX": 195.6,
+      "sizeZ": 198.5,
+      "id": "rocky_planet",
+      "file": "models/rocky_planet.glb",
+      "bytes": 13128,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A generic terrestrial planet: a light grey sphere (radius 100) with paler highlands, darker plains and a few craters; light so per-instance tints recolour it (if listed in GLB_TINTED).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 784,
+      "footprintRadius": 99.8,
+      "height": 200.0,
+      "minY": 0.0,
+      "maxY": 200.0,
+      "sizeX": 199.5,
+      "sizeZ": 199.5,
+      "id": "mars",
+      "file": "models/mars.glb",
+      "bytes": 21856,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Mars: a rust-red sphere (radius 100) with a white north polar cap on top, dark albedo markings, paler deserts and the dark gash of Valles Marineris on the camera side.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 840,
+      "footprintRadius": 100.0,
+      "height": 200.0,
+      "minY": 0.0,
+      "maxY": 200.0,
+      "sizeX": 200.0,
+      "sizeZ": 200.0,
+      "id": "venus",
+      "file": "models/venus.glb",
+      "bytes": 27260,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Venus: a pale yellow sphere (radius 100) wrapped in swirling cloud bands (a sideways Y pattern).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 1100,
+      "footprintRadius": 100.0,
+      "height": 199.7,
+      "minY": 0.1,
+      "maxY": 199.9,
+      "sizeX": 198.9,
+      "sizeZ": 199.8,
+      "id": "jupiter",
+      "file": "models/jupiter.glb",
+      "bytes": 34864,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Jupiter: a banded sphere (radius 100; cream zones, rust and brown belts, greyish poles) with the Great Red Spot; the axis is tipped 42 deg back (away from the camera) so the bands run across the face the camera sees and the Red Spot sits just below its middle.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 1152,
+      "footprintRadius": 228.0,
+      "height": 200.0,
+      "minY": 0.0,
+      "maxY": 200.0,
+      "sizeX": 456.0,
+      "sizeZ": 456.0,
+      "id": "saturn",
+      "file": "models/saturn.glb",
+      "bytes": 36368,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Saturn: a pale gold banded sphere (radius 100) with a flat ring system in the XZ plane round its equator (C ring 124-152, B ring 152-195, Cassini gap, A ring 203-228; a single upward-facing sheet).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 808,
+      "footprintRadius": 158.0,
+      "height": 200.0,
+      "minY": 0.0,
+      "maxY": 200.0,
+      "sizeX": 316.0,
+      "sizeZ": 316.0,
+      "id": "ice_giant",
+      "file": "models/ice_giant.glb",
+      "bytes": 23872,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). An ice giant (Uranus / Neptune): a smooth cyan sphere (radius 100) with faint paler and darker bands and one thin, faint flat ring (r 150-158).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 492,
+      "footprintRadius": 101.6,
+      "height": 200.0,
+      "minY": 0.0,
+      "maxY": 200.0,
+      "sizeX": 200.0,
+      "sizeZ": 201.6,
+      "id": "dwarf_planet",
+      "file": "models/dwarf_planet.glb",
+      "bytes": 14664,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Pluto: a tan sphere (radius 100) with a dark reddish-brown equatorial belt and the pale heart (Tombaugh Regio) on the camera side.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 264,
+      "footprintRadius": 57.7,
+      "height": 83.4,
+      "minY": -3.0,
+      "maxY": 80.4,
+      "sizeX": 114.2,
+      "sizeZ": 54.0,
+      "id": "prominence",
+      "file": "models/prominence.glb",
+      "bytes": 11320,
+      "notes": "Solar scale: 1 unit = 0.0001 AU (about 15,000 km), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A chip of the Sun: a twisted plasma arc (yellow and orange strands) rooted in a glowing orange patch, spanning X.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "0.0001 AU"
+    },
+    {
+      "triangles": 1216,
+      "footprintRadius": 118.0,
+      "height": 72.0,
+      "minY": 12.0,
+      "maxY": 84.0,
+      "sizeX": 236.0,
+      "sizeZ": 236.0,
+      "id": "black_hole",
+      "file": "models/black_hole.glb",
+      "bytes": 44028,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Wanderer with strong suction. A dark hole (radius 36, centre (0, 48, 0)) ringed by a white-hot photon ring (r 40.5), with two glowing hungry eyes on the +Z side (centres (-13.7, 66, 28) and (13.7, 66, 28)), looking up. disk node: the accretion disc, a flat, slightly bowled sheet from r 43 to 118 streaked white, gold, orange, red, magenta in three trailing spiral arms; spins about Y; pivot at the hole centre (0, 48, 0).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "disk": {
+          "pivot": [
+            0.0,
+            48.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 696,
+      "footprintRadius": 93.8,
+      "height": 127.7,
+      "minY": 4.7,
+      "maxY": 132.5,
+      "sizeX": 162.2,
+      "sizeZ": 157.6,
+      "id": "globular_cluster",
+      "file": "models/globular_cluster.glb",
+      "bytes": 52140,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Lane patrol on an orbit. A glowing gold-white core (r 34, centre (0, 58, 0)) in a golden halo ring (r 52). swarm node: 64 star points (white, gold, orange, pale blue) packed densely round the core out to r 95, thinning outwards; spins about Y; pivot at the core centre (0, 58, 0).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "swarm": {
+          "pivot": [
+            0.0,
+            58.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 992,
+      "footprintRadius": 150.5,
+      "height": 94.6,
+      "minY": 1.0,
+      "maxY": 95.6,
+      "sizeX": 170.4,
+      "sizeZ": 300.0,
+      "id": "pulsar",
+      "file": "models/pulsar.glb",
+      "bytes": 33404,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Turret with a rotating beam. head node: a white-hot neutron star (radius 20, centre (0, 60, 0)) in two magnetosphere rings, with two lighthouse beams (cones widening to r 28) along +Z and -Z out to 150; it turns about Y through its pivot at the origin (0, 0, 0). Beams emit from the star surface at (0, 60, +-20); the +Z beam tip (the muzzle) is at (0, 60, 150). body: a violet pulsar-wind glow disc (r 84) on the floor.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "head": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 736,
+      "footprintRadius": 106.5,
+      "height": 113.9,
+      "minY": 1.0,
+      "maxY": 114.9,
+      "sizeX": 171.7,
+      "sizeZ": 210.6,
+      "id": "supernova_remnant",
+      "file": "models/supernova_remnant.glb",
+      "bytes": 29972,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Slow trail-layer. A Crab-like remnant: an oval shell of glowing filaments (radii 86 x 56 x 104 along X, Y, Z; centre (0, 58, 0)) round a blue synchrotron glow with a white pulsar at its heart, on a dim violet glow that trails off behind it (-Z). shell node: the filament web; pulses (scale); pivot at the shell centre (0, 58, 0).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "shell": {
+          "pivot": [
+            0.0,
+            58.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 1602,
+      "footprintRadius": 240.0,
+      "height": 111.1,
+      "minY": 1.5,
+      "maxY": 112.6,
+      "sizeX": 185.8,
+      "sizeZ": 318.4,
+      "id": "supernova",
+      "file": "models/supernova.glb",
+      "bytes": 53240,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Cone blaster. A swelling, overheated star (radius 54, centre (0, 58, 0)) with strained, angry eyes on the +Z side, on a cyan shock ring (r 78.3), and five shock tongues fanning out to +Z (to r 240, +-30 degrees): the blast faces +Z. core node: the star; pulses / swells (scale); pivot at its centre (0, 58, 0). Nozzle (emit point) on its front surface at (0, 58, 54).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "core": {
+          "pivot": [
+            0.0,
+            58.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 3746,
+      "footprintRadius": 320.0,
+      "height": 539.4,
+      "minY": 1.0,
+      "maxY": 540.4,
+      "sizeX": 640.0,
+      "sizeZ": 640.0,
+      "id": "sagittarius_a",
+      "file": "models/sagittarius_a.glb",
+      "bytes": 115248,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Boss. Sagittarius A*: a supermassive black hole (radius 100, centre (0, 150, 0)) in a white-hot photon ring (r 109), with two glowing, slit-pupilled eyes under heavy slanted brows and a thin magenta grin on its +Z side (eye centres (-39.3, 200, 77.2) and (39.3, 200, 77.2)), looking up. disk node: the accretion disc (r 116 to 320; white, gold, orange, red, magenta, violet and indigo in four spiral arms, with hot clumps); spins about Y; pivot at the hole centre (0, 150, 0). jet_n: the north relativistic jet, straight up from the pole to y 540 (a white core in a cyan sheath with blue knots and a violet tip); pivot at the north pole (0, 250, 0); pulse it (scale Y) or hide it when chipped. jet_s: the south jet, down from the south pole into a blue lobe (r 170) on the floor under the disc; pivot at the south pole (0, 50, 0).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "disk": {
+          "pivot": [
+            0.0,
+            150.0,
+            0.0
+          ]
+        },
+        "jet_n": {
+          "pivot": [
+            0.0,
+            250.0,
+            0.0
+          ]
+        },
+        "jet_s": {
+          "pivot": [
+            0.0,
+            50.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 204,
+      "footprintRadius": 84.0,
+      "height": 132.0,
+      "minY": 0.0,
+      "maxY": 132.0,
+      "sizeX": 168.0,
+      "sizeZ": 146.7,
+      "id": "red_dwarf",
+      "file": "models/red_dwarf.glb",
+      "bytes": 11256,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A small red star: a mottled red ball (r 60) with six stubby corona rays (to r 84) and a dim red halo.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 228,
+      "footprintRadius": 96.0,
+      "height": 130.2,
+      "minY": 0.0,
+      "maxY": 130.2,
+      "sizeX": 192.0,
+      "sizeZ": 192.0,
+      "id": "yellow_star",
+      "file": "models/yellow_star.glb",
+      "bytes": 12476,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A Sun-like star: a yellow ball (r 60) with eight corona rays, long and short in turn (to r 96), on a pale yellow halo.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 228,
+      "footprintRadius": 118.8,
+      "height": 119.3,
+      "minY": 2.7,
+      "maxY": 122.0,
+      "sizeX": 237.6,
+      "sizeZ": 237.6,
+      "id": "blue_giant",
+      "file": "models/blue_giant.glb",
+      "bytes": 12632,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A hot blue giant: a blue-white ball (r 54) with a long four-point diffraction sparkle (to r 120) and four short diagonal rays, on a pale blue halo.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 232,
+      "footprintRadius": 106.6,
+      "height": 156.5,
+      "minY": 0.0,
+      "maxY": 156.5,
+      "sizeX": 196.5,
+      "sizeZ": 200.4,
+      "id": "red_giant",
+      "file": "models/red_giant.glb",
+      "bytes": 12568,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A bloated red giant: a big, lumpy ball (r 86) mottled orange and red with convection cells, in a wavy orange halo (to r 100); no rays.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 276,
+      "footprintRadius": 99.2,
+      "height": 74.7,
+      "minY": 8.0,
+      "maxY": 82.7,
+      "sizeX": 140.8,
+      "sizeZ": 140.8,
+      "id": "white_dwarf",
+      "file": "models/white_dwarf.glb",
+      "bytes": 12756,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A tiny, fierce white dwarf: a white-hot ball (r 32) inside a wide, thin ring of light (r 56 to 70) and four thin spikes (to r 100).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 224,
+      "footprintRadius": 100.0,
+      "height": 196.5,
+      "minY": 2.2,
+      "maxY": 198.7,
+      "sizeX": 194.0,
+      "sizeZ": 199.4,
+      "id": "brown_dwarf",
+      "file": "models/brown_dwarf.glb",
+      "bytes": 9932,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A failed star: a dim, banded ball (r 100) in browns and dusky magenta, faintly warm, like a big gas giant that never lit.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 372,
+      "footprintRadius": 94.1,
+      "height": 88.4,
+      "minY": 2.0,
+      "maxY": 90.4,
+      "sizeX": 180.0,
+      "sizeZ": 136.0,
+      "id": "binary_star",
+      "file": "models/binary_star.glb",
+      "bytes": 19476,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Two stars in a shared orbit: a yellow star (r 40) and a blue-white companion (r 28) on a pale orbit ring (r 62 to 68), with a glowing stream of gas between them; spans X.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 324,
+      "footprintRadius": 112.5,
+      "height": 47.0,
+      "minY": 1.0,
+      "maxY": 48.0,
+      "sizeX": 216.3,
+      "sizeZ": 206.6,
+      "id": "open_star_cluster",
+      "file": "models/open_star_cluster.glb",
+      "bytes": 17332,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A loose, young cluster (Pleiades-like): seven blue-white stars of mixed sizes, the three brightest with four-point sparkles, over a faint blue reflection-nebula haze (r 100).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 308,
+      "footprintRadius": 85.6,
+      "height": 103.6,
+      "minY": 1.0,
+      "maxY": 104.6,
+      "sizeX": 161.5,
+      "sizeZ": 160.0,
+      "id": "star_cluster",
+      "file": "models/star_cluster.glb",
+      "bytes": 22188,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A dense, compact ball of stars (the snack that stuns Sagittarius A*): a bright gold-white core (r 40) studded with twenty star points (white, gold, orange, blue) out to r 66, on a golden halo (r 80).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 328,
+      "footprintRadius": 102.8,
+      "height": 65.0,
+      "minY": 0.0,
+      "maxY": 65.0,
+      "sizeX": 187.9,
+      "sizeZ": 182.9,
+      "id": "emission_nebula",
+      "file": "models/emission_nebula.glb",
+      "bytes": 16784,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A glowing hydrogen cloud: soft, lumpy layers stacked off-centre (deep magenta outside, pink, then a pale pink core), a teal oxygen lobe, and three young stars peeking out; about 200 x 170, 60 high.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 286,
+      "footprintRadius": 115.8,
+      "height": 80.9,
+      "minY": 0.0,
+      "maxY": 80.9,
+      "sizeX": 216.8,
+      "sizeZ": 150.4,
+      "id": "dark_nebula",
+      "file": "models/dark_nebula.glb",
+      "bytes": 14036,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A cold cloud of dust: dark, lumpy billows (about 180 x 150, 60 high) lit from behind, so a glowing orange-pink rim shows round their edges, with a horse-head knob and two faint stars.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 342,
+      "footprintRadius": 99.1,
+      "height": 20.6,
+      "minY": 5.4,
+      "maxY": 26.0,
+      "sizeX": 196.3,
+      "sizeZ": 172.0,
+      "id": "planetary_nebula",
+      "file": "models/planetary_nebula.glb",
+      "bytes": 14316,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A Ring Nebula: a flat glowing ring (r 60, teal inside, orange outside) round a pale blue disc, a faint red outer shell (r 86 to 98) and a white dwarf at the centre.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 320,
+      "footprintRadius": 99.7,
+      "height": 200.0,
+      "minY": 0.0,
+      "maxY": 200.0,
+      "sizeX": 192.0,
+      "sizeZ": 197.0,
+      "id": "rogue_planet",
+      "file": "models/rogue_planet.glb",
+      "bytes": 12904,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A lonely rogue planet (r 100): dark slate blue with frosty patches and a frozen cap, eyes shut, dozing; it has drifted between stars for a billion years.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 344,
+      "footprintRadius": 104.1,
+      "height": 45.8,
+      "minY": 1.0,
+      "maxY": 46.8,
+      "sizeX": 192.0,
+      "sizeZ": 204.5,
+      "id": "comet_cloud",
+      "file": "models/comet_cloud.glb",
+      "bytes": 19904,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A loose shell of icy comets (an Oort cloud in miniature): ten small ice chunks with short glowing tails pointing outward, round a faint icy ring (r 60 to 96).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 388,
+      "footprintRadius": 84.2,
+      "height": 52.0,
+      "minY": 1.0,
+      "maxY": 53.0,
+      "sizeX": 50.0,
+      "sizeZ": 168.2,
+      "id": "relativistic_jet",
+      "file": "models/relativistic_jet.glb",
+      "bytes": 13192,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Sagittarius A*'s chip: a bolt of jet plasma flying +Z, a white-hot spindle in a cyan sheath with two blue knots and a bright head; about 160 long, radius 26.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 168,
+      "footprintRadius": 120.1,
+      "height": 26.0,
+      "minY": -3.1,
+      "maxY": 22.9,
+      "sizeX": 171.0,
+      "sizeZ": 163.0,
+      "id": "space_sock",
+      "file": "models/space_sock.glb",
+      "bytes": 11076,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). Mostly hydrogen, lint and a sock: a stripy magenta, white and cyan sock lying flat, adrift, with three little sparkles round it; about 180 long.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 240,
+      "footprintRadius": 99.0,
+      "height": 98.9,
+      "minY": 5.4,
+      "maxY": 104.3,
+      "sizeX": 180.0,
+      "sizeZ": 181.7,
+      "id": "cosmic_lint",
+      "file": "models/cosmic_lint.glb",
+      "bytes": 13312,
+      "notes": "Galaxy scale: 1 unit = 1 light year, load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A clump of cosmic lint (the Bunny's own kind, gone interstellar): a fuzzy lavender-grey ball (r 56) with stray fibres, in a faint pink hydrogen haze (r 90).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "1 ly"
+    },
+    {
+      "triangles": 1256,
+      "footprintRadius": 122.0,
+      "height": 347.0,
+      "minY": 1.0,
+      "maxY": 348.0,
+      "sizeX": 244.0,
+      "sizeZ": 244.0,
+      "id": "quasar",
+      "file": "models/quasar.glb",
+      "bytes": 47268,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Wanderer with pull. A blazing white-blue core (radius 26, centre (0, 96, 0)) in a white ring with a four-point cyan glare. disk node: the accretion disc, a flat, slightly bowled sheet from r 34 to 122, white, cyan, blue, violet and indigo with an orange rim in three trailing spiral arms; spins about Y; pivot at the core centre (0, 96, 0). jets node: twin narrow jets on the spin axis, north up to y 348 (white core in a cyan sheath with blue knots), south down into a violet splash (r 84) on the floor; pivot at the core centre (0, 96, 0) (pulse with scale Y).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "disk": {
+          "pivot": [
+            0.0,
+            96.0,
+            0.0
+          ]
+        },
+        "jets": {
+          "pivot": [
+            0.0,
+            96.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 580,
+      "footprintRadius": 197.4,
+      "height": 21.0,
+      "minY": 3.1,
+      "maxY": 24.2,
+      "sizeX": 231.9,
+      "sizeZ": 306.8,
+      "id": "colliding_galaxy",
+      "file": "models/colliding_galaxy.glb",
+      "bytes": 40720,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Lane patrol. Two small spiral galaxies mid-merger, travelling +Z: galaxy_a (pale blue-white, radius 66, in front, pivot at its centre (-34.0, 14.0, 46.0)) and galaxy_b (warm peach, radius 56, behind, pivot (40.0, 18.0, -34.0)), both flat in XZ, each spinning about its own Y (they turn in opposite senses: galaxy_b's arms wind the other way). body: a pink starburst bridge between them and two tidal tails of stars streaming back to -Z (to z -190).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "galaxy_a": {
+          "pivot": [
+            -34.0,
+            14.0,
+            46.0
+          ]
+        },
+        "galaxy_b": {
+          "pivot": [
+            40.0,
+            18.0,
+            -34.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 1146,
+      "footprintRadius": 160.0,
+      "height": 81.7,
+      "minY": 0.5,
+      "maxY": 82.2,
+      "sizeX": 179.5,
+      "sizeZ": 248.3,
+      "id": "gamma_ray_burst",
+      "file": "models/gamma_ray_burst.glb",
+      "bytes": 46212,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Turret. body: the hypernova's ejecta, a dark violet glow disc (r 86) ringed by orange and red shell fragments. head node: the collapsing star (radius 24, centre (0, 58, 0), white-hot with violet infall bands) in a violet and red collapsar disc, carrying a flared nozzle and a narrow white beam in a violet sheath along +Z (a short counter-jet on -Z); it aims about Y through its pivot at the origin (0, 0, 0). Nozzle mouth at (0, 58, 39); beam tip (the muzzle) at (0, 58, 160).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "head": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 1162,
+      "footprintRadius": 105.0,
+      "height": 164.0,
+      "minY": 0.0,
+      "maxY": 164.0,
+      "sizeX": 202.9,
+      "sizeZ": 202.9,
+      "id": "cosmic_void",
+      "file": "models/cosmic_void.glb",
+      "bytes": 50444,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Trail-layer (slows). A dark bubble (radius 82, centre (0, 82, 0)), near-black with a dim indigo limb and three faint web strands over the top, ringed round its silhouette by 30 tiny bright galaxies and a thin web ring. shell node: the bubble and its rim; pulse it (scale); pivot at its centre (0, 82, 0). body: a CMB-orange glow ring on the floor round its foot (r 100.04).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "shell": {
+          "pivot": [
+            0.0,
+            82.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 1014,
+      "footprintRadius": 235.9,
+      "height": 85.5,
+      "minY": 1.0,
+      "maxY": 86.5,
+      "sizeX": 211.0,
+      "sizeZ": 328.2,
+      "id": "dark_energy_gust",
+      "file": "models/dark_energy_gust.glb",
+      "bytes": 38204,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Cone blaster (blow). body: a violet and indigo swirl on the floor (r 92) and three curling violet gust wisps blowing out to +Z (to r 230, +-22 degrees). core node: a swirling violet ball (radius 34, centre (0, 52, 0)) with two tilted rings and a flared nozzle facing +Z; swells (scale); pivot at its centre (0, 52, 0). Nozzle mouth (emit point) at (0, 52, 64).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "core": {
+          "pivot": [
+            0.0,
+            52.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 2256,
+      "footprintRadius": 374.8,
+      "height": 67.9,
+      "minY": 0.5,
+      "maxY": 68.4,
+      "sizeX": 699.0,
+      "sizeZ": 723.6,
+      "id": "the_expansion",
+      "file": "models/the_expansion.glb",
+      "bytes": 103656,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Boss (not a body: a frame round the Bunny, hollow inside r 130). grid node: the comoving metric lattice, five glowing concentric circles (r 130 to 300) and 24 radial spokes, curving up into a shallow bowl (y 2 at r 130 to 42 at r 300), with 12 orange chevrons pointing outwards at the rim; scale it outwards (X/Z) as space stretches; pivot at the origin (0, 0, 0). ring node: a CMB-orange band (r 322) with tick marks, and ten tiny galaxies flying off it outwards (to r about 372) with streaks behind them; turns about Y; pivot at the origin. body: a faint orange rim on the floor under the ring.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "grid": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        "ring": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "hazard",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 232,
+      "footprintRadius": 103.5,
+      "height": 22.0,
+      "minY": 0.0,
+      "maxY": 22.0,
+      "sizeX": 203.0,
+      "sizeZ": 196.0,
+      "id": "spiral_galaxy",
+      "file": "models/spiral_galaxy.glb",
+      "bytes": 15380,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A face-on spiral galaxy lying flat: a cream bulge, two trailing pale blue-white arms with pink star-forming knots, on a faint blue haze disc (r 100). Pale, so a tintAll colour reads.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 256,
+      "footprintRadius": 103.7,
+      "height": 22.0,
+      "minY": 0.0,
+      "maxY": 22.0,
+      "sizeX": 196.0,
+      "sizeZ": 196.0,
+      "id": "barred_spiral",
+      "file": "models/barred_spiral.glb",
+      "bytes": 14952,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A barred spiral lying flat: a cream bulge crossed by a golden bar (along X), with two arms sweeping from the bar's ends, on a faint haze disc (r 100). Pale, so a tintAll colour reads.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 240,
+      "footprintRadius": 100.0,
+      "height": 116.0,
+      "minY": 0.0,
+      "maxY": 116.0,
+      "sizeX": 200.0,
+      "sizeZ": 200.0,
+      "id": "elliptical_galaxy",
+      "file": "models/elliptical_galaxy.glb",
+      "bytes": 12400,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A smooth, egg-shaped elliptical galaxy (100 x 76 x 58) glowing cream at the middle to amber at the edge, with a few globular-cluster points and a dim halo ring. Pale, so a tintAll colour reads.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 664,
+      "footprintRadius": 100.0,
+      "height": 50.0,
+      "minY": 0.0,
+      "maxY": 50.0,
+      "sizeX": 197.0,
+      "sizeZ": 200.0,
+      "id": "lenticular_galaxy",
+      "file": "models/lenticular_galaxy.glb",
+      "bytes": 21824,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A lenticular (S0) galaxy: a smooth lens-shaped disc (r 100) with a bright round bulge, a faint outer ring and a thin dust lane, no arms. Pale, so a tintAll colour reads.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 350,
+      "footprintRadius": 122.4,
+      "height": 33.3,
+      "minY": 0.0,
+      "maxY": 33.3,
+      "sizeX": 179.5,
+      "sizeZ": 225.7,
+      "id": "irregular_galaxy",
+      "file": "models/irregular_galaxy.glb",
+      "bytes": 21536,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). An irregular galaxy (Magellanic-like): a lopsided clump of lumpy blue-white star clouds with hot pink star-forming knots and a ragged haze. Pale, so a tintAll colour reads.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            1.13,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 228,
+      "footprintRadius": 108.0,
+      "height": 60.0,
+      "minY": 0.0,
+      "maxY": 60.0,
+      "sizeX": 200.0,
+      "sizeZ": 200.0,
+      "id": "dwarf_galaxy",
+      "file": "models/dwarf_galaxy.glb",
+      "bytes": 15580,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A dwarf spheroidal galaxy: a faint, loose, squashed puff (r 70) with a dozen scattered star points and a dim halo (r 100). Pale, so a tintAll colour reads.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 360,
+      "footprintRadius": 102.5,
+      "height": 11.4,
+      "minY": 0.0,
+      "maxY": 11.4,
+      "sizeX": 184.2,
+      "sizeZ": 142.0,
+      "id": "galaxy_pair",
+      "file": "models/galaxy_pair.glb",
+      "bytes": 22876,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). An interacting pair: a pale spiral (r 52) and a smaller warm companion (r 38) linked by a bridge of stars, with one tidal tail curling away.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -4.28,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 562,
+      "footprintRadius": 110.0,
+      "height": 21.0,
+      "minY": 0.0,
+      "maxY": 21.0,
+      "sizeX": 206.0,
+      "sizeZ": 201.0,
+      "id": "galaxy_group",
+      "file": "models/galaxy_group.glb",
+      "bytes": 33016,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A loose group of seven small galaxies (three spirals, three ellipticals, one edge-on disc) on a faint web-blue haze (r 100).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 790,
+      "footprintRadius": 105.9,
+      "height": 71.7,
+      "minY": 0.0,
+      "maxY": 71.7,
+      "sizeX": 204.6,
+      "sizeZ": 200.0,
+      "id": "galaxy_cluster",
+      "file": "models/galaxy_cluster.glb",
+      "bytes": 45416,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A rich galaxy cluster: a giant cream elliptical at the heart of a dense ball of 36 tiny galaxies (r 66), on a faint violet-pink hot-gas halo (r 100) with a thin halo ring.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 338,
+      "footprintRadius": 123.8,
+      "height": 24.0,
+      "minY": 0.0,
+      "maxY": 24.0,
+      "sizeX": 231.2,
+      "sizeZ": 49.2,
+      "id": "filament_knot",
+      "file": "models/filament_knot.glb",
+      "bytes": 20216,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A short strand of the cosmic web: a bright pale-blue filament (thickest in the middle) curving along X on a dim glow ribbon, with a bright knot at its middle and nine tiny galaxies strung along it.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -0.5,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 808,
+      "footprintRadius": 96.1,
+      "height": 46.9,
+      "minY": 0.0,
+      "maxY": 46.9,
+      "sizeX": 176.7,
+      "sizeZ": 172.0,
+      "id": "supercluster_node",
+      "file": "models/supercluster_node.glb",
+      "bytes": 43040,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A supercluster node where four filaments of the cosmic web meet: a bright white-blue knot ringed with tiny galaxies, filament stubs radiating out to r 100 with galaxies along them, on a faint glow.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -0.6,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 384,
+      "footprintRadius": 105.0,
+      "height": 49.9,
+      "minY": 0.0,
+      "maxY": 49.9,
+      "sizeX": 210.0,
+      "sizeZ": 60.0,
+      "id": "radio_galaxy",
+      "file": "models/radio_galaxy.glb",
+      "bytes": 20704,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). A radio galaxy: a small cream elliptical with two thin white jets along X feeding two billowing orange-red radio lobes with hot spots at their outer ends; spans X (about 200).",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    },
+    {
+      "triangles": 896,
+      "footprintRadius": 106.0,
+      "height": 92.3,
+      "minY": 0.0,
+      "maxY": 92.3,
+      "sizeX": 202.5,
+      "sizeZ": 202.6,
+      "id": "great_attractor",
+      "file": "models/great_attractor.glb",
+      "bytes": 42776,
+      "notes": "Universe scale: 1 unit = 100 kly (100,000 light years), load at scale 0.01. Debris prop (normalised to its Debris size, only proportions matter). The Great Attractor (a one-off): a big warm glowing knot (r 48) of white, gold and orange, swarmed by tiny galaxies and fed by five streams of galaxies spiralling in from r 100, on a warm halo.",
+      "nodes": {
+        "body": {
+          "pivot": [
+            0.0,
+            -1.0,
+            0.0
+          ]
+        }
+      },
+      "category": "prop",
+      "units": "100 kly"
+    }
+  ]
+}

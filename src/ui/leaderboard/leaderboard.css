@@ -1,0 +1,362 @@
+/* Leaderboard panel (src/ui/leaderboard/panel.ts). Uses the global --ink/--paper/--accent/--muted vars. */
+.leaderboard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(440px, 86vw);
+  margin: 4px auto 0;
+  text-align: left;
+  font-size: 14px;
+}
+
+.leaderboard .lb-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.leaderboard h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.lb-status {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.lb-status::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--muted);
+  vertical-align: 0;
+}
+
+.lb-status.online::before {
+  background: #6bb36b;
+}
+
+.lb-status.offline::before {
+  background: #d9a441;
+}
+
+.lb-form {
+  display: flex;
+  gap: 8px;
+}
+
+.lb-form[hidden] {
+  display: none;
+}
+
+.lb-name {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 15px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.lb-name:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.lb-form .btn {
+  padding: 8px 14px;
+  font-size: 15px;
+}
+
+.lb-msg {
+  margin: 0;
+  min-height: 1.2em;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.lb-msg:empty {
+  display: none;
+}
+
+.lb-msg.error {
+  color: #b5452b;
+}
+
+/* Board tabs: Full run, then one per Area. A chip shows this Run's rank (results screen). */
+.lb-boards {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: rgba(58, 46, 40, 0.08);
+}
+
+.lb-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.lb-board > span:first-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-board[aria-selected='true'] {
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgba(58, 46, 40, 0.25);
+}
+
+.lb-board:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.lb-chip {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-700);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-chip:empty {
+  display: none;
+}
+
+.lb-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.lb-tab {
+  font: inherit;
+  font-size: 12px;
+  padding: 3px 10px;
+  border: 1.5px solid var(--muted);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lb-tab[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.lb-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.lb-table-wrap {
+  max-height: min(36vh, 360px);
+  overflow-y: auto;
+  border-radius: 10px;
+  background: rgba(58, 46, 40, 0.05);
+}
+
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-table[hidden],
+.lb-empty[hidden] {
+  display: none;
+}
+
+.lb-table th {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  text-align: left;
+  padding: 6px 6px;
+}
+
+.lb-table td {
+  padding: 4px 6px;
+  border-top: 1px solid rgba(58, 46, 40, 0.08);
+  white-space: nowrap;
+}
+
+.lb-table td.lb-n {
+  max-width: 150px;
+}
+
+/* The name truncates; the verified / anon mark after it stays visible. */
+.lb-name-text {
+  display: inline-block;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.lb-table td.lb-score {
+  font-weight: 700;
+}
+
+.lb-table tr.lb-mine td {
+  background: rgba(233, 135, 90, 0.22);
+  font-weight: 700;
+}
+
+.lb-table tr.lb-gap td {
+  text-align: center;
+  color: var(--muted);
+  padding: 0;
+}
+
+.lb-empty {
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.screen-leaderboard {
+  background: rgba(30, 22, 18, 0.45);
+}
+
+/* Leaderboard screen: the table scrolls inside the panel, Back stays visible. */
+.leaderboard-panel {
+  width: min(520px, 100%);
+}
+
+/* Ten boards (Full run and nine Areas): Full run on its own row, then the Areas in three rows of
+   three, on desktop and phones alike, so "Neighborhood" and "Solar System" fit (the results
+   screen's leaderboard column is narrow on desktop too, so the labels shrink a little). */
+.lb-boards {
+  flex-wrap: wrap;
+}
+
+.lb-board {
+  flex: 1 1 30%;
+  padding: 4px 3px;
+  font-size: 12.5px;
+}
+
+.lb-board:first-child {
+  flex-basis: 100%;
+}
+
+@media (max-width: 480px) {
+  .lb-board {
+    font-size: 12px;
+  }
+}
+
+.leaderboard-panel > .leaderboard {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+}
+
+.leaderboard-panel .leaderboard > * {
+  flex: none;
+}
+
+.leaderboard-panel .lb-table-wrap {
+  flex: 0 1 auto;
+  min-height: 80px;
+  max-height: none;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.leaderboard-panel > .btn {
+  align-self: center;
+  min-width: 140px;
+}
+
+/* Difficulty badge after the Bunny name (non-casual entries only). */
+.lb-diff {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.3px;
+  vertical-align: 1px;
+  color: var(--muted);
+  cursor: help;
+}
+
+.lb-diff-arcade {
+  color: var(--accent-700);
+}
+
+.lb-diff-hardcore {
+  color: var(--berry-700);
+}
+
+/* Universes badge in the Run board's Tier cell (players who have ended a Universe). */
+.lb-universes {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  vertical-align: 1px;
+  color: var(--accent-700);
+  cursor: help;
+}
+
+/* Loadout pips beside the Character (one per Keepsake, in its rarity colour). */
+.lb-loadout {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+.lb-pip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rarity);
+  box-shadow: 0 0 0 1px rgba(42, 29, 23, 0.35);
+}

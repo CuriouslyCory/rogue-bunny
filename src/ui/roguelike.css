@@ -1,0 +1,923 @@
+/* Character select, Perk draft and Shop. Tokens and components: src/styles.css. HUD chips: src/ui/hud.css */
+
+.screen-perkDraft {
+  pointer-events: auto;
+  background: radial-gradient(ellipse at 50% 45%, rgba(246, 184, 96, 0.18), rgba(30, 18, 12, 0.6));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.rl-panel {
+  width: min(960px, 100%);
+  max-width: 100%;
+  padding: 26px clamp(18px, 4vw, 32px);
+}
+
+.rl-panel > h2 {
+  font-family: var(--font-display);
+}
+
+.rl-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.rl-row:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+/* Number-key badges mean nothing on a phone. */
+.touch .perk-key {
+  display: none;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+  filter: grayscale(0.4);
+}
+
+/* Shared card look (Character and Perk cards). */
+.char-card,
+.perk-card {
+  position: relative;
+  font: inherit;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fff 0%, #fffaf3 100%);
+  border: 3px solid #fff;
+  border-radius: var(--radius-md);
+  padding: 16px 14px 14px;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--line), 0 5px 0 var(--paper-3), 0 10px 20px rgba(42, 29, 23, 0.14);
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+  touch-action: manipulation;
+  pointer-events: auto;
+}
+
+.char-card:hover,
+.perk-card:hover {
+  transform: translateY(-4px);
+  box-shadow: inset 0 0 0 2px var(--honey), 0 9px 0 var(--paper-3), 0 16px 26px rgba(42, 29, 23, 0.2);
+}
+
+.char-card:active,
+.perk-card:active {
+  transform: translateY(3px);
+  box-shadow: inset 0 0 0 2px var(--honey), 0 2px 0 var(--paper-3);
+}
+
+.char-card:focus-visible,
+.perk-card:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.perk-key {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  min-width: 22px;
+  padding: 2px 6px 3px;
+  border-radius: 7px;
+  background: var(--paper-2);
+  color: var(--ink-soft);
+  font: 800 var(--fs-xs) / 1 var(--font-body);
+  box-shadow: 0 2px 0 var(--paper-3);
+}
+
+/* ── Character select ─────────────────────────────────────── */
+.char-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.char-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.char-card-details {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+/* Compact layouts only: Stats / Ability tabs for the selected Character, under the picker chips. */
+.char-sheet {
+  display: none;
+}
+
+.char-card.selected {
+  background: linear-gradient(180deg, #fff8ea 0%, #ffefd6 100%);
+  box-shadow: inset 0 0 0 3px var(--accent), 0 5px 0 var(--accent-600), 0 12px 24px rgba(201, 90, 49, 0.25);
+}
+
+.char-card.selected::after {
+  content: '✓';
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent-600);
+  color: #fff;
+  font-weight: 900;
+  border: 3px solid #fff;
+  box-shadow: var(--shadow-sm);
+  animation: chip-pop 0.35s var(--ease-bounce);
+}
+
+@keyframes chip-pop {
+  from {
+    transform: scale(0.2);
+  }
+}
+
+.char-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 24px;
+  color: var(--cocoa-800);
+}
+
+.char-desc {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-align: center;
+  min-height: 2.6em;
+}
+
+.rl-fur {
+  --fur: #aaa;
+  --fur-tip: #ccc;
+  --fluff: 0.4;
+  position: relative;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 30%, var(--fur-tip), transparent 55%),
+    radial-gradient(circle at 50% 55%, var(--fur), color-mix(in srgb, var(--fur) 70%, #000));
+  box-shadow:
+    0 0 0 calc(2px + var(--fluff) * 5px) color-mix(in srgb, var(--fur) 45%, transparent),
+    0 8px 10px -2px rgba(42, 29, 23, 0.3);
+  transition: transform var(--dur-med) var(--ease-bounce);
+}
+
+.char-card:hover .rl-fur,
+.char-card.selected .rl-fur {
+  transform: translateY(-3px) rotate(-6deg) scale(1.05);
+}
+
+.rl-fur i {
+  position: absolute;
+  top: 34%;
+  width: 14px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, #111 22%);
+}
+.rl-fur i:first-child {
+  left: 24%;
+}
+.rl-fur i:last-child {
+  right: 24%;
+}
+.rl-eyes-sleepy i {
+  height: 9px;
+  top: 42%;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.rl-eyes-sparkly i {
+  width: 17px;
+  height: 20px;
+  background: radial-gradient(circle at 35% 30%, #fff 0 24%, #2a2140 28%);
+}
+
+.rl-stats {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 4px 0;
+}
+
+.rl-stat {
+  display: grid;
+  grid-template-columns: 58px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+}
+
+.rl-stat-label {
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.rl-stat-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rl-bar {
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-3);
+  box-shadow: inset 0 1px 2px rgba(42, 29, 23, 0.15);
+  overflow: hidden;
+}
+
+.rl-bar-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--honey), var(--accent));
+}
+
+.char-traits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  display: grid;
+  gap: 2px;
+}
+
+.char-traits li::before {
+  font-weight: 900;
+  margin-right: 6px;
+}
+
+.char-traits .good::before {
+  content: '+';
+  color: var(--mint-700);
+}
+
+.char-traits .bad::before {
+  content: '−';
+  color: var(--berry-700);
+}
+
+/* Difficulty row and actions; short landscape puts them on one row. */
+.char-foot {
+  display: contents;
+}
+
+/* Difficulty picker, between the cards and the action row. */
+.char-diff-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 16px;
+  margin-top: 14px;
+}
+
+.char-diff.field {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.char-diff-desc {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+/* ── Perk draft ───────────────────────────────────────────── */
+.perk-draft {
+  width: min(900px, 100%);
+}
+
+.perk-cards {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.perk-card {
+  width: 196px;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding-top: 24px;
+  animation: perk-deal 0.5s var(--ease-bounce) both;
+}
+
+.perk-card:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.perk-card:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.perk-card:nth-child(4) {
+  animation-delay: 0.21s;
+}
+
+@keyframes perk-deal {
+  from {
+    opacity: 0;
+    transform: translateY(30px) rotate(-4deg) scale(0.9);
+  }
+}
+
+.perk-icon {
+  display: grid;
+  place-items: center;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  font-size: 38px;
+  line-height: 1;
+  background: radial-gradient(circle at 40% 30%, #fff, var(--paper-2));
+  box-shadow: inset 0 0 0 2px var(--line);
+  transition: transform var(--dur-med) var(--ease-bounce);
+}
+
+.perk-card:hover .perk-icon,
+.perk-card:focus-visible .perk-icon {
+  transform: scale(1.1) rotate(-6deg);
+}
+
+.perk-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-lg);
+  color: var(--cocoa-800);
+}
+
+.perk-desc {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-soft);
+  flex: 1;
+}
+
+.perk-tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.perk-tag:empty {
+  display: none;
+}
+
+/* A Character Perk: its Character's name on a pill in that Character's fur colour. */
+.perk-card-character {
+  border-color: var(--perk-owner);
+}
+
+.perk-owner {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--perk-owner);
+  color: #1d1b24;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+@media (max-width: 640px) {
+  .perk-cards {
+    gap: 10px;
+  }
+  .perk-card {
+    width: calc(50% - 6px);
+    min-height: 160px;
+    padding: 22px 10px 12px;
+  }
+  .perk-icon {
+    width: 54px;
+    height: 54px;
+    font-size: 30px;
+  }
+}
+
+/* ── Shop ─────────────────────────────────────────────────── */
+.shop {
+  width: min(600px, 100%);
+}
+
+.shop-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 16px;
+}
+
+.shop-done {
+  align-self: center;
+  min-width: 160px;
+}
+
+.rl-wallet {
+  align-self: center;
+  padding: 6px 18px 7px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(180deg, #fff6e0, #ffe3b0);
+  box-shadow: inset 0 0 0 2px #f4d59a;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--accent-700);
+}
+
+.shop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.shop-item {
+  display: grid;
+  grid-template-columns: 44px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  box-shadow: inset 0 0 0 2px var(--line), 0 3px 0 var(--paper-3);
+}
+
+.shop-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--paper-2);
+  font-size: 24px;
+}
+
+.shop-text {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.shop-text strong {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+
+.shop-pips {
+  display: flex;
+  gap: 4px;
+}
+
+.shop-pips i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.shop-pips i.on {
+  background: var(--accent);
+}
+
+.btn.shop-buy {
+  min-width: 104px;
+  font-size: var(--fs-md);
+  padding: 9px 14px 10px;
+  min-height: 40px;
+  --press: 3px;
+}
+
+@media (max-width: 520px) {
+  .shop-item {
+    grid-template-columns: 40px 1fr auto;
+  }
+  .shop-pips {
+    grid-column: 2;
+  }
+  .btn.shop-buy {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* ── Phones (see COMPACT_QUERY in components.ts) ─────────────── */
+@media (max-width: 720px), (max-height: 560px) {
+  .rl-panel > h2 {
+    font-size: var(--fs-xl);
+  }
+
+  /* Character select: three picker chips + one tabbed detail sheet, no scrolling. */
+  .char-select {
+    width: min(560px, 100%);
+  }
+  .screen .char-select {
+    gap: 10px;
+  }
+  .char-body {
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    --body-bleed: 12px;
+    padding-top: 12px;
+    margin-top: -12px;
+  }
+  .char-cards {
+    gap: 10px;
+  }
+  .char-card {
+    padding: 8px 6px 6px;
+    gap: 2px;
+  }
+  .char-card .rl-fur {
+    zoom: 0.5;
+  }
+  .char-card h3 {
+    font-size: 18px;
+  }
+  .char-card-details {
+    display: none;
+  }
+  .char-card.selected::after {
+    top: -8px;
+    right: -8px;
+    width: 24px;
+    height: 24px;
+    font-size: 13px;
+    border-width: 2px;
+  }
+  .char-sheet {
+    display: grid;
+    --sheet-bg: color-mix(in srgb, #fff 72%, var(--paper));
+  }
+  .char-tabs {
+    display: flex;
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .char-tab {
+    position: relative;
+    flex: 1 1 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    min-height: 34px;
+    margin-bottom: -2px;
+    padding: 6px 8px;
+    border: 2px solid var(--line);
+    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
+    background: var(--paper-2);
+    color: var(--ink-soft);
+    font: 600 var(--fs-sm) / 1.1 var(--font-display);
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .char-tab[aria-selected='true'] {
+    z-index: 1;
+    background: var(--sheet-bg);
+    color: var(--accent-700);
+  }
+  .char-tab:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
+  }
+  .char-tab-icon {
+    font-size: 15px;
+  }
+  /* Both tabs share one cell, so the sheet keeps the taller tab's height when switching. */
+  .char-panes {
+    display: grid;
+    padding: 8px 10px;
+    border: 2px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--sheet-bg);
+  }
+  .char-panes > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .char-panes > .inactive {
+    visibility: hidden;
+  }
+  .char-panes > :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+  .char-detail {
+    display: grid;
+    gap: 8px 18px;
+    align-content: start;
+  }
+  .char-detail .char-desc {
+    min-height: 0;
+    text-align: left;
+  }
+  /* About shares its height with the taller Ability tab, so its text can be larger. */
+  .char-about {
+    gap: 10px;
+  }
+  .char-about .char-desc {
+    font-size: var(--fs-md);
+  }
+  /* Strengths in the left column, weaknesses in the right; wrapped lines hang past the sign. */
+  .char-about .char-traits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row dense;
+    align-content: start;
+    gap: 4px 14px;
+    text-align: left;
+    font-size: var(--fs-md);
+  }
+  .char-about .char-traits .good {
+    grid-column: 1;
+  }
+  .char-about .char-traits .bad {
+    grid-column: 2;
+  }
+  .char-about .char-traits li {
+    display: flex;
+    gap: 6px;
+  }
+  .char-about .char-traits li::before {
+    margin: 0;
+  }
+  /* Stats has the room for larger bars. */
+  .char-stats .rl-stats {
+    margin: 0;
+    gap: 10px;
+  }
+  .char-stats .rl-stat {
+    grid-template-columns: 64px 1fr 56px;
+    font-size: 13px;
+  }
+  .char-stats .rl-bar {
+    height: 12px;
+  }
+  /* The Ability card and Keepsake slots fill the Ability tab here (characterSelect.ts). */
+  .char-ability > .ks-loadout {
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+  .char-diff-row {
+    margin-top: 0;
+  }
+  .char-diff.field {
+    gap: 8px;
+    padding: 4px 0;
+  }
+  .char-diff .segment {
+    padding: 6px 8px;
+    min-height: 30px;
+  }
+  .char-diff-desc {
+    font-size: var(--fs-xs);
+    text-align: center;
+  }
+  .char-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 0;
+  }
+  .char-actions > .char-start {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .char-actions > .btn:not(.char-start) {
+    white-space: nowrap;
+    font-size: 17px;
+    padding-inline: 12px;
+  }
+
+  /* Perk draft */
+  .perk-body {
+    --body-bleed: 10px;
+  }
+  .perk-card {
+    min-height: 0;
+  }
+
+  /* Shop */
+  .shop-head {
+    gap: 6px 14px;
+  }
+  .rl-wallet {
+    font-size: 19px;
+    padding: 4px 14px 5px;
+  }
+  .shop-item {
+    grid-template-columns: 36px 1fr auto;
+    gap: 4px 10px;
+    padding: 8px 10px;
+  }
+  .shop-icon {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+    grid-row: span 2;
+  }
+  .shop-text {
+    font-size: 13px;
+  }
+  .shop-pips {
+    grid-column: 2;
+  }
+  .btn.shop-buy {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    min-width: 84px;
+    padding: 8px 12px 9px;
+    font-size: 15px;
+  }
+}
+
+/* Short portrait phones (360×640 and similar): tighter margins, title and buttons so nothing scrolls. */
+@media (max-width: 599px) and (max-height: 700px) {
+  .screen-characterSelect {
+    padding-top: calc(8px + var(--safe-top));
+    padding-bottom: calc(8px + var(--safe-bottom));
+  }
+  .screen .char-select {
+    padding: 14px 14px 12px;
+  }
+  .char-select > h2 {
+    font-size: 24px;
+  }
+  .char-actions > .btn.btn {
+    min-height: 44px;
+    padding-block: 8px 9px;
+  }
+}
+
+/* Short landscape: chips down the left, details on the right; cards side by side. */
+@media (max-height: 560px) and (min-width: 600px) {
+  /* Chips and the Difficulty down the left, the tabbed sheet on the right, actions below. */
+  .char-select {
+    width: min(760px, 100%);
+    display: grid;
+    grid-template-columns: minmax(214px, 0.36fr) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 8px 14px;
+  }
+  .char-select > h2 {
+    grid-column: 1 / -1;
+    font-size: var(--fs-lg);
+  }
+  .char-body,
+  .char-foot {
+    display: contents;
+  }
+  .char-cards {
+    grid-column: 1;
+    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .char-sheet {
+    grid-column: 2;
+    grid-row: 2 / 4;
+    min-height: 0;
+  }
+  .char-card {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 4px 12px 4px 8px;
+  }
+  .char-card .rl-fur {
+    zoom: 0.5;
+  }
+  .char-card .perk-key {
+    position: static;
+    order: 3;
+    margin-left: auto;
+  }
+  .char-diff-row {
+    grid-column: 1;
+    grid-row: 3;
+    align-self: start;
+    margin-top: 0;
+  }
+  /* Casual / Arcade / Hardcore reads on its own; the label still names the radiogroup. */
+  .char-diff .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .char-actions {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    display: flex;
+  }
+  .char-actions > .char-start {
+    order: 0;
+    min-width: 200px;
+  }
+  .char-select > .key-hint {
+    display: none;
+  }
+  /* No room for the Difficulty blurb here: each segment's tooltip carries it. */
+  .char-diff-desc {
+    display: none;
+  }
+
+  .perk-draft {
+    width: min(980px, 100%);
+  }
+  .perk-draft > h2 {
+    font-size: var(--fs-lg);
+  }
+  .perk-cards {
+    flex-wrap: nowrap;
+    gap: 10px;
+  }
+  .perk-card {
+    flex: 1 1 0;
+    width: auto;
+    max-width: 220px;
+    min-width: 0;
+    padding: 18px 10px 10px;
+    gap: 4px;
+  }
+  .perk-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 26px;
+  }
+  .perk-name {
+    font-size: var(--fs-md);
+  }
+  .perk-desc {
+    font-size: 13px;
+  }
+
+  .shop {
+    width: min(900px, 100%);
+  }
+  .shop-head {
+    justify-content: flex-start;
+    padding-right: 140px;
+  }
+  .shop-head > h2 {
+    font-size: var(--fs-xl);
+  }
+  /* "Back" / "Continue" sits in the header row instead of under the list. */
+  .shop-done {
+    position: absolute;
+    top: 10px;
+    right: 18px;
+    min-width: 120px;
+  }
+  .shop-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

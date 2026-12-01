@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-native/
+.vite/
+coverage/
+*.log
+.DS_Store
+.vercel
+.env
+.env.*
+!.env.example
+__pycache__/
+.env*

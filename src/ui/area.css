@@ -1,0 +1,89 @@
+/* Door compass (status row) and the fade between areas. */
+.door-compass {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-weight: 700;
+  color: #fff3df;
+  border-color: rgba(255, 214, 120, 0.55);
+  animation: door-compass-pulse 1.6s ease-in-out infinite;
+}
+
+.door-compass-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Skip the walk to the exit (a Bunny too big for the hallway must never be stuck). */
+.door-skip {
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.door-compass-icon {
+  font-size: 18px;
+}
+
+.door-compass-arrow {
+  display: inline-block;
+  font-size: 18px;
+  color: var(--honey, #ffc95c);
+  transition: transform 0.12s linear;
+}
+
+@keyframes door-compass-pulse {
+  50% {
+    border-color: rgba(255, 214, 120, 0.95);
+    box-shadow: 0 0 14px rgba(255, 214, 120, 0.45);
+  }
+}
+
+.area-fade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #fff8e8;
+  opacity: 0;
+  z-index: 5;
+}
+
+.area-fade.play {
+  animation: area-fade-in 1.4s ease-out forwards;
+}
+
+/* After a chapter card: lift its dark card off the new Area. */
+.area-fade.dark {
+  background: #1b130f;
+  animation-duration: 0.7s;
+}
+
+@keyframes area-fade-in {
+  0% {
+    opacity: 1;
+  }
+  35% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Small screens: the skip button wraps under the compass instead of running off screen. */
+@media (max-width: 600px) {
+  .door-compass {
+    flex-wrap: wrap;
+    max-width: min(260px, 64vw);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .door-compass {
+    animation: none;
+  }
+  .area-fade.play {
+    animation-duration: 0.6s;
+  }
+}
