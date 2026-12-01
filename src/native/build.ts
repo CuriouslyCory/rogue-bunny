@@ -6,6 +6,9 @@
 /** The deployed site: the API the apps call unless VITE_API_ORIGIN says otherwise. */
 export const PRODUCTION_ORIGIN = 'https://rogue-bunny.vercel.app';
 
+/** Dust Bunny's production API (this game's predecessor). It holds real accounts and scores, so E2E builds must never call it. */
+export const DUST_BUNNY_ORIGIN = 'https://dustbunny.curiouslycory.com';
+
 /** Marker prefix of the E2E build's console lines and status line (src/e2e/index.ts). */
 export const E2E_MARKER = '[e2e]';
 
@@ -41,7 +44,7 @@ export function resolveApiOrigin(env: BuildEnv): string {
   }
   const origin = set || (env.mode === 'native' ? PRODUCTION_ORIGIN : '');
   if (env.e2e && env.command === 'build') {
-    const productionOrigins = [PRODUCTION_ORIGIN, ...(env.vercelProductionUrl ? [`https://${env.vercelProductionUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`] : [])];
+    const productionOrigins = [PRODUCTION_ORIGIN, DUST_BUNNY_ORIGIN, ...(env.vercelProductionUrl ? [`https://${env.vercelProductionUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`] : [])];
     const production = origin ? productionOrigins.includes(origin) : env.vercelEnv === 'production';
     if (production) {
       throw new Error(`VITE_E2E builds must not call the production API (${PRODUCTION_ORIGIN}): set VITE_API_ORIGIN to a dev server or a preview.`);

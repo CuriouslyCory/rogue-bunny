@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filesWithE2E, missingModels, PRODUCTION_ORIGIN, releaseSyncProblems, resolveApiOrigin } from './build';
+import { DUST_BUNNY_ORIGIN, filesWithE2E, missingModels, PRODUCTION_ORIGIN, releaseSyncProblems, resolveApiOrigin } from './build';
 
 describe('resolveApiOrigin', () => {
   it('is relative on the web and the production site in the apps', () => {
@@ -20,6 +20,7 @@ describe('resolveApiOrigin', () => {
   it('refuses an E2E build that would call the production API', () => {
     expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit' })).toThrow(/production API/);
     expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit', apiOrigin: `${PRODUCTION_ORIGIN}/` })).toThrow(/production API/);
+    expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit', apiOrigin: DUST_BUNNY_ORIGIN })).toThrow(/production API/);
     expect(() => resolveApiOrigin({ mode: 'production', command: 'build', e2e: '1', vercelEnv: 'production' })).toThrow(/production API/);
     expect(() =>
       resolveApiOrigin({ mode: 'native', command: 'build', e2e: '1', apiOrigin: 'https://rogue-bunny.example', vercelProductionUrl: 'rogue-bunny.example' }),
