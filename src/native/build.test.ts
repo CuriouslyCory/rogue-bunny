@@ -20,7 +20,7 @@ describe('resolveApiOrigin', () => {
   it('refuses an E2E build that would call the production API', () => {
     expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit' })).toThrow(/production API/);
     expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit', apiOrigin: `${PRODUCTION_ORIGIN}/` })).toThrow(/production API/);
-    expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit', apiOrigin: DUST_BUNNY_ORIGIN })).toThrow(/production API/);
+    expect(() => resolveApiOrigin({ mode: 'native', command: 'build', e2e: 'submit', apiOrigin: DUST_BUNNY_ORIGIN })).toThrow(`production API (${DUST_BUNNY_ORIGIN})`);
     expect(() => resolveApiOrigin({ mode: 'production', command: 'build', e2e: '1', vercelEnv: 'production' })).toThrow(/production API/);
     expect(() =>
       resolveApiOrigin({ mode: 'native', command: 'build', e2e: '1', apiOrigin: 'https://rogue-bunny.example', vercelProductionUrl: 'rogue-bunny.example' }),

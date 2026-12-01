@@ -47,7 +47,7 @@ export function resolveApiOrigin(env: BuildEnv): string {
     const productionOrigins = [PRODUCTION_ORIGIN, DUST_BUNNY_ORIGIN, ...(env.vercelProductionUrl ? [`https://${env.vercelProductionUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '')}`] : [])];
     const production = origin ? productionOrigins.includes(origin) : env.vercelEnv === 'production';
     if (production) {
-      throw new Error(`VITE_E2E builds must not call the production API (${PRODUCTION_ORIGIN}): set VITE_API_ORIGIN to a dev server or a preview.`);
+      throw new Error(`VITE_E2E builds must not call the production API (${origin || PRODUCTION_ORIGIN}): set VITE_API_ORIGIN to a dev server or a preview.`);
     }
   }
   return origin;
