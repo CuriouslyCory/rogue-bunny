@@ -85,9 +85,9 @@ export interface GameEvents {
   areaCompleted: { stats: AreaStats; characterId: string; difficulty: DifficultyId };
   /** The Bunny left for another area; the Run has swapped `run.house` and repopulated Debris. */
   areaEntered: { area: AreaId; timeSec: number };
-  /** A Feeding Room's doorway opened (goal met, Bunny big enough to push one of its Doors). `room` = node index; position = centre of the opening. */
+  /** A Room's doorway opened (goal met, Bunny big enough to push one of its Doors). `room` = node index; position = centre of the opening. */
   doorOpened: { room: number; roomId: string; x: number; z: number };
-  /** The Bunny rolled into a Feeding Room's open doorway (once per touch): the Floor map opens to pick a Door. */
+  /** The Bunny rolled into a Room's open doorway (once per touch): the Floor map opens to pick a Door. */
   doorReached: { room: number; roomId: string };
   /** The Bunny went through Door `door` of Room `room` into Room `to` (node indexes); `surplus` = volume (world units³) above the Door's maximum, shed on the way. */
   doorPassed: { room: number; roomId: string; door: number; to: number; surplus: number };

@@ -182,7 +182,7 @@ export class Floor {
   }
 }
 
-/** Pure: a Feeding Room's doorway opens once the goal is met and the Bunny (real radius, cm) is at least the window's minimum. */
+/** Pure: a Room's doorway opens once the goal is met and the Bunny (real radius, cm) is at least the window's minimum. */
 export function doorOpens(goalMet: boolean, realRadius: number, window: FitWindow): boolean {
   return goalMet && realRadius >= window.min;
 }

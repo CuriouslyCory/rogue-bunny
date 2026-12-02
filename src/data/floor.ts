@@ -138,7 +138,7 @@ export interface FloorTemplate {
   readonly depth: number;
 }
 
-/** A Feeding Room's Debris density, Hazards and grace period, by how far along the Floor it is. */
+/** A row's Debris density, Hazards and grace period (every Room's but the Boss Room's), by how far along the Floor it is. */
 export interface FeedingStage {
   /** Scatter attempts per m² of the Room's floor. */
   readonly scatterPerM2: number;
