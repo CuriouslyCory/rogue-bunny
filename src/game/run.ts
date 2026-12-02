@@ -58,7 +58,7 @@ import { ROOM_REWARDS, type RoomDebris } from '../data/floor';
 import { roomGoalSystem } from '../systems/roomGoal';
 import { generateFloorGraph } from '../world/floorGraph';
 import { generateRoom } from '../world/room';
-import { isFloorFree } from '../systems/spawner';
+import { isFloorFree, mainFloor } from '../systems/spawner';
 import { legacyRunKey, newRunKey, SNAPSHOT_VERSION, type RunSnapshot } from './snapshot';
 import { currencyForVolume, volumeForCurrency } from '../data/currency';
 import { TRADER } from '../data/trader';
@@ -117,18 +117,25 @@ const AREA_WORLDS: Record<AreaId, { generate: (seed: string) => HouseLayout; cel
 /**
  * Where a Bunny of `radius` enters a layout: its spawn if the Bunny fits there, else the nearest
  * free floor in a widening ring round it (the Boss Room's spawn is under the couch, which a grown
- * Bunny no longer fits under).
+ * Bunny no longer fits under). The spot must lie on the largest stretch of floor the Bunny fits on
+ * (`mainFloor`): a pocket between the couch, an armchair and the walls had room for it but no way
+ * out, and kept it from ever reaching the boss.
  */
 export function entrySpot(layout: HouseLayout, radius: number): { x: number; z: number } {
   const { x, z } = layout.spawn;
-  if (isFloorFree(layout, x, z, radius * 1.05)) return { x, z };
-  for (let ring = 1; ring <= 40; ring++) {
-    const d = ring * Math.max(radius * 0.5, 4);
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2;
-      const px = x + Math.cos(a) * d;
-      const pz = z + Math.sin(a) * d;
-      if (isFloorFree(layout, px, pz, radius * 1.05)) return { x: px, z: pz };
+  const size = radius * 1.05;
+  const main = mainFloor(layout, size);
+  const ok = (px: number, pz: number) => !!isFloorFree(layout, px, pz, size) && (!main || main(px, pz, 0));
+  if (ok(x, z)) return { x, z };
+  for (const strict of [true, false]) {
+    for (let ring = 1; ring <= 40; ring++) {
+      const d = ring * Math.max(radius * 0.5, 4);
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const px = x + Math.cos(a) * d;
+        const pz = z + Math.sin(a) * d;
+        if (strict ? ok(px, pz) : isFloorFree(layout, px, pz, size)) return { x: px, z: pz };
+      }
     }
   }
   return { x, z };

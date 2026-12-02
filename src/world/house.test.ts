@@ -117,7 +117,7 @@ describe('house generation', () => {
     it('lets a big Bunny reach nearly all of the open floor from the entry', () => {
       for (const seed of seeds) {
         const h = generateHouse(seed, { open: true });
-        // The boss fight's sizes (it is absorbable from about 43 cm) and well past them.
+        // The boss fight's sizes (it is absorbable from about 47 cm) and well past them.
         for (const radius of [45, 60, 90]) expect(reachableShare(h, radius), `${seed} at ${radius} cm`).toBeGreaterThan(0.95);
       }
     });

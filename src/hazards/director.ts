@@ -26,6 +26,7 @@ import { roomAt } from '../world/house';
 import type { Run } from '../game/run';
 import { onScreen, viewRadiusFor } from '../systems/camera';
 import { absorbRadiusFor, hazardFloorFree } from './common';
+import { mainFloor } from '../systems/spawner';
 import { HazardManager, hazardRegistry, type Hazard } from './index';
 import { nearestImageX } from '../world/wrap';
 
@@ -207,7 +208,13 @@ export class HazardDirector {
     const fp = HazardManager.footprint(bossId);
     const viewR = viewRadiusFor(run.bunny.radius, run.tier);
     const [inner, outer] = spawnRing(viewR * 0.6, fp.radius, run.unit);
-    const spot = this.findSpot(run, fp.radius, fp.height, inner, outer) ?? this.findSpot(run, fp.radius, fp.height, fp.radius + run.bunny.radius + 80 / run.unit, 1e5 / run.unit);
+    // In the Boss Room: on floor that a Bunny big enough to absorb it can reach (not in an alcove
+    // between a bed, a dresser and a wall that it could not drive out of either).
+    const absorbR = absorbRadiusFor(AREA_BOSSES[run.area].size, run.bunny.stats.get('absorbRatio'));
+    const main = run.floor && Number.isFinite(absorbR) ? mainFloor(run.house, absorbR * 1.05) : null;
+    const open = main ? (x: number, z: number) => main(x, z, fp.radius) : undefined;
+    const find = (a: number, b: number) => (open && this.findSpot(run, fp.radius, fp.height, a, b, undefined, open)) || this.findSpot(run, fp.radius, fp.height, a, b);
+    const spot = find(inner, outer) ?? find(fp.radius + run.bunny.radius + 80 / run.unit, 1e5 / run.unit);
     if (!spot) return null;
     this.bossSpawned = true;
     const h = mgr.spawn(bossId, spot.x, spot.z);
@@ -244,11 +251,11 @@ export class HazardDirector {
    * Random valid spot in the ring around the Bunny; falls back to the farthest valid spot in the
    * house. With `zones` (a def's `spawnZones`) the spot must be in one of them, if the layout has any.
    */
-  findSpot(run: Run, radius: number, height: number, inner: number, outer: number, zones?: readonly RoomType[]): { x: number; z: number } | null {
+  findSpot(run: Run, radius: number, height: number, inner: number, outer: number, zones?: readonly RoomType[], also?: (x: number, z: number) => boolean): { x: number; z: number } | null {
     const b = run.bunny;
     const house = run.house;
     const only = zones && house.rooms.some((r) => zones.includes(r.type)) ? zones : null;
-    const fits = (x: number, z: number) => hazardFloorFree(house, x, z, radius, height) && (!only || only.includes(roomAt(house, x, z)!.type));
+    const fits = (x: number, z: number) => hazardFloorFree(house, x, z, radius, height) && (!only || only.includes(roomAt(house, x, z)!.type)) && (!also || also(x, z));
     for (let tries = 0; tries < 24; tries++) {
       const a = this.rng.range(0, Math.PI * 2);
       const d = this.rng.range(inner, outer);

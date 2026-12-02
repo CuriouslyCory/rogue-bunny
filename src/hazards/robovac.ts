@@ -52,7 +52,7 @@
  * while that timer runs; `onStunned` drops any telegraph or charge so the boss recovers after it.
  */
 import type { Rng } from '../core/rng';
-import { bossHits, bossPace, GARBAGE_TRUCK, HAZARD_RECOIL, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
+import { BOSS_UNSTICK, bossHits, bossPace, GARBAGE_TRUCK, HAZARD_RECOIL, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
 import type { Run } from '../game/run';
 import { onScreen } from '../systems/camera';
 import { BaseHazard } from './base';
@@ -91,6 +91,10 @@ export class RoboVac9000 extends BaseHazard {
   private chargeDirZ = 1;
   private charged = 0;
   private summonTimer: number;
+  /** Seconds it has hunted while pressing into an obstacle, and of its detour left (BOSS_UNSTICK). */
+  private stuckFor = 0;
+  private detour = 0;
+  private detourYaw = 0;
   /** Hits landed so far; `maxHits` break it (AREA_BOSSES.hits). */
   hits = 0;
   readonly maxHits: number;
@@ -217,9 +221,12 @@ export class RoboVac9000 extends BaseHazard {
       case 'hunt': {
         // Aim at the Decoy when it is close, else the Bunny; hidden Bunny (Dust Cloud): wander.
         const t = aimTarget(run, this.x, this.z, c.chargeTrigger);
-        if (t) this.yaw = turnTowards(this.yaw, yawOf(t.x - this.x, t.z - this.z), c.turnRate * dt);
+        if (this.detour > 0) {
+          this.detour -= dt;
+          this.yaw = turnTowards(this.yaw, this.detourYaw, c.turnRate * 2 * dt);
+        } else if (t) this.yaw = turnTowards(this.yaw, yawOf(t.x - this.x, t.z - this.z), c.turnRate * dt);
         else this.yaw += Math.sin(this.time * 0.7) * dt;
-        this.drive(run, this.speed(run, c.huntSpeed) * dt, radius);
+        this.unstick(run, dt, this.speed(run, c.huntSpeed) * dt, radius);
         if (!bunnySheltered(run, c.height)) {
           const reach = radius + suctionReachFor(c.suctionReach, b.stats.get('suctionMultiplier'));
           applySuction(run, this.x, this.z, c.suctionStrength, suctionFalloff(dist - b.radius, radius, reach), dt, this.size);
@@ -412,8 +419,24 @@ export class RoboVac9000 extends BaseHazard {
     this.timer = time;
   }
 
+  /** Hunting drive that backs off after pressing into an obstacle for a while (BOSS_UNSTICK). */
+  private unstick(run: Run, dt: number, step: number, radius: number): void {
+    const x0 = this.x;
+    const z0 = this.z;
+    const m = this.drive(run, step, radius);
+    const u = BOSS_UNSTICK;
+    if (this.detour <= 0 && m.hit && Math.hypot(this.x - x0, this.z - z0) < step * u.progress) this.stuckFor += dt;
+    else this.stuckFor = Math.max(0, this.stuckFor - dt);
+    if (this.stuckFor < u.afterSeconds) return;
+    this.stuckFor = 0;
+    this.detour = randomIn(this.rng, u.detourSeconds);
+    this.detourYaw = this.yaw + Math.PI + this.rng.range(-Math.PI / 4, Math.PI / 4);
+    // No charge from the middle of a detour.
+    this.timer = Math.max(this.timer, this.detour);
+  }
+
   private drive(run: Run, step: number, radius: number, dirX = Math.sin(this.yaw), dirZ = Math.cos(this.yaw)) {
-    const m = moveCircle(run.house, this.x, this.z, radius, this.cfg.height, dirX * step, dirZ * step);
+    const m = moveCircle(run.house, this.x, this.z, radius, this.cfg.driveClearance ?? this.cfg.height, dirX * step, dirZ * step);
     this.x = m.x;
     this.z = m.z;
     return m;
@@ -537,7 +560,7 @@ export const robovacDef = hazardRegistry.register({
   description: 'HOMEBASE\'s body. Its front, intake and charges hurt; Dash into its rear dust bin, or anywhere while it is dazed.',
   boss: true,
   // Full-size contact radius.
-  footprint: { radius: ROBOVAC_9000.contactRadius, height: ROBOVAC_9000.height },
+  footprint: { radius: ROBOVAC_9000.contactRadius, height: ROBOVAC_9000.driveClearance ?? ROBOVAC_9000.height },
   mass: ROBOVAC_9000.mass,
   modelId: 'robovac_9000',
   create(_run, x, z, id, rng: Rng) {
