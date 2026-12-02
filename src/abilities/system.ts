@@ -50,7 +50,7 @@ export interface AbilityController {
   readonly id: AbilityId;
   update(dt: number, input: InputState): void;
   hud(): Omit<AbilityHudState, 'id' | 'name' | 'icon'>;
-  /** The Run moved to another Area (Hazards and Debris were cleared). */
+  /** The Run moved to another Area or Room (Hazards and Debris were cleared). */
   areaChanged(): void;
   dispose(): void;
 }
@@ -118,6 +118,9 @@ export class AbilitySystem implements System {
     const factory = factories.get(this.data.id);
     if (!factory) throw new Error(`No controller registered for Ability "${this.data.id}"`);
     this.controller = factory(this);
+    // Entering a Room swaps the layout and clears its Debris and Hazards, as an Area change does:
+    // a Decoy left behind is lost, an Amass ends, Discharge drops its target.
+    run.disposables.add(run.events.on('roomEntered', () => this.controller.areaChanged()));
   }
 
   /** Every tunable the Ability reads (re-resolved when a Keepsake is tucked in mid-Run or a Perk is taken, resumed ones included). */

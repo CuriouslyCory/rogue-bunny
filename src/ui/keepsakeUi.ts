@@ -32,7 +32,8 @@ export function abilityNumbers(ability: AbilityId, loadout: Loadout = []): strin
     case 'decoy': {
       const d = p.decoy;
       const clog = d.bossClogStun === d.clogStun ? `${n1(d.clogStun)} s clog` : `${n1(d.clogStun)} s clog (bosses ${n1(d.bossClogStun)} s)`;
-      return [`lasts ${n1(d.duration)} s`, `${n1(d.cooldown)} s cooldown`, clog];
+      const cost = `costs ${n1(d.cost * 100)}% volume${d.reclaimBonus > 0 ? `, gives back ${n1((d.cost + d.reclaimBonus) * 100)}%` : ''}`;
+      return [`lasts ${n1(d.duration)} s`, `${n1(d.cooldown)} s cooldown`, clog, cost];
     }
     case 'amass': {
       const a = p.amass;
@@ -42,7 +43,7 @@ export function abilityNumbers(ability: AbilityId, loadout: Loadout = []): strin
     }
     case 'discharge': {
       const z = p.discharge;
-      return [`full after ${n1(z.fillDistance / z.fillRate)} r rolled`, `${n1(z.range)} r range`];
+      return [`full after ${n1(z.fillDistance / z.fillRate)} r rolled`, `${n1(z.range)} r range`, `${n1(z.dashes)} Dashes of damage`];
     }
   }
 }

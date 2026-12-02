@@ -172,10 +172,14 @@ describe('Lint · Decoy', () => {
     input.ability = true;
     run.update(1 / 60);
     expect(ctl.decoy).not.toBeNull();
-    ctl.areaChanged();
+    const volume = b.radius ** 3;
+    // Entering the next Room clears the old one: the Decoy goes with it, its volume lost.
+    run.enterRoom(run.floor!.roomCount - 1);
+    expect(ctl.decoy).toBeNull();
     let tufts = 0;
     run.debris.forEach((x) => x.tuft && tufts++);
     expect(tufts).toBe(0);
+    expect(b.radius ** 3).toBeCloseTo(volume);
   });
 
   it('lures aim while inside a Hazard range, not beyond it', () => {
