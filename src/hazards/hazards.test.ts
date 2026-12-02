@@ -483,7 +483,7 @@ describe('director in a headless Run', () => {
     events.on('bossSpawned', () => boss++);
     for (let i = 0; i < 60 * 40 && !run.ended; i++) run.update(1 / 60);
     expect(spawned.length).toBeGreaterThan(0);
-    // Room A's own spawn table (Roombas only), not the House's Tier tables.
+    // The start Room's own spawn table (Roombas only), not the House's Tier tables.
     expect(new Set(spawned)).toEqual(new Set(Object.keys(run.floor!.room.hazards.types)));
     expect(boss).toBe(0);
 

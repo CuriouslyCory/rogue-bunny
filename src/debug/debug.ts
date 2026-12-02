@@ -36,8 +36,9 @@ export interface DebugTools {
   /** Clears the current area and rolls on to the next one. */
   nextArea(): void;
   /**
-   * On a Floor: skips to the next Room (the Bunny grown to the Door's minimum if smaller, the goal
-   * met, then through the Door, shedding any size above its maximum). No-op in the Boss Room.
+   * On a Floor: skips to the next Room (the Bunny grown to the Doors' minimum if smaller, the goal
+   * met, then through the first Door that takes it, shedding any size above its maximum, without
+   * the Floor map). No-op in the Boss Room.
    */
   nextRoom(): void;
   /**
@@ -104,6 +105,7 @@ export function exposeDebugTools(game: Game): DebugTools {
       if (run.bunny.realRadius < f.window.min) run.bunny.setRadius((f.window.min * 1.02) / run.bunny.unit);
       f.goalProgress = Math.max(f.goalProgress, f.goalTarget);
       run.openDoor();
+      // Through the first Door that takes the Bunny (no Floor map).
       run.passDoor();
     },
     playEnding(from = 0) {

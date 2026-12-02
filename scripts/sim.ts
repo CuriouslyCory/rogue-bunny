@@ -10,13 +10,15 @@
  * 15 s, Big Rips and, per Character, the fight's length (spawn → collapse). Prints when each Tier
  * is reached, plus how the Run ended, and boss stuns by cause.
  *
- * House Runs play the tracer Floor (src/data/floor.ts): Room A → Room B → Boss Room. In a Feeding
- * Room the bot eats until the Door is open and the Bunny is near the Door's maximum (or the Door has
- * been open a while), then goes through without walking to it (as the HUD's skip button does); in
- * the Boss Room it breaks the boss by Dashing into it while it is stunned (or outgrows it), then
- * leaves through the front door, which wins the Run. It Dashes into Roombas' weak points (rear and
- * sides) once a Dash would hurt them. The summary prints one line per Character: Floors cleared,
- * deaths, timeouts and the Rooms reached.
+ * House Runs play the seeded Floor (src/world/floorGraph.ts, plan in src/data/floor.ts). In a
+ * Feeding Room the bot eats until the doorway is open and the Bunny is near its Doors' maximum (or
+ * the doorway has been open a while), then goes through the first Door that takes it without walking
+ * to it or opening the Floor map (a straight-line route; slice 13 adds a route policy); in the Boss
+ * Room it breaks the boss by Dashing into it while it is stunned (or outgrows it), then leaves
+ * through the front door, which wins the Run. It Dashes into Roombas' weak points (rear and sides)
+ * once a Dash would hurt them. The summary prints one line per Character: Floors cleared, deaths,
+ * timeouts, the map rows reached and the median time per row. The sim exits non-zero when any
+ * Character fails to clear the Floor on any seed (not with --no-hazards, which has no boss to clear).
  *
  * When an area boss falls (Robo-Vac 9000, Street Sweeper, Garbage Truck, Incinerator, Ice Sheet, Orbital Sweeper, the Sun, Sagittarius A*) the bot does not walk to
  * the exit: the Run moves straight to the next area (logged), so outdoor, city, region, continent, globe, solar system, galaxy and universe pacing
@@ -128,7 +130,7 @@ const eatNear = opt('eat') === 'near';
 const sight = Number(opt('sight') ?? 1);
 /** Hazards hit as usual (knockback, shedding) but can't kill: measures pacing, not survival. */
 const god = args.includes('--god');
-/** Seconds the bot keeps eating in a Feeding Room after its Door opens before going through anyway. */
+/** Seconds the bot keeps eating in a Feeding Room after its doorway opens before going through anyway. */
 const FLOOR_LINGER = 45;
 const traceAt = opt('trace') === undefined ? undefined : Number(opt('trace'));
 const fixedPerks = opt('perks')?.split(',');
@@ -810,7 +812,7 @@ interface Validation {
 }
 const summary: Record<
   string,
-  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
+  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
 > = {};
 const BOSS_IDS = AREA_ORDER.map((a) => AREA_BOSSES[a].id);
 const modifiers = upgradeModifiers(upgrades);
@@ -843,8 +845,8 @@ for (const characterId of chars) {
     wins: 0,
     deaths: 0,
     n: 0,
-    /** Tracer Floor Runs (House starts): clear times, deaths, timeouts, Rooms reached (count per Room), seconds spent per Room. */
-    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][] },
+    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per Feeding row and in the Boss Room (clears), rows per Floor. */
+    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[] },
     fights: {} as Record<string, number>,
     kills: {} as Record<string, number>,
     abilityUses: 0,
@@ -878,27 +880,27 @@ for (const characterId of chars) {
       log.push(`${fmt(run.time)} ${e.area} cleared r=${run.bunny.radius.toFixed(1)} → ${run.floor ? 'front door' : 'next area'}`);
       leaveArea = e.area;
     });
-    // The tracer Floor: when each Room was entered, its Door opened and passed.
+    // The Floor: when each Room was entered, its doorway opened and passed (times and reach by map row).
     const onFloor = !!run.floor;
     let roomAt = 0;
     let doorAt = -1;
-    let maxRoom = 0;
+    let maxRow = 0;
     const roomTimes: number[] = [];
     events.on('doorOpened', (e) => {
       doorAt = run.time;
       log.push(`${fmt(run.time)} ${e.roomId} door open r=${run.bunny.radius.toFixed(1)} goal ${Math.round((run.floor?.goalFraction ?? 0) * 100)}%`);
     });
     events.on('doorPassed', (e) => {
-      roomTimes[e.room] = run.time - roomAt;
-      log.push(`${fmt(run.time)} through ${e.roomId}'s door r=${run.bunny.radius.toFixed(1)}${e.surplus > 0 ? ` (surplus ${Math.round(e.surplus)} shed)` : ''}`);
+      roomTimes[run.floor?.graph.nodes[e.room]?.row ?? 0] = run.time - roomAt;
+      log.push(`${fmt(run.time)} through ${e.roomId}'s door ${e.door + 1} r=${run.bunny.radius.toFixed(1)}${e.surplus > 0 ? ` (surplus ${Math.round(e.surplus)} shed)` : ''}`);
     });
     let minLogged = false;
     events.on('roomEntered', (e) => {
       minLogged = false;
       roomAt = run.time;
       doorAt = -1;
-      maxRoom = Math.max(maxRoom, e.room);
-      log.push(`${fmt(run.time)} entered ${e.roomId} (room ${e.room + 1}) r=${run.bunny.radius.toFixed(1)}`);
+      maxRow = Math.max(maxRow, e.row);
+      log.push(`${fmt(run.time)} entered ${e.roomId} ${run.floor?.room.name ?? ''} (row ${e.row + 1}) r=${run.bunny.radius.toFixed(1)}`);
     });
     events.on('hazardBroken', (e) => log.push(`${fmt(run.time)} broke ${e.defId} (size ${e.size.toFixed(0)}) r=${run.bunny.radius.toFixed(1)}`));
     events.on('areaEntered', (e) => log.push(`${fmt(run.time)} entered ${e.area} r=${run.bunny.radius.toFixed(1)}`));
@@ -934,15 +936,15 @@ for (const characterId of chars) {
     if (bossOnly) {
       events.on('bossDefeated', () => (bossWon = true));
       if (run.floor) {
-        // Straight to the Boss Room, at the size the last Feeding Room's Door lets through.
-        const fit = run.floor.def.rooms[run.floor.roomCount - 2]!.door.max;
+        // Straight to the Boss Room, at the size its Doors would let through with a maximum (they have none).
         while (run.floor && !run.floor.isBossRoom) {
           run.floor.goalProgress = run.floor.goalTarget;
-          run.bunny.setRadius(run.floor.window.max);
+          run.bunny.setRadius(run.floor.window.min);
           run.openDoor();
           run.passDoor();
         }
-        run.bunny.setRadius(fit * 0.95);
+        const into = run.floor.graph.windows[run.floor.row]!;
+        run.bunny.setRadius(into.min * run.floor.graph.plan.windowWidth * 0.95);
       } else run.bunny.setRadius(bossArrivalRadius('house', run.bunny.stats.get('absorbRatio')) * 1.02);
     }
     const perkRng = new Rng(`${seed}:perks`);
@@ -1008,13 +1010,15 @@ for (const characterId of chars) {
         else if (run.area === leaveArea) run.enterNextArea();
         leaveArea = null;
       }
-      // A Feeding Room: go through once the Bunny is near the Door's maximum or the Door has been open a while.
+      // A Feeding Room: go through the first Door that takes the Bunny once it is near the Doors'
+      // maximum (into the Boss Room, which has none: the window width over the minimum) or the
+      // doorway has been open a while.
       const f = run.floor;
       if (f && !f.isBossRoom && !minLogged && run.bunny.realRadius >= f.window.min) {
         minLogged = true;
-        log.push(`${fmt(run.time)} big enough for ${f.room.id}'s door r=${run.bunny.radius.toFixed(1)} goal ${Math.round(f.goalFraction * 100)}%`);
+        log.push(`${fmt(run.time)} big enough for ${f.room.id}'s doors r=${run.bunny.radius.toFixed(1)} goal ${Math.round(f.goalFraction * 100)}%`);
       }
-      if (f && !f.isBossRoom && f.doorOpen && !run.ended && (run.bunny.realRadius >= f.window.max * 0.92 || run.time - doorAt > FLOOR_LINGER)) run.passDoor();
+      if (f && !f.isBossRoom && f.doorOpen && !run.ended && (run.bunny.realRadius >= f.goalRadius * 0.92 || run.time - doorAt > FLOOR_LINGER)) run.passDoor();
       if (traceAt !== undefined && run.time > traceAt && run.time < traceAt + 6 && i % 15 === 0) {
         const b = run.bunny;
         const hz = run.hazards.hazards.map((h) => `${h.def.id}${'state' in h ? `:${(h as { state: string }).state}` : ''}@(${h.x.toFixed(0)},${h.z.toFixed(0)}) d=${Math.hypot(h.x - b.x, h.z - b.z).toFixed(0)}`);
@@ -1047,8 +1051,9 @@ for (const characterId of chars) {
       if (run.endReason === 'victory') fl.cleared.push(run.time);
       else if (run.endReason === 'died') fl.died++;
       else fl.timeout++;
-      for (let k = 0; k <= maxRoom; k++) fl.reached[k] = (fl.reached[k] ?? 0) + 1;
-      if (run.endReason === 'victory' && run.floor) roomTimes[run.floor.roomIndex] = run.time - roomAt;
+      for (let k = 0; k <= maxRow; k++) fl.reached[k] = (fl.reached[k] ?? 0) + 1;
+      if (run.endReason === 'victory' && run.floor) fl.bossTimes.push(run.time - roomAt);
+      fl.rows.push(run.floor?.rowCount ?? 0);
       roomTimes.forEach((t, k) => (fl.roomTimes[k] ??= []).push(t));
     }
     for (const a of run.getStats().areas ?? []) if (a.cleared) (sum.acts[a.area] ??= []).push(a.timeSec);
@@ -1063,6 +1068,8 @@ for (const characterId of chars) {
 }
 
 const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : undefined);
+/** Set when any Character failed to clear the Floor on some seed: the sim then exits non-zero. */
+let floorFailed = false;
 console.log(`\nMedian Tier times (runs reaching it), ${difficulty}${withAbility ? '' : ', no Abilities'}${opt('loadout') ? `, loadout ${opt('loadout')}` : ''}:`);
 for (const [id, s] of Object.entries(summary)) {
   console.log(
@@ -1071,9 +1078,12 @@ for (const [id, s] of Object.entries(summary)) {
   if (s.floor.runs) {
     const fl = s.floor;
     const reached = fl.reached.map((n, k) => `${k + 1}:${n}`).join(' ');
-    const rooms = fl.roomTimes.map((xs, k) => `${k + 1} ${fmt(med(xs))}`).join('  ');
-    const verdict = fl.cleared.length === fl.runs ? 'PASS' : 'FAIL';
-    console.log(`          tracer Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}, timed out ${fl.timeout} · Rooms reached ${reached} · time per Room (median) ${rooms}`);
+    const rooms = `${fl.roomTimes.map((xs, k) => `${k + 1} ${fmt(med(xs))}`).join('  ')}  Boss Room ${fmt(med(fl.bossTimes))}`;
+    // --no-hazards spawns no boss, so the Floor cannot be cleared: report it without a verdict.
+    const verdict = !withHazards ? 'n/a (no Hazards, no boss)' : fl.cleared.length === fl.runs ? 'PASS' : 'FAIL';
+    if (verdict === 'FAIL') floorFailed = true;
+    const shapes = [4, 5].map((n) => `${n} rows ×${fl.rows.filter((r) => r === n).length}`).join(', ');
+    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per Feeding row, then the Boss Room (median) ${rooms}`);
   }
   const bosses = BOSS_IDS.filter((b) => s.fights[b]);
   const acts = AREA_ORDER.filter((a) => s.acts[a]?.length).map((a) => `${a} ${fmt(med(s.acts[a]!))}(${s.acts[a]!.length})`);
@@ -1098,3 +1108,7 @@ for (const [id, s] of Object.entries(summary)) {
   }
 }
 if (validate && Object.values(summary).some((s) => s.v.rejected.length)) process.exitCode = 1;
+if (floorFailed) {
+  console.log('\nFloor FAIL: at least one Character did not clear the Floor on every seed.');
+  process.exitCode = 1;
+}

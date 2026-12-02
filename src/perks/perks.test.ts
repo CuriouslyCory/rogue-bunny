@@ -365,12 +365,16 @@ describe('combat hooks', () => {
     const start = b.radius;
     b.damage(0.2, 'x');
     const hurt = b.radius;
-    // Debris and Hazards would change the size too: only Regrowth's heal should move it.
-    run.debris.forEach((d) => run.debris.remove(d));
+    // Debris and Hazards would change the size too: only Regrowth's heal should move it (the
+    // spawner's top-ups are cleared every tick).
     b.invulnerable = 999;
-    for (let t = 0; t < 44.9 * 60; t++) run.update(1 / 60);
+    const step = () => {
+      run.debris.clear();
+      run.update(1 / 60);
+    };
+    for (let t = 0; t < 44.9 * 60; t++) step();
     expect(b.radius).toBeCloseTo(hurt);
-    for (let t = 0; t < 0.2 * 60; t++) run.update(1 / 60);
+    for (let t = 0; t < 0.2 * 60; t++) step();
     expect(b.radius ** 3).toBeCloseTo(hurt ** 3 * 1.1);
     expect(b.radius).toBeLessThan(start);
   });

@@ -21,6 +21,7 @@ import type { HouseLayout, RoomType } from '../world/types';
 import { canonicalX } from '../world/wrap';
 import { floorPointVisible, spawnView, viewRadiusFor } from './camera';
 import { passesUnder } from './collision';
+import { growRadius, growthFactorAt } from './absorb';
 
 /** True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid furniture. */
 export function isFloorFree(house: HouseLayout, x: number, z: number, size: number): RoomType | null {
@@ -83,6 +84,35 @@ export function clutterFree(field: DebrisField, x: number, z: number, size: numb
 function keepIn(area: AreaTuning, zone: RoomType, rng: Rng): boolean {
   const d = area.zoneDensity?.[zone];
   return d === undefined || rng.next() < d;
+}
+
+/**
+ * Largest real radius (cm) a Bunny entering at `from` (real cm) reaches from the Debris now in the
+ * Run, absorbing smallest first whatever its size, Tier and reach (`reachableBy`) allow, growing as `Run.absorbMass` does
+ * (the Bunny's absorb ratio and growth multiplier, the Area's growth). Debris topped up later and
+ * Hazard scrap are extra. A Floor Room is stocked to a target of this (`RoomDebris.reach`).
+ */
+export function roomReach(run: Run, from: number): number {
+  const b = run.bunny;
+  const unit = b.unit;
+  const ratio = b.stats.get('absorbRatio');
+  const mult = b.stats.get('growthMultiplier');
+  const areaGrowth = AREAS[run.area].growth;
+  const list: Debris[] = [];
+  run.debris.forEach((d) => {
+    if (!d.anySize) list.push(d);
+  });
+  list.sort((p, q) => p.size - q.size);
+  let r = from / unit;
+  for (const d of list) {
+    if (d.size > r * ratio) break;
+    const lock = d.type.lockedUntilTier;
+    if (lock !== undefined && tierForRadius(r * unit).index < lock) continue;
+    // Tucked under furniture the Bunny is now too big to roll under (it only gets bigger).
+    if (!reachableBy(run.house, d.x, d.z, d.size, r)) continue;
+    r = growRadius(r, d.size, d.type.mass, mult, growthFactorAt(r * unit) * areaGrowth);
+  }
+  return r * unit;
 }
 
 export class DebrisSpawner implements System {
@@ -161,6 +191,37 @@ export class DebrisSpawner implements System {
       if (!t || !isFloorFree(house, x, z, t.size) || !clutterFree(debris, x, z, t.size)) continue;
       debris.spawn(this.typeIndex(run, t), x, z, rng);
       n++;
+    }
+  }
+
+  /**
+   * A Floor Room's Debris budget (`RoomDebris.reach`), after `populate` and once the Bunny's own
+   * spot is cleared: adds Debris until a Bunny entering at `reach.from` (or the Bunny's own size, if
+   * smaller) can grow to `reach.to` from the Room's Debris alone (`roomReach`), each time the largest
+   * Debris the climb has stalled under, at a free spot in the Room clear of the Bunny.
+   */
+  stockRoom(run: Run): void {
+    const reach = run.debrisProfile.reach;
+    if (!reach) return;
+    const { house, debris, bunny } = run;
+    const rng = this.rng;
+    const from = Math.min(reach.from, bunny.realRadius);
+    const ratio = bunny.stats.get('absorbRatio');
+    const j = TUNING.debris.sizeJitter;
+    for (let n = 0, tries = 0; n < 400 && tries < 4000; tries++) {
+      const r = roomReach(run, from);
+      if (r >= reach.to) return;
+      // Small enough for a Bunny of `r` even at the top of the size jitter, and not much smaller.
+      const cap = (r * ratio) / bunny.unit / (1 + j);
+      const x = rng.range(house.bounds.minX, house.bounds.maxX);
+      const z = rng.range(house.bounds.minZ, house.bounds.maxZ);
+      const room = roomAt(house, x, z);
+      if (!room) continue;
+      const tier = tierForRadius(r).index;
+      const t = rng.weighted(debris.types, (tt) => (tt.size <= cap && tt.size >= cap * 0.4 && !(tt.lockedUntilTier !== undefined && tier < tt.lockedUntilTier) ? roomWeight(tt, room.type) * tt.size ** 3 : 0));
+      if (!t || len2(x - bunny.x, z - bunny.z) < bunny.radius + t.size * 2) continue;
+      if (!isFloorFree(house, x, z, t.size) || !reachableBy(house, x, z, t.size, r / bunny.unit) || (tries < 2000 && !clutterFree(debris, x, z, t.size))) continue;
+      if (debris.spawn(this.typeIndex(run, t), x, z, rng)) n++;
     }
   }
 

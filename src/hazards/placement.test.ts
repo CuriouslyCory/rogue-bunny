@@ -292,15 +292,16 @@ describe('Hazard placement knowledge', () => {
       };
       const floor = run.floor;
       if (floor) {
-        // The House plays as a Floor: each Feeding Room (at its Door's minimum size) spawns from its
+        // The House plays as a Floor: each Feeding Room (at its Doors' minimum size) spawns from its
         // own table, then the boss comes with the Boss Room.
         for (let i = 0; i < floor.roomCount - 1; i++) {
           if (i > 0) run.enterRoom(i);
-          run.bunny.setRadius(floor.room.door.min / run.unit);
+          run.bunny.setRadius(floor.window.min / run.unit);
           step(floor.room.graceSeconds + 25);
         }
         run.enterRoom(floor.roomCount - 1);
-        run.bunny.setRadius(floor.def.rooms[floor.roomCount - 2]!.door.max / run.unit);
+        const into = floor.graph.windows[floor.row]!;
+        run.bunny.setRadius((into.min * floor.graph.plan.windowWidth) / run.unit);
       } else {
         for (let t = firstTier; t < firstTier + tiers.length; t++) {
           run.bunny.setRadius((getTier(t).minRadius * 1.05) / run.unit);

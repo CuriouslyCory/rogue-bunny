@@ -19,6 +19,7 @@ import { showChapterCard } from '../story/install';
 import type { AreaId } from '../world/types';
 import { button } from './components';
 import { h } from './screens';
+import { openFloorMap } from './screens/floorMap';
 import './area.css';
 
 /** Per area with an exit: compass icon / label and the banner when it opens. */
@@ -52,9 +53,15 @@ function formatDistance(cm: number): string {
   return formatLength(cm, 'km');
 }
 
-/** Moves the Run on to the next area from the skip button / Enter, only while actually playing. */
+/**
+ * Moves the Run on from the skip button / Enter, only while actually playing: to the next Area,
+ * through the front door, or from a Room's open doorway to the Floor map to pick a Door.
+ */
 export function skipToNextArea(game: Game): boolean {
-  return game.screens.current?.id === 'playing' && !!game.run?.leaveArea();
+  const run = game.run;
+  if (game.screens.current?.id !== 'playing' || !run?.canLeaveArea) return false;
+  if (run.floor && !run.floor.isBossRoom) return openFloorMap(game);
+  return run.leaveArea();
 }
 
 export function installAreaHud(game: Game): void {
@@ -99,6 +106,9 @@ export function installAreaHud(game: Game): void {
       if (label.textContent !== text) label.textContent = text;
     },
   });
+
+  // Rolling into a Room's open doorway brings up the Floor map.
+  game.events.on('doorReached', () => openFloorMap(game));
 
   game.events.on('doorOpened', () => {
     game.hud.banner(ROOM_DOOR.cleared, { subtitle: ROOM_DOOR.sub, variant: 'good', duration: 2.6 });
@@ -166,8 +176,8 @@ export function installAreaHud(game: Game): void {
     playFade(false);
     const room = f.room;
     const index = f.roomIndex;
-    const title = `Room ${index + 1}/${f.roomCount} · ${room.name}`;
-    const sub = f.isBossRoom ? 'HOMEBASE is here · break it or outgrow it' : `Eat up · the Door opens from ${formatLength(room.door.min)}, fits up to ${formatLength(room.door.max)}`;
+    const title = `Room ${f.row + 1}/${f.rowCount} · ${room.name}`;
+    const sub = f.isBossRoom ? 'HOMEBASE is here · break it or outgrow it' : `Eat up · its Doors open from ${formatLength(f.window.min)}`;
     // Skipped if another Room (or Run) was entered in the meantime: that one shows its own banner.
     setTimeout(() => {
       if (game.run === run && game.run.floor?.roomIndex === index) game.hud.banner(title, { subtitle: sub, variant: 'tier', duration: 3.2 });

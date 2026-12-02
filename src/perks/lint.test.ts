@@ -274,7 +274,7 @@ describe('Unnoticed', () => {
 
   it('skips bosses (Loose Threads still drops from them)', () => {
     const { run } = setup(['unnoticed', 'loose_threads']);
-    // The whole House (the Boss Room): Room A has no floor 400 cm away for the boss.
+    // The whole House (the Boss Room): the start Room has no floor 400 cm away for the boss.
     run.enterRoom(run.floor!.roomCount - 1);
     moveToOpenFloor(run);
     const b = run.bunny;

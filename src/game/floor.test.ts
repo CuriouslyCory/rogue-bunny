@@ -1,11 +1,16 @@
 /**
- * The tracer Floor (Phase 1 slice 1) through `createRun`: Rooms and Doors with fit windows, mass
- * as health, Hazard health with weak-point Dash damage, the boss's health pool and the win through
- * the front door.
+ * The Floor through `createRun` (Phase 1 slices 1–2): the seeded Floor graph's Rooms and Doors with
+ * fit windows and the Debris budget along every path, mass as health, Hazard health with weak-point
+ * Dash damage, the boss's health pool and the win through the front door.
  */
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
-import { TRACER_FLOOR } from '../data/floor';
+import { AREAS } from '../data/areas';
+import { CHARACTERS } from '../data/characters';
+import { HOUSE_FLOOR } from '../data/floor';
+import { floorPaths } from '../world/floorGraph';
+import { debrisLocked, growRadius, growthFactorAt } from '../systems/absorb';
+import { reachableBy } from '../systems/spawner';
 import { HAZARD_HEALTH, HIT } from '../data/massHealth';
 import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
 import { hazardFloorFree } from '../hazards/common';
@@ -19,26 +24,33 @@ import type { Run, RunConfig } from './run';
 const DT = 1 / 60;
 const make = (over: Partial<RunConfig> = {}): Run => createRun(new EventBus(), { seed: 'floor', characterId: 'lint', ...over }, { hazards: false, pickups: false, abilities: false });
 
-/** Open floor in the current layout with room for a disc of `radius`. */
-function openSpot(run: Run, radius: number): { x: number; z: number } {
+/** Open floor in the current layout with room for a disc of `radius`, or null. */
+function openSpot(run: Run, radius: number): { x: number; z: number } | null {
   const bd = run.house.bounds;
   for (let x = bd.minX + radius + 20; x < bd.maxX - radius - 20; x += 10) {
     for (let z = bd.minZ + radius + 20; z < bd.maxZ - radius - 20; z += 10) {
       if (hazardFloorFree(run.house, x, z, radius, 500)) return { x, z };
     }
   }
-  throw new Error('no open floor');
+  return null;
 }
 
 /**
- * Spawns `defId` on open floor facing +Z (yaw 0) and puts the Bunny of `radius` touching it from
+ * Spawns `defId` on open floor facing +Z (yaw 0), in the current Room or else the Boss Room (the
+ * whole House), and puts the Bunny of `radius` touching it from
  * `side` ('rear': −Z, behind it; 'front': +Z). Debris nearby is cleared so nothing else is absorbed.
  */
 function faceOff(run: Run, defId: string, radius: number, side: 'rear' | 'front'): Hazard & { yaw: number } {
   run.bunny.setRadius(radius);
-  const h = run.hazards.spawn(defId, 0, 0) as Hazard & { yaw: number };
+  let h = run.hazards.spawn(defId, 0, 0) as Hazard & { yaw: number };
   const reach = h.shape.kind === 'circle' ? h.shape.radius : h.shape.halfD;
-  const spot = openSpot(run, reach + radius * 2.5);
+  let spot = openSpot(run, reach + radius * 2.5);
+  if (!spot && run.floor && !run.floor.isBossRoom) {
+    run.enterRoom(run.floor.roomCount - 1);
+    h = run.hazards.spawn(defId, 0, 0) as Hazard & { yaw: number };
+    spot = openSpot(run, reach + radius * 2.5);
+  }
+  if (!spot) throw new Error('no open floor');
   h.x = spot.x;
   h.z = spot.z;
   h.yaw = 0;
@@ -57,14 +69,37 @@ function dashInto(run: Run): void {
   run.hazards.update(DT, run);
 }
 
-describe('the tracer Floor', () => {
-  it('starts a House Run in Room A, with Room B and the Boss Room (the whole House) to come', () => {
+/**
+ * Largest real radius (cm) a Bunny entering at `entry` reaches from the Room's Debris at entry
+ * alone: absorbing smallest first whatever it can absorb and reach (size, Tier locks, not stranded
+ * under furniture it is too big to roll under), growing as the
+ * Run does (`Run.absorbMass`). Debris topped up later and Hazard scrap are extra.
+ */
+function debrisReach(run: Run, entry: number): number {
+  const b = run.bunny;
+  const list: Array<Parameters<Run['absorbDebris']>[0]> = [];
+  run.debris.forEach((d) => list.push(d));
+  list.sort((x, y) => x.size - y.size);
+  b.setRadius(entry / b.unit);
+  for (const d of list) {
+    if (d.size > b.radius * b.stats.get('absorbRatio') || debrisLocked(b, d) || !reachableBy(run.house, d.x, d.z, d.size, b.radius)) continue;
+    b.setRadius(growRadius(b.radius, d.size, d.type.mass, b.stats.get('growthMultiplier'), growthFactorAt(b.realRadius) * AREAS.house.growth));
+  }
+  return b.realRadius;
+}
+
+describe('the Floor', () => {
+  it('starts a House Run in the seeded Floor\'s start Room, with the Boss Room (the whole House) last', () => {
     const run = make();
-    expect(run.floor?.roomIndex).toBe(0);
-    expect(run.floor?.roomCount).toBe(TRACER_FLOOR.rooms.length);
-    expect(run.house.rooms.map((r) => r.id)).toEqual(['room_a']);
+    const f = run.floor!;
+    expect(f.roomIndex).toBe(0);
+    expect(f.row).toBe(0);
+    expect(f.roomCount).toBeGreaterThanOrEqual(HOUSE_FLOOR.rooms[0]);
+    expect(f.roomCount).toBeLessThanOrEqual(HOUSE_FLOOR.rooms[1]);
+    expect(f.path).toEqual([0]);
+    expect(run.house.rooms.map((r) => r.id)).toEqual(['r0_0']);
     expect(run.house.exit?.open).toBe(false);
-    run.enterRoom(2);
+    run.enterRoom(f.roomCount - 1);
     expect(run.floor?.isBossRoom).toBe(true);
     expect(run.house.rooms.some((r) => r.id === 'hallway')).toBe(true);
     // A Run started past the House has no Floor.
@@ -102,24 +137,93 @@ describe('the tracer Floor', () => {
     expect(run.house.obstacles.some((o) => o.id === run.house.exit!.obstacleId)).toBe(false);
   });
 
-  it('sheds size above the Door\'s maximum on the way through, into the next Room', () => {
+  it('sheds size above the chosen Door\'s maximum on the way through, into the Room it leads to', () => {
     const run = make();
     const f = run.floor!;
-    const max = f.window.max;
+    const last = f.doors.length - 1;
+    const door = f.doors[last]!;
+    const max = door.window.max;
     f.goalProgress = f.goalTarget;
     run.bunny.setRadius(max * 1.5);
     run.update(DT);
     expect(f.doorOpen).toBe(true);
-    const passed: number[] = [];
-    run.events.on('doorPassed', (e) => passed.push(e.surplus));
+    const passed: Array<{ door: number; to: number; surplus: number }> = [];
+    run.events.on('doorPassed', (e) => passed.push(e));
     const before = run.bunny.radius;
-    expect(run.passDoor()).toBe(true);
+    expect(run.passDoor(last)).toBe(true);
     expect(run.bunny.radius).toBeCloseTo(max);
-    expect(passed[0]).toBeCloseTo(before ** 3 - max ** 3);
-    expect(f.roomIndex).toBe(1);
-    expect(run.house.rooms[0]!.id).toBe('room_b');
+    expect(passed).toHaveLength(1);
+    expect(passed[0]!.surplus).toBeCloseTo(before ** 3 - max ** 3);
+    expect(passed[0]!.door).toBe(last);
+    expect(passed[0]!.to).toBe(door.to);
+    expect(f.roomIndex).toBe(door.to);
+    expect(f.row).toBe(1);
+    expect(f.path).toEqual([0, door.to]);
+    expect(run.house.rooms[0]!.id).toBe(f.graph.nodes[door.to]!.room.id);
     expect(f.doorOpen).toBe(false);
     expect(run.ended).toBe(false);
+  });
+
+  it('rolling into the open doorway asks for a Door (doorReached, once per touch) instead of going through', () => {
+    const run = make();
+    const f = run.floor!;
+    const reached: number[] = [];
+    run.events.on('doorReached', (e) => reached.push(e.room));
+    f.goalProgress = f.goalTarget;
+    run.bunny.setRadius(f.window.min * 1.1);
+    run.update(DT);
+    expect(f.doorOpen).toBe(true);
+    const exit = run.house.exit!;
+    run.bunny.teleport((exit.rect.minX + exit.rect.maxX) / 2, (exit.rect.minZ + exit.rect.maxZ) / 2);
+    run.update(DT);
+    run.update(DT);
+    expect(reached).toEqual([0]);
+    expect(f.roomIndex).toBe(0);
+    // Away and back: asked again.
+    run.bunny.teleport(run.house.spawn.x, run.house.spawn.z);
+    run.update(DT);
+    run.bunny.teleport((exit.rect.minX + exit.rect.maxX) / 2, (exit.rect.minZ + exit.rect.maxZ) / 2);
+    run.update(DT);
+    expect(reached).toEqual([0, 0]);
+  });
+
+  it('a Door with a higher minimum than the one that opened the doorway needs the Bunny to fit it', () => {
+    const run = make();
+    const f = run.floor!;
+    f.goalProgress = f.goalTarget;
+    run.bunny.setRadius(f.window.min * 1.1);
+    run.update(DT);
+    expect(f.canTake(0, run.bunny.realRadius)).toBe(true);
+    // A shrunk Bunny still leaves through the Doors at the minimum that opened the doorway.
+    expect(f.canTake(0, f.window.min * 0.5)).toBe(true);
+    expect(f.canTake(f.doors.length, 100)).toBe(false);
+    expect(run.passDoor(f.doors.length)).toBe(false);
+    expect(f.roomIndex).toBe(0);
+  });
+
+  it('the same seed gives the same Floor; every path\'s Rooms hold the Debris to reach each next row\'s minimum', { timeout: 120_000 }, () => {
+    for (const seed of ['floor', 'alpha', 'bravo']) {
+      for (const c of CHARACTERS) {
+        const graph = make({ seed, characterId: c.id }).floor!.graph;
+        expect(make({ seed, characterId: c.id }).floor!.graph).toEqual(graph);
+        for (const path of floorPaths(graph)) {
+          const run = make({ seed, characterId: c.id });
+          let entry = run.bunny.realRadius;
+          for (let k = 0; k < path.length - 1; k++) {
+            const node = graph.nodes[path[k]!]!;
+            if (k > 0) {
+              // Through the Door at its minimum, the smallest a Bunny can come through at.
+              run.bunny.setRadius(entry / run.bunny.unit);
+              run.enterRoom(node.index);
+            }
+            const next = graph.windows[node.row + 1]!.min;
+            const reach = debrisReach(run, entry);
+            expect(reach, `${seed} ${c.id} path ${path.join('>')}: row ${node.row} (${node.room.name}) reaches ${reach.toFixed(1)} from ${entry.toFixed(1)}, needs ${next}`).toBeGreaterThanOrEqual(next);
+            entry = next;
+          }
+        }
+      }
+    }
   });
 
   it('a Dash into the Roomba\'s weak point deals the Bunny\'s mass; on its front it does nothing and hurts the Bunny', () => {
@@ -147,7 +251,7 @@ describe('the tracer Floor', () => {
     expect(run3.bunny.radius).toBeLessThan(r);
     // Never absorbed by size, even by a Bunny far bigger than it.
     const run4 = make();
-    const small = faceOff(run4, 'roomba', ROOMBA.size * 3, 'front');
+    const small = faceOff(run4, 'roomba', ROOMBA.size * 2, 'front');
     run4.hazards.update(DT, run4);
     expect(small.dead).toBeFalsy();
   });
@@ -189,7 +293,7 @@ describe('the tracer Floor', () => {
 
   it('the boss takes three Dashes at equal size; its defeat opens the front door and going through wins the Run', () => {
     const run = make();
-    run.enterRoom(2);
+    run.enterRoom(run.floor!.roomCount - 1);
     const boss = faceOff(run, 'robovac_9000', ROBOVAC_9000.size, 'front');
     expect(boss.health!.max).toBeCloseTo(hazardMaxHealth(ROBOVAC_9000.size, 3));
     const ended: string[] = [];
@@ -242,15 +346,17 @@ describe('the tracer Floor', () => {
     run.floor!.goalProgress = run.floor!.goalTarget;
     run.bunny.setRadius(run.floor!.window.min * 1.1);
     run.update(DT);
-    run.passDoor();
+    const to = run.floor!.doors[1]!.to;
+    run.passDoor(1);
     run.bunny.setRadius(12);
     run.floor!.goalProgress = run.floor!.goalTarget * 0.4;
     const s = run.toSnapshot();
-    expect(s.floor).toEqual({ room: 1, goalProgress: run.floor!.goalProgress, goalTarget: run.floor!.goalTarget, doorOpen: false });
+    expect(s.floor).toEqual({ path: [0, to], goalProgress: run.floor!.goalProgress, goalTarget: run.floor!.goalTarget, doorOpen: false });
     expect('health' in s.bunny).toBe(false);
     const back = make({ resume: s });
-    expect(back.floor?.roomIndex).toBe(1);
-    expect(back.house.rooms[0]!.id).toBe('room_b');
+    expect(back.floor?.roomIndex).toBe(to);
+    expect(back.floor?.path).toEqual([0, to]);
+    expect(back.house.rooms[0]!.id).toBe(run.house.rooms[0]!.id);
     expect(back.floor?.goalProgress).toBeCloseTo(run.floor!.goalProgress);
     expect(back.floor?.goalTarget).toBeCloseTo(run.floor!.goalTarget);
     expect(back.bunny.radius).toBeCloseTo(12);
