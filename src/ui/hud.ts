@@ -531,6 +531,8 @@ function roomWidget(hud: Hud, game: Game): void {
   let shownCore = 0;
   let riseUntil = 0;
   let clock = 0;
+  /** The Run the label last tracked: a new (or resumed) Run starts with no Core to compare against. */
+  let trackedRun: unknown = null;
   hud.addWidget({
     id: 'room',
     el,
@@ -539,10 +541,14 @@ function roomWidget(hud: Hud, game: Game): void {
       const run = g.run;
       const f = run?.floor;
       el.hidden = !run || !f;
-      if (!run || !f) {
+      if (run !== trackedRun || !run || !f) {
+        trackedRun = run;
         shownCore = 0;
-        return;
+        riseUntil = 0;
+        massCore.classList.remove('rise');
+        massCoreLabel.classList.remove('rise');
       }
+      if (!run || !f) return;
       const cm = (v: number) => formatLength(v, 'cm');
       set(title, `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(f.room)}`);
       el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);

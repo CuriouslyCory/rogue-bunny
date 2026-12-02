@@ -592,7 +592,7 @@ class Bot implements InputSource {
     // Boxed in on the grid (the flood reached next to nothing): head straight for the best Debris in view.
     if (!best && this.planner.reached < 8) {
       for (const d of near) {
-        if (!canAbsorbDebris(bunny, d) || (this.blacklist.get(d.id) ?? 0) > this.run.time) continue;
+        if (!canAbsorbDebris(bunny, d) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time) continue;
         const worth = (d.size / r) ** 3 * d.type.mass * (feed && d.anySize ? 3 : 1);
         const score = worth / (Math.hypot(d.x - bunny.x, d.z - bunny.z) + r);
         if (score > bestScore) {
