@@ -6,12 +6,14 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { NO_INPUT } from '../core/input';
+import { rect } from '../core/math';
 import { HOUSE_FLOOR } from '../data/floor';
 import { BROOM, LINT_ROLLER, MOP, ROBOVAC_9000, ROOMBA, SPRAY_BOTTLE, UPRIGHT_VACUUM } from '../data/hazards';
 import { HAZARD_HEALTH, SIZE_COSTS, WEAK_POINTS, rearArc, sideArcs, WHOLE_BODY } from '../data/massHealth';
 import { createRun, getHazardDirector } from '../game/assembly';
 import type { Run } from '../game/run';
 import { agilityFor, maxSpeedFor, stepBunnyMovement } from '../systems/movement';
+import type { Obstacle } from '../world/types';
 import type { Broom } from './broom';
 import { absorbRadiusFor, hazardFloorFree, suctionMassFactor } from './common';
 import { dangerArcs, dashesToBreak, hazardMaxHealth, onWeakPoint } from './health';
@@ -339,5 +341,34 @@ describe('the House Floor brings its Hazards in by row', () => {
     const waves = HOUSE_FLOOR.ambush.stages.flatMap((s) => s.waves.flatMap((w) => Object.keys(w.hazards)));
     expect(waves).toContain('upright_vacuum');
     expect(new Set(waves).size).toBeGreaterThan(3);
+  });
+});
+
+describe('the House boss keeps out from under furniture', () => {
+  it('an Amassing Bunny cannot push it under a table it would not drive under', () => {
+    const run = make();
+    run.debris.clear();
+    const spot = openSpot(run, 100);
+    // A table beside it: above its body height (21 cm), below its driving clearance (80 cm).
+    const clearance = 50;
+    expect(clearance).toBeGreaterThan(ROBOVAC_9000.height);
+    expect(clearance).toBeLessThan(ROBOVAC_9000.driveClearance!);
+    const table: Obstacle = { id: 'test_table', kind: 'furniture', rect: rect(spot.x + 40, spot.z - 60, spot.x + 160, spot.z + 60), height: 72, clearance };
+    run.house = { ...run.house, obstacles: [...run.house.obstacles, table] };
+    const boss = run.hazards.spawn('robovac_9000', spot.x, spot.z) as Placed;
+    boss.update = () => {};
+    expect((boss as unknown as { collisionHeight: number }).collisionHeight).toBe(ROBOVAC_9000.driveClearance);
+    const b = run.bunny;
+    b.setRadius(40);
+    b.amassing = true;
+    const reach = ROBOVAC_9000.contactRadius;
+    for (let i = 0; i < 30; i++) {
+      // Pressed in from the far side, towards the table.
+      b.teleport(boss.x - (reach + b.radius) * 0.5, boss.z);
+      (boss as unknown as { separate(run: Run): void }).separate(run);
+      expect(boss.x + reach).toBeLessThanOrEqual(table.rect.minX + 1e-6);
+    }
+    // It was pushed right up to the table, not held off it.
+    expect(boss.x + reach).toBeGreaterThan(table.rect.minX - 5);
   });
 });

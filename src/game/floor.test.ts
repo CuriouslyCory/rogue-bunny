@@ -18,7 +18,7 @@ import { dashHit, hazardMaxHealth, hitShare } from '../hazards/health';
 import type { Hazard } from '../hazards';
 import { isStunned } from '../hazards/status';
 import { TUNING } from '../data/tuning';
-import { createRun } from './assembly';
+import { createRun, getHazardDirector } from './assembly';
 import type { Run, RunConfig } from './run';
 
 const DT = 1 / 60;
@@ -291,22 +291,45 @@ describe('the Floor', () => {
     expect(h.health!.damage).toBe(0);
   });
 
-  it('in the opened-up Boss Room, a big Bunny enters and the boss arrives on floor that joins the rest', () => {
-    for (let n = 1; n <= 40; n++) {
-      const run = createRun(new EventBus(), { seed: `s${n}`, characterId: 'lint' }, { hazards: true, pickups: false, abilities: false });
-      run.bunny.setRadius(45);
-      run.enterRoom(run.floor!.roomCount - 1);
-      // Only the outer walls: no doorway squeezes the Bunny but the front door.
-      expect(run.house.doorways).toHaveLength(1);
-      const bunnyFloor = mainFloor(run.house, run.bunny.radius * 1.05)!;
-      expect(bunnyFloor(run.bunny.x, run.bunny.z, 0), `s${n} entry`).toBe(true);
-      for (let i = 0; i < 60 * 8 && !run.hazards.hazards.some((h) => h.def.boss); i++) run.update(1 / 60);
-      const boss = run.hazards.hazards.find((h) => h.def.boss)!;
-      expect(boss, `s${n} boss`).toBeDefined();
-      // A Bunny big enough to absorb it can reach it where it arrives.
-      const absorbR = absorbRadiusFor(ROBOVAC_9000.size, run.bunny.stats.get('absorbRatio'));
-      expect(mainFloor(run.house, absorbR * 1.05)!(boss.x, boss.z, ROBOVAC_9000.contactRadius), `s${n} boss`).toBe(true);
-    }
+  // One case per seed, so each keeps within the default test timeout.
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('in the opened-up Boss Room, a big Bunny enters and the boss arrives on floor that joins the rest (s%i)', (n) => {
+    const run = createRun(new EventBus(), { seed: `s${n}`, characterId: 'lint' }, { hazards: true, pickups: false, abilities: false });
+    run.bunny.setRadius(45);
+    run.enterRoom(run.floor!.roomCount - 1);
+    // Only the outer walls: no doorway squeezes the Bunny but the front door.
+    expect(run.house.doorways).toHaveLength(1);
+    const bunnyFloor = mainFloor(run.house, run.bunny.radius * 1.05)!;
+    expect(bunnyFloor(run.bunny.x, run.bunny.z, 0), `s${n} entry`).toBe(true);
+    for (let i = 0; i < 60 * 8 && !run.hazards.hazards.some((h) => h.def.boss); i++) run.update(1 / 60);
+    const boss = run.hazards.hazards.find((h) => h.def.boss)!;
+    expect(boss, `s${n} boss`).toBeDefined();
+    // A Bunny big enough to absorb it can reach it where it arrives.
+    const absorbR = absorbRadiusFor(ROBOVAC_9000.size, run.bunny.stats.get('absorbRatio'));
+    expect(mainFloor(run.house, absorbR * 1.05)!(boss.x, boss.z, ROBOVAC_9000.contactRadius), `s${n} boss`).toBe(true);
+  });
+
+  it('the boss never arrives off the main floor: with no spot on it this tick, it waits', () => {
+    const run = createRun(new EventBus(), { seed: 's1', characterId: 'lint' }, { hazards: true, pickups: false, abilities: false });
+    run.bunny.setRadius(45);
+    run.enterRoom(run.floor!.roomCount - 1);
+    const director = getHazardDirector(run)!;
+    const real = director.findSpot.bind(director);
+    // A search tied to the main floor finds nothing; an unconstrained one would find a spot (in a pocket).
+    const calls: boolean[] = [];
+    director.findSpot = (r, radius, height, inner, outer, zones, also) => {
+      calls.push(!!also);
+      return also ? null : real(r, radius, height, inner, outer, zones);
+    };
+    expect(director.spawnBoss(run, run.hazards)).toBeNull();
+    expect(run.hazards.hazards.some((h) => h.def.boss)).toBe(false);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(Boolean)).toBe(true);
+    // Once the main floor has a spot again, it arrives there.
+    director.findSpot = real;
+    const boss = director.spawnBoss(run, run.hazards)!;
+    expect(boss).not.toBeNull();
+    const absorbR = absorbRadiusFor(ROBOVAC_9000.size, run.bunny.stats.get('absorbRatio'));
+    expect(mainFloor(run.house, absorbR * 1.05)!(boss.x, boss.z, ROBOVAC_9000.contactRadius)).toBe(true);
   });
 
   it('the boss takes its toughness in Dashes at equal size; its defeat opens the front door and going through wins the Run', () => {

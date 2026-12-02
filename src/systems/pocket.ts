@@ -13,7 +13,8 @@
  *     growing while cut off. The Bunny moves at `speed` × its speed meanwhile (the `pocket:squeeze`
  *     modifier) and BunnyView draws it squashed.
  *   - While cut off it checks again every `recheck` s, and restores the real radius as soon as the
- *     full-size Bunny reaches the main floor.
+ *     full-size Bunny reaches the main floor. A size that fits on no floor at all never reaches it.
+ *   - The held radius is saved with the Run (`RunSnapshot.bunny.pocketRadius`) and held again on resume.
  * Mass, absorbing, Hazard contact, Debris, the Doors and their fit windows keep the real radius.
  * The check is a grid flood (`mainFloor`), so it runs only on those triggers, never every tick.
  */
@@ -50,12 +51,15 @@ export class PocketSystem implements System {
       return;
     }
     if (run.house !== this.layout) {
-      // A new Room (the Bunny was teleported to its entry spot): start over.
+      // A new Room (the Bunny was teleported to its entry spot, which lets go of any held radius):
+      // start over. A held radius already set here came with a resumed Run (`Run.restore`): keep it.
       this.layout = run.house;
       this.cache.length = 0;
       this.checkedAt = -1;
       this.connected = 0;
+      const held = b.pocketRadius;
       this.release(run);
+      if (held !== null && held < b.radius) this.hold(run, held);
     }
     const r = b.radius;
     const p = TUNING.pocket;

@@ -135,7 +135,7 @@ export class RoboVac9000 extends BaseHazard {
     if (cfg.health) {
       // Gone Rogue health (the House's boss): replaces `hits` / `maxHits`; still absorbable at its absorb size.
       this.initHealth(cfg.health, true);
-      this.recoilHeight = cfg.height;
+      this.recoilHeight = this.clearance;
     }
     // Full-size model scale; `body` carries any change of `size` on top of it (see sync).
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
@@ -435,8 +435,17 @@ export class RoboVac9000 extends BaseHazard {
     this.timer = Math.max(this.timer, this.detour);
   }
 
+  /**
+   * Height it collides with furniture at in every move (driving, backing off, being pushed apart
+   * from the Bunny): `driveClearance` if set, so nothing moves it under furniture it would not
+   * drive under, else its body height.
+   */
+  private get clearance(): number {
+    return this.cfg.driveClearance ?? this.cfg.height;
+  }
+
   private drive(run: Run, step: number, radius: number, dirX = Math.sin(this.yaw), dirZ = Math.cos(this.yaw)) {
-    const m = moveCircle(run.house, this.x, this.z, radius, this.cfg.driveClearance ?? this.cfg.height, dirX * step, dirZ * step);
+    const m = moveCircle(run.house, this.x, this.z, radius, this.clearance, dirX * step, dirZ * step);
     this.x = m.x;
     this.z = m.z;
     return m;
@@ -469,7 +478,7 @@ export class RoboVac9000 extends BaseHazard {
   }
 
   separate(run: Run): void {
-    separateFromBunny(run, this, this.cfg.contactRadius * this.scale, this.cfg.height);
+    separateFromBunny(run, this, this.cfg.contactRadius * this.scale, this.clearance);
   }
 
   /** A Dash into its weak point landed: a stun is cut short (one Hit per stun, as before) and the Bunny gets away. */
@@ -490,7 +499,7 @@ export class RoboVac9000 extends BaseHazard {
     if (bunnySheltered(run, c.height)) return;
     const radius = c.contactRadius * this.scale;
     if (this.stunned && this.health) {
-      separateFromBunny(run, this, radius, c.height);
+      separateFromBunny(run, this, radius, this.clearance);
       return;
     }
     if (this.stunned) {
@@ -511,18 +520,18 @@ export class RoboVac9000 extends BaseHazard {
         this.hitGrace = BOSS_HIT_GRACE + (bonus?.hold ?? 0);
       }
       knockbackCm(b, b.x - this.x, b.z - this.z, b.radius * 2);
-      separateFromBunny(run, this, radius, c.height);
+      separateFromBunny(run, this, radius, this.clearance);
       return;
     }
     if (this.hitGrace > 0) {
-      separateFromBunny(run, this, radius, c.height);
+      separateFromBunny(run, this, radius, this.clearance);
       return;
     }
     const knock = this.state === 'charge' ? 1.5 : 1;
     // Mass is health: the hit itself sheds (hitBunny). Hearts no longer end a pin against a wall,
     // so after a landed hit the boss backs off for a moment (as the Roomba does).
     if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && this.health) this.recoilFor = c.hitRecoil ?? HAZARD_RECOIL;
-    separateFromBunny(run, this, radius, c.height);
+    separateFromBunny(run, this, radius, this.clearance);
   }
 
   override dispose(): void {

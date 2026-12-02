@@ -128,7 +128,7 @@ import { bodyRadius, weakPointBearing } from '../src/hazards/readout';
 import { isStunned } from '../src/hazards/status';
 import { viewRadiusFor } from '../src/systems/camera';
 import { passesUnder } from '../src/systems/collision';
-import { mainFloor, reachableBy } from '../src/systems/spawner';
+import { NO_MAIN_FLOOR, mainFloor, reachableBy } from '../src/systems/spawner';
 import { wrapWidth } from '../src/world/wrap';
 
 /**
@@ -242,7 +242,20 @@ const mainPolicy: BossPolicy = opt('policy') === 'break' || opt('policy') === 'g
  * given), with the House's boss and nothing that changes the fight's start or its stakes.
  */
 const parityOnly = args.includes('--parity');
-const parity = parityOnly && withHazards && !startArea && !bossOnly && !noBoss && !god && startRadius === undefined;
+// A flag that changes the fight's start or its stakes would make the gate meaningless: refuse it rather than run nothing.
+const parityConflicts = [
+  !withHazards && '--no-hazards',
+  bossOnly && '--boss',
+  noBoss && '--no-boss',
+  god && '--god',
+  startArea && '--area',
+  startRadius !== undefined && '--radius',
+].filter((f): f is string => !!f);
+if (parityOnly && parityConflicts.length) {
+  console.error(`--parity fights the House boss from the Boss Room's arrival size; it cannot be combined with ${parityConflicts.join(', ')}.`);
+  process.exit(2);
+}
+const parity = parityOnly;
 const paritySeeds = args.some((a) => !a.startsWith('--')) || seedCount > 0 ? seeds : Array.from({ length: BOSS_PARITY.seeds }, (_, i) => `s${i + 1}`);
 
 /**
@@ -290,8 +303,8 @@ class Planner {
   private dist = new Int32Array(0);
   private parent = new Int32Array(0);
   private builtFor = -1;
-  /** The static-collision radius it was built for (smaller while the Bunny is cut off in a pocket, src/systems/pocket.ts). */
-  private builtStatic = -1;
+  /** The held radius it was built for (`bunny.pocketRadius`: non-null while the Bunny is cut off in a pocket, src/systems/pocket.ts). */
+  private builtPocket: number | null = null;
   private builtAt = -1;
   /** Cells the last flood reached (1: the Bunny is boxed in on the grid, e.g. shrunk among Debris now too big to roll over). */
   reached = 0;
@@ -304,9 +317,11 @@ class Planner {
     // Walls and furniture block a Bunny of its static-collision radius (the game's squeeze rule for pockets).
     const sr = this.run.bunny.staticRadius;
     const house = this.run.house;
-    if (this.builtLayout === house && this.builtFor > 0 && r < this.builtFor * 1.08 && r > this.builtFor * 0.92 && sr === this.builtStatic && this.run.time - this.builtAt < 4) return;
+    // Ordinary growth keeps the 8 % tolerance; the pocket cap taking hold, changing or letting go rebuilds at once.
+    const pocket = this.run.bunny.pocketRadius;
+    if (this.builtLayout === house && this.builtFor > 0 && r < this.builtFor * 1.08 && r > this.builtFor * 0.92 && pocket === this.builtPocket && this.run.time - this.builtAt < 4) return;
     this.builtFor = r;
-    this.builtStatic = sr;
+    this.builtPocket = pocket;
     this.builtAt = this.run.time;
     this.builtLayout = house;
     const bd = house.bounds;
@@ -740,7 +755,8 @@ class Bot implements InputSource {
       this.pocketTest = { layout: this.run.house, radius: r, test: mainFloor(this.run.house, r * 1.05 * POCKET_GROWTH) };
     }
     const test = this.pocketTest!.test;
-    return !!test && !test(x, z, reach);
+    // No grid, or no floor that size fits on anywhere: nothing counts as a pocket.
+    return !!test && test !== NO_MAIN_FLOOR && !test(x, z, reach);
   }
 
   private pickTarget(): void {
@@ -1558,8 +1574,12 @@ function bossFight(characterId: string, seed: string, policy: 'break' | 'grow', 
     if (boss?.health && policy === 'break') (boss.health.opts as { absorbable?: boolean }).absorbable = false;
   });
   events.on('bossDefeated', (e) => (fell = { how: e.how, at: run.time }));
+  // Undone as it lands, before the game checks whether the boss broke: a lethal stray hit (a
+  // Charged arc at a large radius deals a boss's whole health) must not end a grow-only fight.
   events.on('hazardDamaged', (e) => {
-    if (e.boss && e.damage > 0 && policy === 'grow') strayHits++;
+    if (!e.boss || e.damage <= 0 || policy !== 'grow') return;
+    strayHits++;
+    if (boss?.health && e.hazardId === boss.id) boss.health.damage = 0;
   });
   run.input = new Bot(run, policy);
   const entered = run.time;
@@ -1567,7 +1587,6 @@ function bossFight(characterId: string, seed: string, policy: 'break' | 'grow', 
   // The boss arrives a few seconds after the Bunny enters (its intro); give up on it after a minute.
   while (!run.ended && !fell && (arrived < 0 ? run.time - entered < 60 : run.time - arrived < BOSS_PARITY.fightSeconds)) {
     run.update(dt);
-    if (policy === 'grow' && boss?.health && !boss.dead) boss.health.damage = 0;
     if (run.bunny.pocketRadius !== null) squeezed += dt;
   }
   const end = fell as { how: BossWinPath; at: number } | null;

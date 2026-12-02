@@ -30,4 +30,14 @@ describe('boss parity (balance bot)', () => {
     }
     expect(sim.status).toBe(0);
   }, 60_000);
+
+  it('refuses flags that would change the fight, instead of running nothing and passing', () => {
+    const root = fileURLToPath(new URL('../..', import.meta.url));
+    for (const flag of ['--boss', '--no-boss', '--no-hazards', '--god', '--area=city', '--radius=40']) {
+      const sim = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/sim.ts', '--parity', flag, 's1'], { cwd: root, encoding: 'utf8' });
+      expect(sim.status, flag).not.toBe(0);
+      expect(sim.stderr, flag).toContain(`cannot be combined with ${flag.split('=')[0]}`);
+      expect(sim.stdout, flag).not.toContain('Boss parity');
+    }
+  }, 60_000);
 });

@@ -26,7 +26,7 @@ import { roomAt } from '../world/house';
 import type { Run } from '../game/run';
 import { onScreen, viewRadiusFor } from '../systems/camera';
 import { absorbRadiusFor, hazardFloorFree } from './common';
-import { mainFloor } from '../systems/spawner';
+import { NO_MAIN_FLOOR, mainFloor } from '../systems/spawner';
 import { HazardManager, hazardRegistry, type Hazard } from './index';
 import { nearestImageX } from '../world/wrap';
 
@@ -209,11 +209,13 @@ export class HazardDirector {
     const viewR = viewRadiusFor(run.bunny.radius, run.tier);
     const [inner, outer] = spawnRing(viewR * 0.6, fp.radius, run.unit);
     // In the Boss Room: on floor that a Bunny big enough to absorb it can reach (not in an alcove
-    // between a bed, a dresser and a wall that it could not drive out of either).
+    // between a bed, a dresser and a wall that it could not drive out of either). Only there: with
+    // no such spot this tick it stays away (the director tries again next tick) rather than arrive
+    // in a pocket. Without a grid to check, or with no floor that size anywhere, any free spot.
     const absorbR = absorbRadiusFor(AREA_BOSSES[run.area].size, run.bunny.stats.get('absorbRatio'));
     const main = run.floor && Number.isFinite(absorbR) ? mainFloor(run.house, absorbR * 1.05) : null;
-    const open = main ? (x: number, z: number) => main(x, z, fp.radius) : undefined;
-    const find = (a: number, b: number) => (open && this.findSpot(run, fp.radius, fp.height, a, b, undefined, open)) || this.findSpot(run, fp.radius, fp.height, a, b);
+    const open = main && main !== NO_MAIN_FLOOR ? (x: number, z: number) => main(x, z, fp.radius) : undefined;
+    const find = (a: number, b: number) => this.findSpot(run, fp.radius, fp.height, a, b, undefined, open);
     const spot = find(inner, outer) ?? find(fp.radius + run.bunny.radius + 80 / run.unit, 1e5 / run.unit);
     if (!spot) return null;
     this.bossSpawned = true;

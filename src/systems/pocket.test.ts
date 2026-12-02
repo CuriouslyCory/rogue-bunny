@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { rect } from '../core/math';
 import { TUNING } from '../data/tuning';
+import { createRun } from '../game/assembly';
 import { Run } from '../game/run';
+import { NO_MAIN_FLOOR, mainFloor } from './spawner';
 import type { HouseLayout, Obstacle } from '../world/types';
 
 const DT = 1 / 60;
@@ -143,5 +145,49 @@ describe('the squeeze rule for pockets', () => {
     expect(b.radius).toBeCloseTo(max);
     // The next Room starts over at the real radius.
     expect(b.pocketRadius).toBeNull();
+  });
+
+  it('keeps a held Bunny held once it is too big to fit on any floor (no main floor is not a way out)', () => {
+    const run = pocketRun();
+    const b = run.bunny;
+    b.setRadius(20);
+    b.teleport(280, 280);
+    step(run, 0.1);
+    growTo(run, 40);
+    const held = b.pocketRadius;
+    expect(held).not.toBeNull();
+    // At 400 cm a disc of r × passShare fits nowhere in the Room.
+    expect(mainFloor(run.house, 400 * TUNING.pocket.passShare, 400)).toBe(NO_MAIN_FLOOR);
+    b.setRadius(400);
+    step(run, TUNING.pocket.recheck * 3);
+    expect(b.pocketRadius).toBe(held);
+  });
+
+  it('holds the radius again after Save & quit, so a Bunny that grew big in a pocket still gets out', () => {
+    const run = pocketRun();
+    const b = run.bunny;
+    b.setRadius(20);
+    b.teleport(280, 280);
+    step(run, 0.1);
+    growTo(run, 80);
+    const held = b.pocketRadius!;
+    expect(held).toBeLessThan(46 / 1.4);
+    const saved = run.toSnapshot();
+    expect(saved.bunny.pocketRadius).toBeCloseTo(held);
+    const back = createRun(new EventBus(), { seed: saved.seed, characterId: saved.characterId, resume: saved }, { hazards: false, pickups: false, abilities: false });
+    back.house = pocketRoom(back);
+    back.debris.clear();
+    const bb = back.bunny;
+    bb.x = bb.prevX = 280;
+    bb.z = bb.prevZ = 280;
+    expect(bb.radius).toBeCloseTo(80);
+    expect(bb.pocketRadius).toBeCloseTo(held);
+    // The pocket System's first look at the (new) layout keeps the restored hold.
+    step(back, 0.1);
+    expect(bb.pocketRadius).toBeCloseTo(held);
+    step(back, 3, { x: 280, z: 380 });
+    step(back, 4, { x: 280, z: 520 });
+    expect(bb.z).toBeGreaterThan(430);
+    expect(bb.pocketRadius).toBeNull();
   });
 });

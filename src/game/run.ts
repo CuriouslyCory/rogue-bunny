@@ -59,7 +59,7 @@ import { ROOM_REWARDS, type RoomDebris } from '../data/floor';
 import { roomGoalSystem } from '../systems/roomGoal';
 import { generateFloorGraph } from '../world/floorGraph';
 import { generateRoom } from '../world/room';
-import { isFloorFree, mainFloor } from '../systems/spawner';
+import { NO_MAIN_FLOOR, isFloorFree, mainFloor } from '../systems/spawner';
 import { legacyRunKey, newRunKey, SNAPSHOT_VERSION, type RunSnapshot } from './snapshot';
 import { currencyForVolume, volumeForCurrency } from '../data/currency';
 import { TRADER } from '../data/trader';
@@ -125,7 +125,9 @@ const AREA_WORLDS: Record<AreaId, { generate: (seed: string) => HouseLayout; cel
 export function entrySpot(layout: HouseLayout, radius: number): { x: number; z: number } {
   const { x, z } = layout.spawn;
   const size = radius * 1.05;
-  const main = mainFloor(layout, size);
+  // No grid, or no floor the Bunny fits on anywhere: any free spot.
+  const found = mainFloor(layout, size);
+  const main = found === NO_MAIN_FLOOR ? null : found;
   const ok = (px: number, pz: number) => !!isFloorFree(layout, px, pz, size) && (!main || main(px, pz, 0));
   if (ok(x, z)) return { x, z };
   for (const strict of [true, false]) {
@@ -902,6 +904,7 @@ export class Run {
         revives: b.revives,
         form: b.form,
         heading: b.heading,
+        ...(this.floor && b.pocketRadius !== null ? { pocketRadius: b.pocketRadius * b.unit } : {}),
       },
       perks: Object.fromEntries(this.perks),
       perkDraft: { pending: this.perkDraft.pending },
@@ -972,6 +975,9 @@ export class Run {
     else b.coreRealRadius = fs && this.floor.path.length === fs.path.length && typeof core === 'number' && core > 0 ? core : this.arrivalCore(this.floor);
     const bd = this.house.bounds;
     b.teleport(clamp(s.bunny.x, bd.minX, bd.maxX), clamp(s.bunny.z, bd.minZ, bd.maxZ));
+    // Cut off in a pocket when saved: the held radius again (teleport cleared it), which the pocket System keeps.
+    const held = s.bunny.pocketRadius;
+    if (this.floor && held !== undefined && held / b.unit < b.radius) b.pocketRadius = held / b.unit;
     this.tier = Math.max(s.tier, 1);
     for (const k of Object.keys(this.tierTimes)) delete this.tierTimes[Number(k)];
     Object.assign(this.tierTimes, s.tierTimes);

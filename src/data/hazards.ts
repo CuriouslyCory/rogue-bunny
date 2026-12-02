@@ -609,8 +609,8 @@ export const ROBOVAC_9000: BossTuning = {
    * Absorb size (hits never shrink it): its mass, so health = size³ × toughness (HAZARD_HEALTH).
    * Needs Bunny radius ≈ 47 at absorbRatio 0.7 to outgrow it. Smaller than its body (contactRadius)
    * since slice 12's parity check: at 36 (absorb at ≈ 51 cm) outgrowing it took far longer than
-   * breaking it, so the size came down and the toughness went up (3 → 3.5; 33³ × 3.5 is about 15 %
-   * more health than 36³ × 3).
+   * breaking it, so the size came down and the toughness went up (3 → 3.5; 33³ × 3.5 is about 10 %
+   * less health than 36³ × 3, but four Dashes at equal size instead of three).
    */
   size: 33,
   /** Contact radius at full size (model footprint ~35). */

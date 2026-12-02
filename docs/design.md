@@ -148,7 +148,7 @@ Every House Hazard is a device a near-future house could run. No weapons: anythi
 
 ### Bosses
 
-A boss follows the same health rule at toughness 3.5: four Dashes into its weak point at equal size, more while the Bunny is smaller, nothing until the Bunny is about 84 % of its size. This replaces the inherited fixed 3 hits. The House boss's size (its mass and absorb size) is 33 cm, smaller than its body, so it can be outgrown from about 47 cm; its health is about 15 % more than toughness 3 gave it at 36 cm. It drives round the furniture rather than under it, so it never parks where a Bunny at its fight sizes cannot follow, and when it has pushed into furniture or a wall for a moment it backs off and turns away. It has two win paths:
+A boss follows the same health rule at toughness 3.5: four Dashes into its weak point at equal size, more while the Bunny is smaller, nothing until the Bunny is about 84 % of its size. This replaces the inherited fixed 3 hits. The House boss's size (its mass and absorb size) is 33 cm, smaller than its body, so it can be outgrown from about 47 cm; its health (33³ × 3.5) is about 10 % less than toughness 3 gave it at 36 cm (36³ × 3), but it takes four Dashes at equal size instead of three. It drives round the furniture rather than under it, so it never parks where a Bunny at its fight sizes cannot follow, and when it has pushed into furniture or a wall for a moment it backs off and turns away. It has two win paths:
 
 - **Break it**: run its health out.
 - **Outgrow it**: absorb it at its absorb size, possible because the Boss Room has no maximum.
