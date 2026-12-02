@@ -8,7 +8,7 @@ import { HOUSE_FLOOR, type RoomKind } from '../data/floor';
 import { ROOMBA } from '../data/hazards';
 import { TRADER } from '../data/trader';
 import { SET_BONUS_COUNT, TRINKET_EFFECTS as FX, TRINKET_TAGS, TRINKETS } from '../data/trinkets';
-import { createRun } from '../game/assembly';
+import { createRun, registerGameplayContent } from '../game/assembly';
 import type { Run, RunConfig } from '../game/run';
 import type { Hazard } from '../hazards';
 import type { BaseHazard } from '../hazards/base';
@@ -18,6 +18,8 @@ import { bodyRadius } from '../hazards/readout';
 import { isStunned } from '../hazards/status';
 import { trinketRegistry } from './index';
 import { installTrinkets } from './system';
+
+registerGameplayContent();
 
 const DT = 1 / 60;
 const make = (over: Partial<RunConfig> = {}): Run => createRun(new EventBus(), { seed: 'trinkets', characterId: 'lint', ...over }, { hazards: false, pickups: false, abilities: false });
@@ -159,6 +161,20 @@ describe('each Trinket', () => {
     dash(plain);
     contact(plain);
     expect(plainHits).toHaveLength(1);
+  });
+
+  it('Cactus Spine: a Hazard that first touches the dashing Bunny inside the Hazard update is stunned too', () => {
+    const run = make({ trinkets: ['cactus_spine'] });
+    const h = roomba(run);
+    const hits = record(run, 'bunnyDamaged');
+    const stuns = record(run, 'hazardStunned');
+    touch(run, h, 0);
+    dash(run);
+    // No Trinket System tick first: the contact starts during the Hazards' update (order 300).
+    contact(run);
+    expect(hits).toEqual([]);
+    expect(stuns.map((e) => e.hazardId)).toEqual([h.id]);
+    expect(isStunned(h)).toBe(true);
   });
 
   it('Fridge Magnet: a wider magnet pull, below the Character’s cap', () => {

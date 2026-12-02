@@ -9,7 +9,9 @@
  *                    Bunny gets short i-frames.
  *     Balloon        last in line (before Bubble Wrap): once per Room, a hit is negated and
  *                    Hazards near the Bunny are stunned; ready again on entering a Room.
- *   HazardManager.contactOverride (chained ahead of any earlier one; skipped while Amassing)
+ *   HazardManager.contactOverride (chained ahead of any earlier one; skipped while Amassing, but for Cactus Spine)
+ *     Cactus Spine   while dashing, the Hazard is stunned (cause 'spiky') before its contact resolves,
+ *                    so a Hazard that first touches the Bunny inside the Hazard update is stunned too.
  *     Burr           rolling (not dashing) into a weak point deals `burrDashes` of a Dash
  *                    (`damageHazard`, cause 'trinket'), once per `burrInterval` s per Hazard; the
  *                    weak-point contact then runs as usual.
@@ -189,7 +191,11 @@ export class TrinketSystem implements System {
   /** HazardManager.contactOverride: the Burr and the Sharp set (see the file header). True if it handled the contact. */
   private contact(run: Run, h: Hazard): boolean {
     const b = run.bunny;
-    if (b.amassing || h.dead) return false;
+    if (h.dead) return false;
+    // A contact that starts inside the Hazard update gets the Cactus stun before it resolves, as one
+    // already touching at the System's update does (the stunned Hazard then counts as a weak point).
+    this.cactusStun(h);
+    if (b.amassing) return false;
     const weak = isStunned(h) || (h.inWeakPoint?.(b.x, b.z, b.weakPointWiden) ?? false);
     if (weak) {
       if (h.health && !b.dashing && run.hasTrinket('burr') && this.ready(this.burrAt, h, FX.burrInterval)) {

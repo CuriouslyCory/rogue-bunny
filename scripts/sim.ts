@@ -814,7 +814,7 @@ class Bot implements InputSource {
         const c = avoid.chase;
         // A Hazard with health: Dash once the Bunny is close and on its weak point (or it is stunned).
         const gap = Math.hypot(c.x - bunny.x, c.z - bunny.z) - bodyRadius(c) - bunny.radius;
-        const strike = !!c.health && gap < bunny.radius * 2.5 && (isStunned(c) || (c.inWeakPoint?.(bunny.x, bunny.z) ?? false));
+        const strike = !!c.health && gap < bunny.radius * 2.5 && (isStunned(c) || (c.inWeakPoint?.(bunny.x, bunny.z, bunny.weakPointWiden) ?? false));
         if (strike) {
           const sx = c.x - bunny.x;
           const sz = c.z - bunny.z;
