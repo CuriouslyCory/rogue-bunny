@@ -238,6 +238,7 @@ export class Run {
     }
 
     this.spawner.populate(this);
+    this.spawner.stockRoom(this);
     this.setRoomGoal();
     this.disposables.add(events.on('bunnyDied', () => this.end('died')));
     if (config.resume) {
@@ -367,6 +368,7 @@ export class Run {
     this.bunny.teleport(spot.x, spot.z);
     this.spawner.populate(this);
     this.clearAround(this.bunny);
+    this.spawner.stockRoom(this);
     this.setRoomGoal();
     this.events.emit('roomEntered', { room: index, roomId: f.room.id, kind: f.room.kind, row: f.row, timeSec: this.time });
   }
@@ -690,6 +692,7 @@ export class Run {
     this.spawner.populate(this, new Set(s.placementsGone));
     // The Bunny's own spot stays clear: nothing respawns inside it.
     this.clearAround(b);
+    this.spawner.stockRoom(this);
     if (this.floor && fs) {
       // The Room goal keeps its progress against the target it was set with.
       this.floor.goalTarget = Math.max(0, fs.goalTarget);

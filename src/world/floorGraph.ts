@@ -45,6 +45,11 @@ export interface FloorGraph {
 const SIDES: readonly WallSide[] = ['n', 's', 'e', 'w'];
 const OPEN: FitWindow = { min: 0, max: Infinity };
 
+/** The top of a fit window: its maximum, or for one with none (the Boss Room's) its minimum × the plan's window width. */
+export function windowTop(plan: FloorPlan, w: FitWindow): number {
+  return Number.isFinite(w.max) ? w.max : w.min * plan.windowWidth;
+}
+
 /** Every row-size vector the plan allows: 2–3 middle rows of 2–3 Rooms, 7–9 Rooms in all. */
 export function rowShapes(plan: FloorPlan): number[][] {
   const out: number[][] = [];
@@ -93,7 +98,7 @@ function doorRuns(rng: Rng, plan: FloorPlan, here: number, next: number): Array<
   return out;
 }
 
-/** The Feeding stage for a row `t` of the way from the start Room (0) to the row before the Boss Room (1, which has its own: `lastRow`). */
+/** The Feeding stage for a row `t` of the way from the start Room (0) to the row before the Boss Room (1). */
 function stageAt(stages: readonly FeedingStage[], t: number): FeedingStage {
   return stages[Math.min(stages.length - 1, Math.floor(t * stages.length))]!;
 }
@@ -118,10 +123,11 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
       return;
     }
     const pool = rng.shuffle([...plan.templates]);
-    // The Room is entered at its row's minimum (the start Room at a speck's size) and stocked to reach the next row's.
+    // The Room is stocked so a Bunny entering at its row's minimum (the start Room at a speck's
+    // size) can grow to the top of the next row's window: the next minimum with room to spare.
     const entry = row === 0 ? 1 : windows[row]!.min;
     const tiers: [number, number] = [tierForRadius(entry).index, tierForRadius(windows[row + 1]!.min).index];
-    const stage = row === bossRow - 1 ? f.lastRow : stageAt(f.stages, row / (bossRow - 1));
+    const stage = stageAt(f.stages, row / (bossRow - 1));
     for (let col = 0; col < n; col++) {
       const t = pool[col % pool.length]!;
       const first = row === 0;
@@ -140,6 +146,7 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
           initialScatter: Math.round((stage.scatterPerM2 * t.width * t.depth) / 1e4),
           startCluster: first ? f.startCluster.first : f.startCluster.later,
           startClusterRadius: first ? f.startClusterRadius.first : f.startClusterRadius.later,
+          reach: { from: entry, to: windowTop(plan, windows[row + 1]!) },
         },
         hazards: stage.hazards,
         graceSeconds: stage.graceSeconds,

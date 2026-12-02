@@ -812,7 +812,7 @@ interface Validation {
 }
 const summary: Record<
   string,
-  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; rows: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
+  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
 > = {};
 const BOSS_IDS = AREA_ORDER.map((a) => AREA_BOSSES[a].id);
 const modifiers = upgradeModifiers(upgrades);
@@ -845,8 +845,8 @@ for (const characterId of chars) {
     wins: 0,
     deaths: 0,
     n: 0,
-    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds spent per row, rows per Floor. */
-    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], rows: [] as number[] },
+    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per Feeding row and in the Boss Room (clears), rows per Floor. */
+    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[] },
     fights: {} as Record<string, number>,
     kills: {} as Record<string, number>,
     abilityUses: 0,
@@ -1052,7 +1052,7 @@ for (const characterId of chars) {
       else if (run.endReason === 'died') fl.died++;
       else fl.timeout++;
       for (let k = 0; k <= maxRow; k++) fl.reached[k] = (fl.reached[k] ?? 0) + 1;
-      if (run.endReason === 'victory' && run.floor) roomTimes[run.floor.row] = run.time - roomAt;
+      if (run.endReason === 'victory' && run.floor) fl.bossTimes.push(run.time - roomAt);
       fl.rows.push(run.floor?.rowCount ?? 0);
       roomTimes.forEach((t, k) => (fl.roomTimes[k] ??= []).push(t));
     }
@@ -1078,11 +1078,11 @@ for (const [id, s] of Object.entries(summary)) {
   if (s.floor.runs) {
     const fl = s.floor;
     const reached = fl.reached.map((n, k) => `${k + 1}:${n}`).join(' ');
-    const rooms = fl.roomTimes.map((xs, k) => `${k + 1} ${fmt(med(xs))}`).join('  ');
+    const rooms = `${fl.roomTimes.map((xs, k) => `${k + 1} ${fmt(med(xs))}`).join('  ')}  Boss Room ${fmt(med(fl.bossTimes))}`;
     const verdict = fl.cleared.length === fl.runs ? 'PASS' : 'FAIL';
     if (verdict === 'FAIL') floorFailed = true;
     const shapes = [4, 5].map((n) => `${n} rows ×${fl.rows.filter((r) => r === n).length}`).join(', ');
-    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per row (median) ${rooms}`);
+    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per Feeding row, then the Boss Room (median) ${rooms}`);
   }
   const bosses = BOSS_IDS.filter((b) => s.fights[b]);
   const acts = AREA_ORDER.filter((a) => s.acts[a]?.length).map((a) => `${a} ${fmt(med(s.acts[a]!))}(${s.acts[a]!.length})`);

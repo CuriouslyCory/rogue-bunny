@@ -25,6 +25,12 @@ export interface RoomDebris {
   /** Small Debris around the entry spot. */
   readonly startCluster: number;
   readonly startClusterRadius: number;
+  /**
+   * The Room's Debris budget (real cm of Bunny radius): after the scatter, the spawner adds Debris
+   * until a Bunny entering at `from` can grow to `to` from the Room's Debris alone, smallest first
+   * (docs/design.md: each row's minimum is reachable from the Debris in the Rooms before it).
+   */
+  readonly reach?: { readonly from: number; readonly to: number };
 }
 
 /** A Room's type (docs/design.md, "Rooms (the House)"). Slice 3 adds Ambush, Lint Trader and Stash. */
@@ -119,10 +125,8 @@ export interface FloorPlan {
     /** Small Debris around the entry spot: the start Room's (a Bunny the size of a speck), then every later Room's. */
     readonly startCluster: { readonly first: number; readonly later: number };
     readonly startClusterRadius: { readonly first: number; readonly later: number };
-    /** By how far along the Floor the Room's row is (the first at the start Room, the last at the row before last's). */
+    /** By how far along the Floor the Room's row is (the first at the start Room, the last at the row before the Boss Room). */
     readonly stages: readonly FeedingStage[];
-    /** The row before the Boss Room: stocked for the longest climb, to the Boss Room's Doors. */
-    readonly lastRow: FeedingStage;
   };
   readonly boss: {
     readonly name: string;
@@ -159,7 +163,6 @@ export const HOUSE_FLOOR: FloorPlan = {
       // Later the Bunny can break them (from about 55 % of a Roomba's size).
       { scatterPerM2: 16, hazards: { budget: [1, 2], interval: [10, 8], types: { roomba: { weight: 1, max: 2 } } }, graceSeconds: 8 },
     ],
-    lastRow: { scatterPerM2: 40, hazards: { budget: [1, 2], interval: [10, 8], types: { roomba: { weight: 1, max: 2 } } }, graceSeconds: 8 },
   },
   boss: {
     name: 'The House',

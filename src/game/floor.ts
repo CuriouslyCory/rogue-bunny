@@ -15,7 +15,7 @@
  */
 import type { FitWindow } from '../data/floor';
 import { formatLength } from '../data/units';
-import { validPathPrefix, type FloorDoor, type FloorGraph, type FloorNode } from '../world/floorGraph';
+import { validPathPrefix, windowTop, type FloorDoor, type FloorGraph, type FloorNode } from '../world/floorGraph';
 
 /** What a snapshot keeps of the Floor (src/game/snapshot.ts); the graph is rebuilt from the seed. */
 export interface FloorSnapshot {
@@ -99,8 +99,7 @@ export class Floor {
    * maximum, or for Doors with none (into the Boss Room) their minimum × the plan's window width.
    */
   get goalRadius(): number {
-    const w = this.window;
-    return Number.isFinite(w.max) ? w.max : w.min * this.graph.plan.windowWidth;
+    return windowTop(this.graph.plan, this.window);
   }
 
   /** The Room goal is met (always, for a Room without one). */

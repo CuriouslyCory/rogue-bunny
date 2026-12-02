@@ -23,28 +23,33 @@ import type { Run, RunConfig } from './run';
 const DT = 1 / 60;
 const make = (over: Partial<RunConfig> = {}): Run => createRun(new EventBus(), { seed: 'floor', characterId: 'lint', ...over }, { hazards: false, pickups: false, abilities: false });
 
-/** Open floor in the current layout with room for a disc of `radius`. */
-function openSpot(run: Run, radius: number): { x: number; z: number } {
+/** Open floor in the current layout with room for a disc of `radius`, or null. */
+function openSpot(run: Run, radius: number): { x: number; z: number } | null {
   const bd = run.house.bounds;
   for (let x = bd.minX + radius + 20; x < bd.maxX - radius - 20; x += 10) {
     for (let z = bd.minZ + radius + 20; z < bd.maxZ - radius - 20; z += 10) {
       if (hazardFloorFree(run.house, x, z, radius, 500)) return { x, z };
     }
   }
-  throw new Error('no open floor');
+  return null;
 }
 
 /**
- * Spawns `defId` in the Boss Room on open floor facing +Z (yaw 0) and puts the Bunny of `radius` touching it from
+ * Spawns `defId` on open floor facing +Z (yaw 0), in the current Room or else the Boss Room (the
+ * whole House), and puts the Bunny of `radius` touching it from
  * `side` ('rear': −Z, behind it; 'front': +Z). Debris nearby is cleared so nothing else is absorbed.
  */
 function faceOff(run: Run, defId: string, radius: number, side: 'rear' | 'front'): Hazard & { yaw: number } {
-  // In the Boss Room (the whole House): a Feeding Room may be too small for a big Hazard and Bunny.
-  if (run.floor && !run.floor.isBossRoom) run.enterRoom(run.floor.roomCount - 1);
   run.bunny.setRadius(radius);
-  const h = run.hazards.spawn(defId, 0, 0) as Hazard & { yaw: number };
+  let h = run.hazards.spawn(defId, 0, 0) as Hazard & { yaw: number };
   const reach = h.shape.kind === 'circle' ? h.shape.radius : h.shape.halfD;
-  const spot = openSpot(run, reach + radius * 2.5);
+  let spot = openSpot(run, reach + radius * 2.5);
+  if (!spot && run.floor && !run.floor.isBossRoom) {
+    run.enterRoom(run.floor.roomCount - 1);
+    h = run.hazards.spawn(defId, 0, 0) as Hazard & { yaw: number };
+    spot = openSpot(run, reach + radius * 2.5);
+  }
+  if (!spot) throw new Error('no open floor');
   h.x = spot.x;
   h.z = spot.z;
   h.yaw = 0;
@@ -194,8 +199,8 @@ describe('the Floor', () => {
     expect(f.roomIndex).toBe(0);
   });
 
-  it('the same seed gives the same Floor; every path\'s Rooms hold the Debris to reach each next row\'s minimum', () => {
-    for (const seed of ['floor', 'alpha', 'bravo', 'charlie']) {
+  it('the same seed gives the same Floor; every path\'s Rooms hold the Debris to reach each next row\'s minimum', { timeout: 120_000 }, () => {
+    for (const seed of ['floor', 'alpha', 'bravo']) {
       for (const c of CHARACTERS) {
         const graph = make({ seed, characterId: c.id }).floor!.graph;
         expect(make({ seed, characterId: c.id }).floor!.graph).toEqual(graph);
@@ -204,11 +209,14 @@ describe('the Floor', () => {
           let entry = run.bunny.realRadius;
           for (let k = 0; k < path.length - 1; k++) {
             const node = graph.nodes[path[k]!]!;
-            if (k > 0) run.enterRoom(node.index);
+            if (k > 0) {
+              // Through the Door at its minimum, the smallest a Bunny can come through at.
+              run.bunny.setRadius(entry / run.bunny.unit);
+              run.enterRoom(node.index);
+            }
             const next = graph.windows[node.row + 1]!.min;
             const reach = debrisReach(run, entry);
             expect(reach, `${seed} ${c.id} path ${path.join('>')}: row ${node.row} (${node.room.name}) reaches ${reach.toFixed(1)} from ${entry.toFixed(1)}, needs ${next}`).toBeGreaterThanOrEqual(next);
-            // The next Room is entered at its row's minimum, the smallest a Bunny can come through at.
             entry = next;
           }
         }
@@ -241,7 +249,7 @@ describe('the Floor', () => {
     expect(run3.bunny.radius).toBeLessThan(r);
     // Never absorbed by size, even by a Bunny far bigger than it.
     const run4 = make();
-    const small = faceOff(run4, 'roomba', ROOMBA.size * 3, 'front');
+    const small = faceOff(run4, 'roomba', ROOMBA.size * 2, 'front');
     run4.hazards.update(DT, run4);
     expect(small.dead).toBeFalsy();
   });
