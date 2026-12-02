@@ -4,10 +4,11 @@
  * doorway (`doorReached`) or presses the skip button / Enter, with the Run paused. Rows run from
  * the start Room at the bottom to the Boss Room at the top; the path taken is drawn solid. Each of
  * the current Room's Doors gets a card with its Room type, reward and fit window, and whether the
- * Bunny fits. Picking one (keys 1–3, arrows + Enter, a click or a tap on the card or its Room on
+ * Bunny fits (or, above its maximum, the Lint the surplus becomes). Picking one (keys 1–3, arrows + Enter, a click or a tap on the card or its Room on
  * the map) calls `run.passDoor(i)`, which enters that Room. Esc or Back returns to the Room.
  * The screen only reads the Run; the rules are `Floor.canTake` and `Run.passDoor`.
  */
+import { currencyForVolume, formatCurrency } from '../../data/currency';
 import { ROOM_KINDS, ROOM_REWARDS } from '../../data/floor';
 import { formatLength } from '../../data/units';
 import { formatWindow } from '../../game/floor';
@@ -161,7 +162,9 @@ export function registerFloorMapScreen(): void {
           const kind = ROOM_KINDS[room.kind];
           const reward = ROOM_REWARDS[room.reward];
           const ok = f.canTake(i, size);
-          const fit = !ok ? `Too small · grow to ${formatLength(d.window.min)}` : size > d.window.max ? `Over · shed to ${formatLength(d.window.max)}` : 'You fit';
+          // Size above the maximum compacts into Lint on the way through (`Run.passDoor`).
+          const lint = size > d.window.max ? currencyForVolume(size ** 3 - d.window.max ** 3, d.window.max) : 0;
+          const fit = !ok ? `Too small · grow to ${formatLength(d.window.min)}` : size > d.window.max ? `Over · shrink to ${formatLength(d.window.max)}, +${formatCurrency(lint)}` : 'You fit';
           const card = h(
             'button',
             { type: 'button', className: `fm-door${ok ? '' : ' too-small'}`, disabled: !ok },

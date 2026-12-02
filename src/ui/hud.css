@@ -108,6 +108,18 @@
   opacity: 0.9;
 }
 
+.room-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.room-card-currency {
+  font-weight: 800;
+  font-size: 0.85rem;
+}
+
 .room-card.door-open .room-card-line {
   color: #bff3b0;
 }
