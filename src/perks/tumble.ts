@@ -45,7 +45,7 @@ declare module '../core/events' {
     furCoatBlocked: { source: string };
     /** Matted Coat is charged again. */
     furCoatRecharged: Record<string, never>;
-    /** Shedding dropped hair clumps after a heart was lost. */
+    /** Shedding dropped hair clumps after a hit landed. */
     hairShed: { pieces: number; volume: number };
     /** Heavy Landing's shockwave; `radius` is its reach from Tumble's centre (world units). */
     heavyLanding: { x: number; z: number; radius: number; hit: number };
