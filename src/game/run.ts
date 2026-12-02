@@ -45,6 +45,7 @@ import { GLOBE, generateGlobe } from '../world/globe';
 import { generateSolarSystem, SOLAR } from '../world/solarSystem';
 import { GALAXY, generateGalaxy } from '../world/galaxy';
 import { generateUniverse, UNIVERSE } from '../world/universe';
+import { PocketSystem } from '../systems/pocket';
 import { VoidSlowSystem } from '../systems/voidSlow';
 import { WrapSystem } from '../systems/wrap';
 import { generateRegion, REGION } from '../world/region';
@@ -295,7 +296,7 @@ export class Run {
     this.perkDraft = new PerkDraft(this);
     this.trinketPick = new TrinketPick(this);
 
-    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, this.tufts, collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
+    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, this.tufts, new PocketSystem(), collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
       this.addSystem(s);
     }
 

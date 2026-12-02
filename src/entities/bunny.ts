@@ -40,6 +40,13 @@ export class Bunny {
   unit = 1;
   /** Lateral squeeze while passing a doorway (wall collision radius / radius; 1 = none). */
   squeeze = 1;
+  /**
+   * The squeeze rule for pockets (src/systems/pocket.ts): while growth (or a throw) has cut the
+   * Bunny off from the Room's main floor, the radius it collides with against walls and furniture,
+   * held at the last radius that was still connected. Null: the real radius. Mass, absorbing, Hazard
+   * contact, Debris and the Doors always use the real radius.
+   */
+  pocketRadius: number | null = null;
   /** Largest radius this Run, in world units of the current Area (re-based with the radius). */
   maxRadius: number;
   /**
@@ -124,6 +131,12 @@ export class Bunny {
     this.dashTime = 0;
     this.rooted = 0;
     this.squeeze = 1;
+    this.pocketRadius = null;
+  }
+
+  /** Radius the Bunny collides with against walls and furniture: the real radius, or less while cut off in a pocket (`pocketRadius`). */
+  get staticRadius(): number {
+    return this.pocketRadius === null ? this.radius : Math.min(this.radius, this.pocketRadius);
   }
 
   /** Real radius in cm (Tiers, readouts and scores use this). */
@@ -142,6 +155,7 @@ export class Bunny {
     this.radius *= f;
     this.prevRadius *= f;
     this.maxRadius *= f;
+    if (this.pocketRadius !== null) this.pocketRadius *= f;
     this.x *= f;
     this.z *= f;
     this.prevX *= f;

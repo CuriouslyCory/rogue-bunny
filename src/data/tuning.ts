@@ -34,6 +34,29 @@ export const TUNING = {
     drag: 0.08,
   },
 
+  /**
+   * The squeeze rule for pockets (src/systems/pocket.ts): a Bunny that grew (or was thrown) into a
+   * pocket of furniture it is now too big to leave keeps colliding with walls and furniture at the
+   * last radius that still reached the Room's main floor, and moves slower meanwhile.
+   */
+  pocket: {
+    /** Check again each time the radius has changed by this many real cm. */
+    stepCm: 1,
+    /** Speed multiplier while cut off. */
+    speed: 0.6,
+    /** Seconds between checks while cut off (whether the full-size Bunny reaches the main floor again). */
+    recheck: 0.25,
+    /**
+     * The floor a Bunny of radius r can pass is the floor a disc of r × passShare fits on: the gap
+     * squeeze lets it through a gap about 1.4 × its radius wide (gapRadiusAt), so 0.7.
+     */
+    passShare: 0.7,
+    /** A knock or throw: a Dash, or a knockback impulse above this many radii per second; the check runs when it ends. */
+    flungSpeed: 4,
+    /** Cut off by a throw at its current size: try radii down to this share of it, in steps of 10 %. */
+    minShare: 0.5,
+  },
+
   /** Squeezing into gaps narrower than the Bunny (see gapRadiusAt in systems/collision.ts). */
   squeeze: {
     /** The fur squashes down to radius × min; narrower gaps stay closed. */

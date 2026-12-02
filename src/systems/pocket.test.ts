@@ -1,0 +1,147 @@
+import { describe, expect, it } from 'vitest';
+import { EventBus } from '../core/events';
+import { rect } from '../core/math';
+import { TUNING } from '../data/tuning';
+import { Run } from '../game/run';
+import type { HouseLayout, Obstacle } from '../world/types';
+
+const DT = 1 / 60;
+
+/**
+ * A 600 × 600 cm Room with a pocket in it: a 160 × 160 cm chamber (x 200–360, z 200–360) behind
+ * 30 cm thick furniture, open through a 46 cm mouth on its +z side (x 257–303). A 20 cm Bunny rolls
+ * through the mouth; at 40 cm it is too big even for the gap squeeze (about 1.4 × its radius).
+ */
+function pocketRoom(run: Run): HouseLayout {
+  const box = (id: string, a: number, b: number, c: number, d: number): Obstacle => ({ id, kind: 'furniture', rect: rect(a, b, c, d), height: 80, clearance: 0 });
+  const bounds = rect(0, 0, 600, 600);
+  return {
+    ...run.house,
+    bounds,
+    rooms: [{ ...run.house.rooms[0]!, rect: bounds }],
+    doorways: [],
+    walls: [],
+    furniture: [],
+    rugs: [],
+    debrisPlacements: [],
+    obstacles: [box('left', 170, 200, 200, 360), box('right', 360, 200, 390, 360), box('back', 170, 170, 390, 200), box('frontL', 170, 360, 257, 390), box('frontR', 303, 360, 390, 390)],
+  };
+}
+
+/** A Floor Run in its start Room, swapped for the pocket Room with nothing else in it. */
+function pocketRun(): Run {
+  const run = new Run(new EventBus(), { seed: 'pocket', characterId: 'lint' });
+  run.house = pocketRoom(run);
+  run.debris.clear();
+  run.hazards.clear();
+  return run;
+}
+
+/** Steps the Run with the stick held towards (tx, tz) (none: still), with no Debris to get in the way. */
+function step(run: Run, seconds: number, to?: { x: number; z: number }): void {
+  const b = run.bunny;
+  run.input = {
+    sample: () => {
+      if (!to) return { moveX: 0, moveZ: 0, dash: false };
+      const l = Math.hypot(to.x - b.x, to.z - b.z) || 1;
+      return { moveX: (to.x - b.x) / l, moveZ: (to.z - b.z) / l, dash: false };
+    },
+  };
+  for (let i = 0; i < Math.round(seconds * 60); i++) {
+    run.debris.clear();
+    run.update(DT);
+  }
+}
+
+/** Grows the Bunny from its radius to `to` in 0.5 cm steps, a few ticks each, holding still. */
+function growTo(run: Run, to: number): void {
+  const b = run.bunny;
+  while (b.radius < to) {
+    b.setRadius(Math.min(to, b.radius + 0.5));
+    step(run, 3 * DT);
+  }
+}
+
+describe('the squeeze rule for pockets', () => {
+  it('lets a Bunny that grew inside a pocket drive out, slowed and at a held radius until it is out', () => {
+    const run = pocketRun();
+    const b = run.bunny;
+    b.setRadius(20);
+    b.teleport(280, 280);
+    step(run, 0.1);
+    expect(b.pocketRadius).toBeNull();
+    const speed = b.stats.get('speed');
+    growTo(run, 40);
+    // Cut off: it collides with furniture at the last radius that reached the main floor.
+    expect(b.radius).toBe(40);
+    expect(b.pocketRadius).not.toBeNull();
+    expect(b.pocketRadius!).toBeGreaterThanOrEqual(20);
+    expect(b.pocketRadius!).toBeLessThan(46 / 1.4);
+    expect(b.staticRadius).toBe(b.pocketRadius);
+    expect(b.stats.get('speed')).toBeCloseTo(speed * TUNING.pocket.speed);
+    // Out through the mouth and on to open floor.
+    step(run, 3, { x: 280, z: 380 });
+    step(run, 4, { x: 280, z: 520 });
+    expect(b.z).toBeGreaterThan(430);
+    expect(b.pocketRadius).toBeNull();
+    expect(b.staticRadius).toBe(40);
+    expect(b.stats.get('speed')).toBeCloseTo(speed);
+  });
+
+  it('would leave the Bunny stuck without it (the gap squeeze alone does not pass the mouth)', () => {
+    const run = pocketRun();
+    const b = run.bunny;
+    b.setRadius(40);
+    b.teleport(280, 280);
+    // Held at the full radius every tick: the rule never takes hold.
+    for (let i = 0; i < 7 * 60; i++) {
+      run.input = { sample: () => ({ moveX: (280 - b.x) / 100, moveZ: 1, dash: false }) };
+      run.debris.clear();
+      run.update(DT);
+      b.pocketRadius = null;
+    }
+    expect(b.z).toBeLessThan(360);
+  });
+
+  it('leaves a Bunny growing on open floor alone', () => {
+    const run = pocketRun();
+    const b = run.bunny;
+    b.setRadius(5);
+    b.teleport(100, 500);
+    const speed = b.stats.get('speed');
+    while (b.radius < 60) {
+      b.setRadius(b.radius + 0.5);
+      step(run, 2 * DT);
+      expect(b.pocketRadius).toBeNull();
+    }
+    // Pressed into the pocket's outside corner, still on the main floor.
+    step(run, 2, { x: 0, z: 600 });
+    step(run, 1, { x: 170, z: 390 });
+    expect(b.pocketRadius).toBeNull();
+    expect(b.stats.get('speed')).toBe(speed);
+  });
+
+  it('keeps the Doors on the real radius: a cut-off Bunny compacts its surplus above the Door\'s maximum as usual', () => {
+    const run = pocketRun();
+    const f = run.floor!;
+    const last = f.doors.length - 1;
+    const max = f.doors[last]!.window.max;
+    const b = run.bunny;
+    b.setRadius(20);
+    b.teleport(280, 280);
+    step(run, 0.1);
+    growTo(run, 40);
+    expect(max).toBeLessThan(40);
+    expect(b.pocketRadius).not.toBeNull();
+    f.goalProgress = f.goalTarget;
+    step(run, DT);
+    expect(f.doorOpen).toBe(true);
+    const passed: Array<{ surplus: number }> = [];
+    run.events.on('doorPassed', (e) => passed.push(e));
+    expect(run.passDoor(last)).toBe(true);
+    expect(passed[0]!.surplus).toBeCloseTo(40 ** 3 - max ** 3);
+    expect(b.radius).toBeCloseTo(max);
+    // The next Room starts over at the real radius.
+    expect(b.pocketRadius).toBeNull();
+  });
+});

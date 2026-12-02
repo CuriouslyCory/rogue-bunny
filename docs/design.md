@@ -86,6 +86,8 @@ A bigger Bunny:
 
 Suction pulls a bigger Bunny **less** (pull strength falls with mass), so growth helps against vacuums. These costs matter because growth never lets the Bunny absorb the Hazards on its Floor.
 
+Growth never traps the Bunny, though. A Bunny that grows inside a pocket of furniture (or is thrown into one) until the gap it came in by is too narrow for it gets **squeezed**: it keeps colliding with furniture and walls at the last size that could still reach the Room's main floor, moves at 60 % speed and looks squashed, until it is back out on open floor at full size. Mass, absorbing, Hazard contact, Doors and fit windows use its real size all the while.
+
 ## Hazards
 
 ### Never absorbed by size

@@ -92,8 +92,8 @@ function applyPush(b: Bunny, p: PushOut): void {
 function ejectThrough(b: Bunny, o: Obstacle): PushOut {
   const e = o.exitDir!;
   const r = o.rect;
-  const dx = e.x > 0 ? r.maxX + b.radius - b.x : e.x < 0 ? r.minX - b.radius - b.x : 0;
-  const dz = e.z > 0 ? r.maxZ + b.radius - b.z : e.z < 0 ? r.minZ - b.radius - b.z : 0;
+  const dx = e.x > 0 ? r.maxX + b.staticRadius - b.x : e.x < 0 ? r.minX - b.staticRadius - b.x : 0;
+  const dz = e.z > 0 ? r.maxZ + b.staticRadius - b.z : e.z < 0 ? r.minZ - b.staticRadius - b.z : 0;
   return { x: dx, z: dz, nx: e.x, nz: e.z, depth: Math.hypot(dx, dz) };
 }
 
@@ -149,13 +149,15 @@ export const collisionSystem: System = {
     // On a map that wraps east–west the obstacles are stored once (canonical x): resolve them
     // against the Bunny moved back by whole laps. Debris lives in the Bunny's own lap.
     const lap = b.x - canonicalX(run.house, b.x);
-    const gapR = gapRadiusAt(run.house, b.x - lap, b.z, b.radius);
-    const wallR = Math.min(gapR, wallRadiusAt(run.house, b.x - lap, b.z, b.radius));
-    b.squeeze = wallR / b.radius;
+    // Walls and furniture: the static-collision radius (smaller only while cut off in a pocket, src/systems/pocket.ts).
+    const sr = b.staticRadius;
+    const gapR = gapRadiusAt(run.house, b.x - lap, b.z, sr);
+    const wallR = Math.min(gapR, wallRadiusAt(run.house, b.x - lap, b.z, sr));
+    b.squeeze = wallR / sr;
     for (let iter = 0; iter < 2; iter++) {
       b.x -= lap;
       for (const o of run.house.obstacles) {
-        if (passesUnder(b.radius, o)) continue;
+        if (passesUnder(sr, o)) continue;
         const rr = o.kind === 'wall' ? wallR : gapR;
         const p = o.exitDir && rectContains(o.rect, b.x, b.z) ? ejectThrough(b, o) : circleVsRect(b.x, b.z, rr, o.rect);
         if (p) applyPush(b, p);

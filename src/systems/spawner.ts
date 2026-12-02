@@ -23,8 +23,11 @@ import { floorPointVisible, spawnView, viewRadiusFor } from './camera';
 import { passesUnder } from './collision';
 import { debrisAbsorbRatio, growRadius, growthFactorAt } from './absorb';
 
-/** True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid furniture. */
-export function isFloorFree(house: HouseLayout, x: number, z: number, size: number): RoomType | null {
+/**
+ * True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid
+ * furniture. Furniture taller underneath than 2 × `under` (default `size`) does not count.
+ */
+export function isFloorFree(house: HouseLayout, x: number, z: number, size: number, under = size): RoomType | null {
   x = canonicalX(house, x);
   const room = roomAt(house, x, z);
   if (!room) return null;
@@ -32,7 +35,7 @@ export function isFloorFree(house: HouseLayout, x: number, z: number, size: numb
     const r = o.rect;
     if (x > r.minX - size && x < r.maxX + size && z > r.minZ - size && z < r.maxZ + size) {
       // Small Debris may sit under furniture with enough clearance (dust under the couch).
-      if (o.kind === 'furniture' && o.clearance > size * 2) continue;
+      if (o.kind === 'furniture' && o.clearance > under * 2) continue;
       return null;
     }
   }
@@ -45,18 +48,19 @@ const MAIN_FLOOR_CELLS = 40_000;
 /**
  * The largest connected stretch of floor a circle of radius `size` fits on (`isFloorFree` on a grid
  * of size / 2 cells, 4-connected), as a test: is a cell of it within `reach` of (x, z)? Null when
- * the grid would be too fine. Used for where a Bunny enters a Room (`entrySpot`), where the boss
- * arrives (`HazardDirector.spawnBoss`) and by `pnpm sim`'s bot (Debris in pockets it could grow too
- * big to leave).
+ * the grid would be too fine. Furniture taller underneath than 2 × `under` (default `size`) is floor.
+ * Used for where a Bunny enters a Room (`entrySpot`), where the boss arrives
+ * (`HazardDirector.spawnBoss`), the squeeze rule for pockets (src/systems/pocket.ts) and by
+ * `pnpm sim`'s bot (Debris in pockets it could grow too big to leave).
  */
-export function mainFloor(layout: HouseLayout, size: number): ((x: number, z: number, reach: number) => boolean) | null {
+export function mainFloor(layout: HouseLayout, size: number, under = size): ((x: number, z: number, reach: number) => boolean) | null {
   const b = layout.bounds;
   const cell = Math.max(size * 0.5, 2);
   const cols = Math.ceil((b.maxX - b.minX) / cell);
   const rows = Math.ceil((b.maxZ - b.minZ) / cell);
   if (cols * rows > MAIN_FLOOR_CELLS) return null;
   const free = new Uint8Array(cols * rows);
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) free[j * cols + i] = isFloorFree(layout, b.minX + (i + 0.5) * cell, b.minZ + (j + 0.5) * cell, size) ? 1 : 0;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) free[j * cols + i] = isFloorFree(layout, b.minX + (i + 0.5) * cell, b.minZ + (j + 0.5) * cell, size, under) ? 1 : 0;
   const comp = new Int32Array(cols * rows).fill(-1);
   let best = -1;
   let bestSize = 0;
