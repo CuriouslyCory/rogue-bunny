@@ -1,6 +1,7 @@
 /**
  * Trinkets and set bonuses (docs/design.md, "Trinkets (this Run only)"), through createRun: one test
- * per Trinket and per set bonus, plus the sources (Stash pick, Ambush reward, Lint Trader) and Resume.
+ * per Trinket and per set bonus, plus the sources (Stash pick and its reroll, Ambush reward, Lint
+ * Trader), the unlocks that widen the pool, and Resume.
  */
 import { describe, expect, it } from 'vitest';
 import { EventBus, type GameEvents } from '../core/events';
@@ -16,7 +17,11 @@ import { hazardFloorFree } from '../hazards/common';
 import { dashHit } from '../hazards/health';
 import { bodyRadius } from '../hazards/readout';
 import { isStunned } from '../hazards/status';
-import { trinketRegistry } from './index';
+import { Rng } from '../core/rng';
+import { UNLOCKS, trinketUnlock } from '../data/unlocks';
+import { upgradeModifiers } from '../meta/upgrades';
+import { magnetSystem } from '../systems/absorb';
+import { availableTrinkets, trinketRegistry } from './index';
 import { installTrinkets } from './system';
 
 registerGameplayContent();
@@ -82,15 +87,22 @@ function neighbour(run: Run, h: Hazard, gap = 1): Hazard {
 const dashDamage = (run: Run, h: Hazard) => dashHit(run.bunny.radius, h.health!.size, h.health!.toughness).damage;
 
 describe('Trinket content', () => {
-  it('registers eight Trinkets over four tags, each with one or two tags and a rarity, every tag on at least three', () => {
+  it('registers eight starting Trinkets over four tags, three per tag, and four more the unlocks add', () => {
     make();
     const all = trinketRegistry.all();
-    expect(all).toHaveLength(8);
+    expect(all).toHaveLength(12);
     for (const t of all) {
       expect(t.tags.length === 1 || t.tags.length === 2, t.id).toBe(true);
       expect(['common', 'rare', 'epic']).toContain(t.rarity);
     }
-    for (const tag of TRINKET_TAGS) expect(all.filter((t) => t.tags.includes(tag)).length, tag).toBeGreaterThanOrEqual(SET_BONUS_COUNT);
+    // A fresh save's pool: every set bonus reachable, and a Stash always has three to offer.
+    const starting = all.filter((t) => !trinketUnlock(t.id));
+    expect(starting).toHaveLength(8);
+    for (const tag of TRINKET_TAGS) expect(starting.filter((t) => t.tags.includes(tag)).length, tag).toBe(SET_BONUS_COUNT);
+    // Each unlock adds one known Trinket, a fourth to one tag.
+    const added = UNLOCKS.flatMap((u) => u.trinkets);
+    expect(added.sort()).toEqual(all.filter((t) => trinketUnlock(t.id)).map((t) => t.id).sort());
+    for (const tag of TRINKET_TAGS) expect(added.filter((id) => (TRINKETS[id].tags as readonly string[]).includes(tag)).length, tag).toBe(1);
     // The design's examples keep their names and tags.
     expect(TRINKETS.cactus_spine.tags).toEqual(['sharp']);
     expect(TRINKETS.thumbtack.tags).toContain('sharp');
@@ -175,6 +187,53 @@ describe('each Trinket', () => {
     expect(hits).toEqual([]);
     expect(stuns.map((e) => e.hazardId)).toEqual([h.id]);
     expect(isStunned(h)).toBe(true);
+  });
+
+  it('Safety Pin: weak points 20° wider, on top of Thumbtack', () => {
+    const deg = (r: Run) => (r.bunny.weakPointWiden * 180) / Math.PI;
+    expect(deg(make({ trinkets: ['safety_pin'] }))).toBeCloseTo(FX.safetyPinWidenDeg);
+    expect(deg(make({ trinkets: ['thumbtack', 'safety_pin'] }))).toBeCloseTo(FX.thumbtackWidenDeg + FX.safetyPinWidenDeg);
+    expect(FX.safetyPinWidenDeg * 2).toBe(20);
+  });
+
+  it('Paper Clip: Tufts and scrap within 3 r are pulled in without a magnet; other Debris is not', () => {
+    for (const kind of ['debris', 'scrap', 'tuft'] as const) {
+      const run = make({ trinkets: ['paper_clip'] });
+      const b = run.bunny;
+      expect(b.stats.get('magnetRadius')).toBe(0);
+      const type = run.debris.types.findIndex((t) => !t.lockedUntilTier);
+      const size = b.radius * 0.2;
+      const opts = kind === 'scrap' ? { size, anySize: true } : kind === 'tuft' ? { size, tuft: { volume: size ** 3, expires: run.time + 4 } } : { size };
+      const d = run.debris.spawn(type, b.x + b.radius * (1 + FX.paperClipReach * 0.9), b.z, new Rng(1), opts)!;
+      const x0 = d.x;
+      magnetSystem.update(DT, run);
+      if (kind === 'debris') expect(d.x).toBe(x0);
+      else expect(d.x).toBeLessThan(x0);
+    }
+  });
+
+  it('Paper Clip: scrap larger than the Bunny is pulled once its edge is within reach', () => {
+    const run = make({ trinkets: ['paper_clip'] });
+    const b = run.bunny;
+    const type = run.debris.types.findIndex((t) => !t.lockedUntilTier);
+    const size = b.radius * 2;
+    // Centre beyond reach + one Bunny radius, edge inside reach.
+    const gap = b.radius * (1 + FX.paperClipReach) + size * 0.9;
+    const d = run.debris.spawn(type, b.x + gap, b.z, new Rng(1), { size, anySize: true })!;
+    const x0 = d.x;
+    magnetSystem.update(DT, run);
+    expect(d.x).toBeLessThan(x0);
+  });
+
+  it('Static Sock: Dash cooldown 20% shorter; Duct Tape: knockback resistance +0.2, both within the cap', () => {
+    const plain = make();
+    const sock = make({ trinkets: ['static_sock'] });
+    expect(sock.bunny.stats.get('dashCooldown')).toBeCloseTo(plain.bunny.stats.get('dashCooldown') * FX.staticSockCooldown);
+    const tape = make({ trinkets: ['duct_tape'] });
+    expect(tape.bunny.stats.get('knockbackResistance')).toBeCloseTo(plain.bunny.stats.get('knockbackResistance') + FX.ductTapeKnockback);
+    const tumble = make({ characterId: 'tumble', trinkets: ['duct_tape', 'static_sock'] });
+    expect(tumble.bunny.stats.get('knockbackResistance')).toBeLessThanOrEqual(tumble.bunny.stats.cap('knockbackResistance')?.max ?? 1);
+    expect(tumble.bunny.stats.get('dashCooldown')).toBeGreaterThanOrEqual(tumble.bunny.stats.cap('dashCooldown')?.min ?? 0);
   });
 
   it('Fridge Magnet: a wider magnet pull, below the Character’s cap', () => {
@@ -389,7 +448,91 @@ function inRoom(kind: RoomKind, over: Partial<RunConfig> = {}): Run {
   throw new Error(`no ${kind} Room`);
 }
 
+/** The starting pool's Trinket ids (a fresh save: no unlocks). */
+const startingPool = (): string[] => trinketRegistry.all().filter((t) => !trinketUnlock(t.id)).map((t) => t.id);
+
 describe('Trinket sources', () => {
+  it("never offers an unlock's Trinket on a fresh save; once unlocked, every source may", () => {
+    const locked = UNLOCKS.flatMap((u) => u.trinkets) as string[];
+    const fresh = make();
+    expect(availableTrinkets(fresh).map((t) => t.id).sort()).toEqual(startingPool().sort());
+    // Not in any Stash offer, Ambush reward or Trader stall across many draws.
+    for (let i = 0; i < 20; i++) {
+      const run = make({ seed: `pool-${i}` });
+      run.trinketPick.queue(4);
+      while (run.trinketPick.active) {
+        for (const t of run.trinketPick.offer.trinkets) expect(locked).not.toContain(t.id);
+        run.trinketPick.choose(run.trinketPick.offer.trinkets[0]!.id);
+      }
+    }
+    const unlocked = make({ unlocks: ['safety_pin', 'bogus'] });
+    expect([...unlocked.unlocks]).toEqual(['safety_pin']);
+    expect(availableTrinkets(unlocked).map((t) => t.id)).toContain('safety_pin');
+    expect(availableTrinkets(unlocked).map((t) => t.id)).not.toContain('paper_clip');
+    // Given the whole starting pool, the Stash can only offer the unlocked one.
+    const rest = make({ unlocks: ['safety_pin'], trinkets: startingPool() });
+    rest.trinketPick.queue();
+    expect(rest.trinketPick.offer.trinkets.map((t) => t.id)).toEqual(['safety_pin']);
+    // A resumed Run keeps the pool it started with.
+    const s = unlocked.toSnapshot();
+    expect(s.unlocks).toEqual(['safety_pin']);
+    const back = createRun(new EventBus(), { seed: s.seed, characterId: s.characterId, unlocks: s.unlocks, resume: s }, { hazards: false, pickups: false, abilities: false });
+    expect(back.trinketUnlocked('safety_pin')).toBe(true);
+    // createRun given only `resume` takes the unlocks from the snapshot.
+    const bare = createRun(new EventBus(), { seed: s.seed, characterId: s.characterId, resume: s }, { hazards: false, pickups: false, abilities: false });
+    expect(bare.trinketUnlocked('safety_pin')).toBe(true);
+  });
+
+  it('Reroll: one reroll per Run, for a Trinket pick or a Perk draft, avoiding the current offer', () => {
+    const plain = make();
+    plain.trinketPick.queue();
+    expect(plain.trinketPick.reroll()).toBe(false);
+
+    const run = make({ modifiers: upgradeModifiers({ reroll: 1 }) });
+    const pick = run.trinketPick;
+    expect(pick.rerollsLeft).toBe(1);
+    expect(pick.reroll()).toBe(false); // nothing on offer yet
+    pick.queue();
+    const first = pick.offer;
+    expect(pick.reroll()).toBe(true);
+    const second = pick.offer;
+    expect(second.serial).not.toBe(first.serial);
+    expect(second.trinkets).toHaveLength(3);
+    for (const t of second.trinkets) expect(first.trinkets.map((f) => f.id)).not.toContain(t.id);
+    expect(pick.pending).toBe(1); // a reroll is not a pick
+    // The one reroll is spent for the Perk draft too.
+    expect(run.rerollsLeft).toBe(0);
+    expect(pick.reroll()).toBe(false);
+    run.perkDraft.queue();
+    expect(run.perkDraft.reroll()).toBe(false);
+    // Saved and resumed: still spent.
+    const s = run.toSnapshot();
+    expect(s.rerollsUsed).toBe(1);
+    const back = createRun(new EventBus(), { seed: s.seed, characterId: s.characterId, modifiers: s.modifiers, resume: s }, { hazards: false, pickups: false, abilities: false });
+    expect(back.rerollsLeft).toBe(0);
+  });
+
+  it('Reroll: not spent when the pool holds nothing the offer lacks', () => {
+    const all = startingPool();
+    const run = make({ modifiers: upgradeModifiers({ reroll: 1 }), trinkets: all.slice(3) });
+    const pick = run.trinketPick;
+    pick.queue();
+    const ids = pick.offer.trinkets.map((t) => t.id).sort();
+    expect(ids).toEqual(all.slice(0, 3).sort());
+    expect(pick.canReroll).toBe(false);
+    expect(pick.reroll()).toBe(false);
+    expect(run.rerollsLeft).toBe(1);
+    // One more Trinket in the pool: a reroll changes the offer and keeps three choices.
+    const more = make({ modifiers: upgradeModifiers({ reroll: 1 }), trinkets: all.slice(4) });
+    more.trinketPick.queue();
+    const before = more.trinketPick.offer.trinkets.map((t) => t.id).sort();
+    expect(more.trinketPick.canReroll).toBe(true);
+    expect(more.trinketPick.reroll()).toBe(true);
+    const after = more.trinketPick.offer.trinkets.map((t) => t.id).sort();
+    expect(after).toHaveLength(3);
+    expect(after).not.toEqual(before);
+  });
+
   it('a Stash offers 3 Trinkets the Run does not have; picking one takes it', () => {
     const run = inRoom('stash', { trinkets: ['thumbtack'] });
     expect(HOUSE_FLOOR.kinds.stash.reward).toBe('trinketPick');
@@ -409,7 +552,7 @@ describe('Trinket sources', () => {
   });
 
   it('a Stash with fewer Trinkets left offers what is left, and none when the Run has them all', () => {
-    const all = trinketRegistry.all().map((t) => t.id);
+    const all = startingPool();
     const run = make({ trinkets: all.slice(2) });
     run.trinketPick.queue(2);
     expect(run.trinketPick.offer.trinkets.map((t) => t.id).sort()).toEqual(all.slice(0, 2).sort());
@@ -422,7 +565,7 @@ describe('Trinket sources', () => {
   });
 
   it('an Ambush gives a Trinket the Run does not have, and Lint', () => {
-    const all = trinketRegistry.all().map((t) => t.id);
+    const all = startingPool();
     const run = inRoom('ambush', { trinkets: all.slice(1) });
     const rewards = record(run, 'roomRewarded');
     run.rewardRoom();

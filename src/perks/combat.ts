@@ -8,7 +8,11 @@
  *      → revives (Second Wind: a hit that would take the Bunny below the Core leaves it at the Core
  *      instead, with REVIVE_IFRAMES of i-frames; it blocks the hit outright if the Bunny is already there).
  *    Blocked hits grant i-frames so continuous contact does not burn every charge at once.
- * 2. The `combat` System (order 290, before Hazards): Regrowth heals.
+ * 2. The `combat` System (order 290, before Hazards): Regrowth. After a hit that lands, the Bunny
+ *    regrows all the volume it shed, evenly over PERK_EFFECTS.regrowthSeconds. Tufts re-absorbed
+ *    meanwhile count toward it instead of adding: each gives back only what the regrowth has still
+ *    to restore (`run.tuftVolume`), so the hit's mass comes back once, whichever way. A new hit
+ *    cancels the rest and starts its own; entering an Area (a new unit) drops it.
  * 3. Mass is health: the volume a landed hit sheds scatters on the floor as Tufts
  *    (`run.tufts.scatter` on `bunnyDamaged`, emits bunnyShed; src/hazards/shed.ts).
  *
@@ -16,7 +20,6 @@
  * bunny.hiddenFromHazards; skip movement/attacks while stunned (src/hazards/status.ts).
  */
 import type { Rng } from '../core/rng';
-import { HIT } from '../data/massHealth';
 import { PERK_EFFECTS as FX } from '../data/perks';
 import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
@@ -47,8 +50,11 @@ const REVIVE_IFRAMES = 2.5;
 export class CombatSystem implements System {
   readonly id = COMBAT_SYSTEM_ID;
   readonly order = 290;
-  /** Seconds accumulated towards the next Regrowth heal. */
-  regrowthTimer = 0;
+  /**
+   * The Regrowth in progress (null: none): the volume (r³, world units) the hit shed, how much of it
+   * has come back (regrown, or re-absorbed as Tufts) and the seconds since the hit.
+   */
+  regrowth: { total: number; credited: number; elapsed: number } | null = null;
   /** Hit blockers (see CombatGuard: Character Perks and Trinkets), asked in order. */
   readonly guards: CombatGuard[] = [];
   private readonly dodgeRng: Rng;
@@ -60,22 +66,42 @@ export class CombatSystem implements System {
     this.shedRng = run.rng.fork('hit-shed');
     run.disposables.add(
       run.events.on('bunnyDamaged', (e) => {
-        if (!e.lethal && e.volume > 0 && !run.ended) run.tufts.scatter(run, this.shedRng, e.volume, run.bunny.x, run.bunny.z, e.source);
+        if (e.lethal || e.volume <= 0 || run.ended) return;
+        run.tufts.scatter(run, this.shedRng, e.volume, run.bunny.x, run.bunny.z, e.source);
+        // Regrowth: this hit's regrowth replaces any still running.
+        if (run.perkStacks('regrowth') > 0) this.regrowth = { total: e.volume, credited: 0, elapsed: 0 };
+      }),
+    );
+    run.tuftVolume = (volume) => this.claimTuft(volume);
+    run.disposables.add(
+      run.events.on('areaEntered', () => {
+        this.regrowth = null;
       }),
     );
   }
 
   update(dt: number, run: Run): void {
+    const g = this.regrowth;
+    if (!g) return;
     const b = run.bunny;
-    const regrowth = run.perkStacks('regrowth');
-    if (regrowth > 0) {
-      this.regrowthTimer += dt;
-      const interval = FX.regrowthInterval / regrowth;
-      if (this.regrowthTimer >= interval) {
-        this.regrowthTimer -= interval;
-        b.heal(HIT.heartShare);
-      }
+    g.elapsed += dt;
+    // Due by now: the shed volume × the share of the regrowth time gone, less what came back already.
+    const due = g.total * Math.min(1, g.elapsed / FX.regrowthSeconds) - g.credited;
+    if (due > 0 && b.alive) {
+      b.setRadius(Math.cbrt(b.radius ** 3 + due));
+      g.credited += due;
     }
+    if (g.elapsed >= FX.regrowthSeconds) this.regrowth = null;
+  }
+
+  /** Regrowth: the part of a re-absorbed Tuft's `volume` that comes back (all of it with no regrowth running). */
+  claimTuft(volume: number): number {
+    const g = this.regrowth;
+    if (!g) return volume;
+    // Until the regrowth time is up, even once all of it is back (later Tufts then give nothing).
+    const give = Math.max(0, Math.min(volume, g.total - g.credited));
+    g.credited += give;
+    return give;
   }
 
   /** The combined damage filter (see file header). */

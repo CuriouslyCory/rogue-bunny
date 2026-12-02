@@ -6,7 +6,7 @@
  * is `perkChoices` (3, 4 with Wide Choice) distinct Perks, weighted, never a unique or maxed Perk
  * the Run already has, and never a Perk whose stats are all at the Character's cap (`perkCapped`;
  * Thick Fur stays because it also heals). Choosing applies the Perk, consumes one pending draft and prepares the next
- * offer (a Perk that stops being available, e.g. bought out at the Trader, replaces the offer); an exhausted pool drops the remaining drafts. Rerolls per Run come from the perkRerolls stat.
+ * offer (a Perk that stops being available, e.g. bought out at the Trader, replaces the offer); an exhausted pool drops the remaining drafts. Rerolls come from the Run's shared pool (`run.rerollsLeft`: the Reroll Upgrade's one reroll of a Perk or Trinket choice).
  */
 import type { Rng } from '../core/rng';
 import type { Run } from '../game/run';
@@ -49,7 +49,6 @@ const NO_OFFER: PerkOffer = { serial: 0, perks: [] };
 export class PerkDraft {
   /** Drafts still to pick (the current offer included). */
   pending = 0;
-  rerollsUsed = 0;
   private current: PerkOffer = NO_OFFER;
   private serial = 0;
   private readonly rng: Rng;
@@ -68,13 +67,13 @@ export class PerkDraft {
     return !this.run.ended && this.pending > 0 && this.current.perks.length > 0;
   }
 
-  /** Rerolls this Run gets in total (the Reroll Upgrade). */
+  /** Rerolls this Run gets in total, shared with the Trinket pick (the Reroll Upgrade). */
   get rerolls(): number {
-    return Math.max(0, Math.round(this.run.bunny.stats.get('perkRerolls')));
+    return this.run.rerolls;
   }
 
   get rerollsLeft(): number {
-    return Math.max(0, this.rerolls - this.rerollsUsed);
+    return this.run.rerollsLeft;
   }
 
   /** Adds `count` pending drafts (a Room reward, or a Tier crossed off a Floor) and prepares an offer if none is up. */
@@ -113,10 +112,9 @@ export class PerkDraft {
     this.prepare();
   }
 
-  /** Spends a reroll on a new offer that avoids the current one. False when none are left. */
+  /** Spends a reroll (the Run's shared pool) on a new offer that avoids the current one. False when none are left. */
   reroll(): boolean {
-    if (!this.active || this.rerollsLeft <= 0) return false;
-    this.rerollsUsed++;
+    if (!this.active || !this.run.spendReroll()) return false;
     this.prepare(this.current.perks.map((p) => p.id));
     return true;
   }

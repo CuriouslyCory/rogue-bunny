@@ -79,10 +79,15 @@ export class Bunny {
   /** Second Wind charges; a lethal hit is blocked instead (combat damage filter). */
   revives = 0;
   /**
-   * Thumbtack (a Trinket, src/trinkets): radians added to each edge of every Hazard's weak-point
-   * arcs (`widenArcs`, src/hazards/health.ts), for contact, the readout and the weak-point ring.
+   * Thumbtack and Safety Pin (Trinkets, src/trinkets): radians added to each edge of every Hazard's
+   * weak-point arcs (`widenArcs`, src/hazards/health.ts), for contact, the readout and the weak-point ring.
    */
   weakPointWiden = 0;
+  /**
+   * Paper Clip (a Trinket): the magnet System pulls Tufts and scrap (`anySize` Debris) from this many
+   * radii beyond the Bunny's surface even when its `magnetRadius` is smaller (0: no extra pull).
+   */
+  scrapMagnet = 0;
 
   // Ability hooks (set by src/abilities; see docs/architecture.md "Hooks").
   /**
@@ -237,13 +242,13 @@ export class Bunny {
   }
 
   /**
-   * Restores `share` of the current volume, never past the largest size reached this Run
-   * (`maxRadius`). Emits bunnyHealed if it restored anything.
+   * Restores `share` of the current volume, never past `cap` (world units; default the largest
+   * size reached this Run, `maxRadius`). Emits bunnyHealed if it restored anything.
    */
-  heal(share: number): void {
+  heal(share: number, cap = this.maxRadius): void {
     if (!this.alive || share <= 0) return;
     const before = this.radius;
-    const next = Math.min(this.maxRadius, Math.cbrt(before ** 3 * (1 + share)));
+    const next = Math.min(cap, Math.cbrt(before ** 3 * (1 + share)));
     if (next <= before) return;
     this.setRadius(next);
     this.events.emit('bunnyHealed', { amount: (next ** 3 - before ** 3) / before ** 3, radius: next });

@@ -66,7 +66,7 @@
  *
  * Usage: pnpm sim [seed ...] [--seeds=N] [--minutes=15] [--chars=lint,tumble,zap] [--no-hazards] [--no-ability]
  *                 [--eat=near] [--sight=S]   head for the nearest absorbable Debris instead of the best, seen within S × the view radius (a casual player)
- *                 [--amass=feed|boss] [--decoy=defend|boss] [--boss] [--no-boss [--shares=0.8,0.85]] [--quiet] [--stalls] [--god] [--perks=id,id] [--trinkets=id,id] [--upgrades=id:level,...]
+ *                 [--amass=feed|boss] [--decoy=defend|boss] [--boss] [--no-boss [--shares=0.8,0.85]] [--quiet] [--stalls] [--god] [--perks=id,id] [--trinkets=id,id] [--upgrades=id:level,...] [--unlocks=all|id,id]
  *                 [--area=neighborhood|city|region|continent|globe|solar_system|galaxy|universe]   start in a later area (as after its previous boss)
  *                 [--radius=R]   start the Bunny at radius R in the start Area's units (unranked)
  *                 [--difficulty=casual|arcade|hardcore]
@@ -106,6 +106,7 @@ import { areaRadiusAllowed, runRadiusAllowed, validateAreaSubmission, validateSu
 import { progressRadius } from '../src/shared/score';
 import { fluffForRun } from '../src/meta/fluff';
 import { upgradeModifiers } from '../src/meta/upgrades';
+import { UNLOCKS } from '../src/data/unlocks';
 import { canAbsorb, canAbsorbDebris, debrisLocked } from '../src/systems/absorb';
 import { healthDashes } from '../src/hazards/health';
 import { bodyRadius, weakPointBearing } from '../src/hazards/readout';
@@ -167,6 +168,8 @@ const HOUSE_TARGET_MAX = 12;
 const traceAt = opt('trace') === undefined ? undefined : Number(opt('trace'));
 const fixedPerks = opt('perks')?.split(',');
 const fixedTrinkets = opt('trinkets')?.split(',');
+// Unlocks in force (src/data/unlocks.ts): none by default (a fresh save's Trinket pool), `all` for every one.
+const unlocks = opt('unlocks') === 'all' ? UNLOCKS.map((u) => u.id) : (opt('unlocks') ?? '').split(',').filter(Boolean);
 const upgrades = Object.fromEntries((opt('upgrades') ?? '').split(',').filter(Boolean).map((s) => [s.split(':')[0]!, Number(s.split(':')[1] ?? 1)]));
 const startArea = AREA_ORDER.includes(opt('area') as AreaId) && opt('area') !== 'house' ? (opt('area') as AreaId) : undefined;
 const difficulty = getDifficulty(opt('difficulty')).id;
@@ -952,7 +955,7 @@ for (const characterId of chars) {
   for (const seed of seeds) {
     const events = new EventBus();
     // --no-hazards: pure growth, so neither Hazards nor Pickups spawn.
-    const run = createRun(events, { seed, characterId, difficulty, modifiers, perks: fixedPerks, trinkets: fixedTrinkets, area: startArea, loadout }, { hazards: withHazards, pickups: withHazards, abilities: withAbility });
+    const run = createRun(events, { seed, characterId, difficulty, modifiers, unlocks, perks: fixedPerks, trinkets: fixedTrinkets, area: startArea, loadout }, { hazards: withHazards, pickups: withHazards, abilities: withAbility });
     if (startRadius !== undefined) run.bunny.setRadius(startRadius);
     events.on('hazardSpawned', (e) => {
       if (BOSS_IDS.includes(e.defId)) sum.fights[e.defId] = (sum.fights[e.defId] ?? 0) + 1;

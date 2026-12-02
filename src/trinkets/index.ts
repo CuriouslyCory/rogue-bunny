@@ -13,7 +13,8 @@
  *   ./pick.ts                    the Stash's pick-1-of-3 workflow (`run.trinketPick`).
  *   ./view.ts                    the Trinkets stuck in the fur (browser only).
  * Sources: a Stash (pick 1 of TRINKET_PICK_CHOICES), an Ambush's reward (one drawn at random) and
- * the Lint Trader's stall. None offers a Trinket the Run already has.
+ * the Lint Trader's stall. None offers a Trinket the Run already has, or one an unlock adds that the
+ * player hasn't bought (src/data/unlocks.ts).
  */
 import { Registry } from '../core/registry';
 import type { Rng } from '../core/rng';
@@ -31,9 +32,12 @@ export const trinketRegistry = new Registry<TrinketDef>('trinket');
 /** Where a Trinket came from (`trinketTaken`). `config`: `RunConfig.trinkets` (debug, tests, `pnpm sim --trinkets=`). */
 export type TrinketSource = 'stash' | 'ambush' | 'trader' | 'config';
 
-/** Trinkets the Run doesn't have yet (the only ones any source offers). */
+/**
+ * Trinkets any source may offer this Run: in the pool (the starting Trinkets, plus those the Run's
+ * unlocks add: `run.trinketUnlocked`, src/data/unlocks.ts) and not taken yet.
+ */
 export function availableTrinkets(run: Run): TrinketDef[] {
-  return trinketRegistry.all().filter((t) => !run.hasTrinket(t.id));
+  return trinketRegistry.all().filter((t) => run.trinketUnlocked(t.id) && !run.hasTrinket(t.id));
 }
 
 /** Up to `count` distinct Trinkets from `pool`, weighted by rarity (TRINKET_RARITY_WEIGHT). */

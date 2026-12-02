@@ -25,6 +25,9 @@ import { PerkDraft } from '../perks/draft';
 import { availableTrinkets, drawTrinkets, trinketRegistry, type TrinketSource } from '../trinkets';
 import { TrinketPick } from '../trinkets/pick';
 import { SET_BONUS_COUNT, type TrinketTag } from '../data/trinkets';
+import type { CombatSystem } from '../perks/combat';
+import { getUnlock, trinketUnlock } from '../data/unlocks';
+import { PERK_EFFECTS } from '../data/perks';
 import { pickupRegistry, PickupManager } from '../pickups';
 import { absorbSystem, growRadius, growthFactorAt, magnetSystem } from '../systems/absorb';
 import { collisionSystem } from '../systems/collision';
@@ -74,6 +77,11 @@ export interface RunConfig {
   perks?: string[];
   /** Trinkets granted at start (debug / testing, `pnpm sim --trinkets=`); unknown ids are skipped. */
   trinkets?: string[];
+  /**
+   * Unlocks the player owns (src/data/unlocks.ts, bought with Fluff): Trinkets they add to the pool
+   * every source draws from. Missing: none (a fresh save's pool). Fixed for the Run.
+   */
+  unlocks?: readonly string[];
   /** Keepsakes tucked in for this Run (0–2, the Character's own types). Fixed for the Run. */
   loadout?: Loadout;
   /**
@@ -225,6 +233,15 @@ export class Run {
   currency = 0;
   currencyEarned = 0;
   currencySpent = 0;
+  /**
+   * Regrowth's hook (src/perks/combat.ts): how much of a re-absorbed Tuft's `volume` comes back.
+   * Null: all of it.
+   */
+  tuftVolume: ((volume: number) => number) | null = null;
+  /** Rerolls spent this Run, by the Perk draft and the Trinket pick together (`spendReroll`). */
+  rerollsUsed = 0;
+  /** Unlock ids in force (`RunConfig.unlocks`, known ones only). */
+  readonly unlocks: ReadonlySet<string>;
   ended = false;
   endReason: RunEndReason | null = null;
 
@@ -244,6 +261,7 @@ export class Run {
     readonly config: RunConfig,
   ) {
     this.rng = new Rng(config.seed);
+    this.unlocks = new Set((config.resume?.unlocks ?? config.unlocks ?? []).filter((id) => getUnlock(id)));
     this.runKey = config.resume ? config.resume.runKey || legacyRunKey(config.resume) : newRunKey();
     this.difficulty = getDifficulty(config.difficulty);
     this.tucked = config.loadout && isLoadoutFor(config.characterId, config.loadout) ? config.loadout.map((k) => ({ ...k })) : [];
@@ -591,7 +609,7 @@ export class Run {
    * Pickups, re-bases the Bunny into the new Area's unit (same real size, see `Bunny.rebase`) and,
    * for an Area with an `arrivalRadius` (the Continent, the Globe, the Solar System, the Galaxy, the Universe), leaps it up to that radius (`Bunny.leapTo`,
    * not growth: the Area's stats start after it), puts it at the area's spawn (healing
-   * `difficulty.areaHeal` hearts: 1, none on Hardcore) and repopulates. The Bunny keeps its size, health, Perks and active Pickups. Every earlier area
+   * HIT.heartShare of its volume on every Difficulty) and repopulates. The Bunny keeps its size, health, Perks and active Pickups. Every earlier area
    * counts as cleared. Emits areaEntered (RunView rebuilds the world view).
    */
   enterArea(area: AreaId): void {
@@ -645,8 +663,9 @@ export class Run {
       this.bunny.maxRadius = this.bunny.radius;
     } else if (arrival !== undefined) this.bunny.leapTo(arrival);
     this.bunny.teleport(this.house.spawn.x, this.house.spawn.z);
-    // Fresh air: arriving in a new area restores a heart's worth of mass (not on Hardcore).
-    this.bunny.heal(this.difficulty.areaHeal * HIT.heartShare);
+    // Fresh air: arriving in a new area restores a heart's worth of mass (Hardcore's "no heal
+    // between Areas" is dropped: in Gone Rogue each Area is its own Run).
+    this.bunny.heal(HIT.heartShare);
     this.spawner.populate(this);
     this.beginArea();
     this.events.emit('areaEntered', { area: this.area, timeSec: this.time });
@@ -713,10 +732,14 @@ export class Run {
     }
   }
 
-  /** Grows the Bunny by an absorbed object and emits debrisAbsorbed. */
+  /**
+   * Grows the Bunny by an absorbed object and emits debrisAbsorbed. Debris (scrap included) grows it
+   * × `growthMultiplier` × `debrisGrowth` (Glutton); a swallowed Hazard × `growthMultiplier` only.
+   */
   absorbMass(size: number, mass: number, typeId: string, position: Vec3Like, kind: 'debris' | 'hazard'): void {
     const b = this.bunny;
-    b.setRadius(growRadius(b.radius, size, mass, b.stats.get('growthMultiplier'), growthFactorAt(b.realRadius) * AREAS[this.area].growth));
+    const mult = b.stats.get('growthMultiplier') * (kind === 'debris' ? b.stats.get('debrisGrowth') : 1);
+    b.setRadius(growRadius(b.radius, size, mass, mult, growthFactorAt(b.realRadius) * AREAS[this.area].growth));
     this.events.emit('debrisAbsorbed', { typeId, size, position, radius: b.radius, kind });
   }
 
@@ -730,7 +753,10 @@ export class Run {
     this.debris.remove(d);
     if (d.tuft) {
       const b = this.bunny;
-      b.setRadius(Math.cbrt(b.radius ** 3 + d.tuft.volume));
+      // A timed Tuft during a Regrowth gives back only what the regrowth has still to restore
+      // (`tuftVolume`); Decoy remains and Shedding clumps use the mechanism but never expire.
+      const volume = Number.isFinite(d.tuft.expires) && this.tuftVolume ? this.tuftVolume(d.tuft.volume) : d.tuft.volume;
+      b.setRadius(Math.cbrt(b.radius ** 3 + volume));
       this.events.emit('debrisAbsorbed', { typeId: d.type.id, size: d.size, position: { x: d.x, y: d.size * 0.5, z: d.z }, radius: b.radius, kind: 'debris' });
       return;
     }
@@ -776,15 +802,42 @@ export class Run {
     return n;
   }
 
-  /** True once SET_BONUS_COUNT of the Run's Trinkets share `tag`: its set bonus is on. */
+  /** Trinkets sharing a tag that give its set bonus: SET_BONUS_COUNT, fewer with the Collector Perk. */
+  get setBonusCount(): number {
+    return this.perkStacks('collector') > 0 ? PERK_EFFECTS.collectorSetCount : SET_BONUS_COUNT;
+  }
+
+  /** True once `setBonusCount` of the Run's Trinkets share `tag`: its set bonus is on. */
   hasSetBonus(tag: TrinketTag): boolean {
-    return this.tagCount(tag) >= SET_BONUS_COUNT;
+    return this.tagCount(tag) >= this.setBonusCount;
+  }
+
+  /** True if the Trinket may be drawn this Run: in the starting pool or added by an unlock the Run has. */
+  trinketUnlocked(id: string): boolean {
+    const by = trinketUnlock(id);
+    return !by || this.unlocks.has(by.id);
+  }
+
+  /** Rerolls this Run gets in total (the Reroll Upgrade), for a Perk or Trinket choice alike. */
+  get rerolls(): number {
+    return Math.max(0, Math.round(this.bunny.stats.get('rerolls')));
+  }
+
+  get rerollsLeft(): number {
+    return Math.max(0, this.rerolls - this.rerollsUsed);
+  }
+
+  /** Spends one of the Run's rerolls; false (spending nothing) when none are left. */
+  spendReroll(): boolean {
+    if (this.rerollsLeft <= 0) return false;
+    this.rerollsUsed++;
+    return true;
   }
 
   /**
    * Takes a Trinket for the rest of the Run: once per Run (false for one it has), calls its
    * `apply`, and emits trinketTaken (unless `silent`: a resumed Run's) and setBonusGained for each
-   * tag that reaches SET_BONUS_COUNT with it. A Stash offer that held it is replaced.
+   * tag that reaches `setBonusCount` with it. A Stash offer that held it is replaced.
    */
   takeTrinket(id: string, source: TrinketSource, silent = false): boolean {
     const def = trinketRegistry.require(id);
@@ -794,13 +847,14 @@ export class Run {
     this.trinketPick.revalidate();
     if (silent) return true;
     this.events.emit('trinketTaken', { trinketId: id, source });
-    for (const tag of def.tags) if (this.tagCount(tag) === SET_BONUS_COUNT) this.events.emit('setBonusGained', { tag });
+    for (const tag of def.tags) if (this.tagCount(tag) === this.setBonusCount) this.events.emit('setBonusGained', { tag });
     return true;
   }
 
   /** What Save & quit keeps of the Run (see ./snapshot.ts). The Run itself is left untouched. */
   toSnapshot(): RunSnapshot {
     const b = this.bunny;
+    const regrowth = this.getSystem<CombatSystem>('combat')?.regrowth;
     return {
       version: SNAPSHOT_VERSION,
       savedAt: Date.now(),
@@ -809,6 +863,7 @@ export class Run {
       characterId: this.config.characterId,
       difficulty: this.difficulty.id,
       modifiers: (this.config.modifiers ?? []).map((m) => ({ ...m })),
+      unlocks: [...this.unlocks],
       loadout: this.loadout.map((k) => ({ ...k })),
       ...(this.config.area ? { startArea: this.config.area } : {}),
       area: this.area,
@@ -832,7 +887,9 @@ export class Run {
         heading: b.heading,
       },
       perks: Object.fromEntries(this.perks),
-      perkDraft: { pending: this.perkDraft.pending, rerollsUsed: this.perkDraft.rerollsUsed },
+      perkDraft: { pending: this.perkDraft.pending },
+      rerollsUsed: this.rerollsUsed,
+      ...(regrowth ? { regrowth: { ...regrowth } } : {}),
       trinkets: [...this.trinketList],
       trinketPick: { pending: this.trinketPick.pending },
       currency: { held: this.currency, earned: this.currencyEarned, spent: this.currencySpent },
@@ -931,6 +988,9 @@ export class Run {
 
     // A Trader's Room started afresh (or saved without its stall) gets a fresh one.
     if (this.floor?.room.kind === 'trader' && !this.floor.trader) this.floor.trader = stockTrader(this, this.rng.fork(`trader:${this.floor.roomIndex}`));
+    // Regrowth still owed from a hit just before the save (the Bunny's saved size already has the part regrown).
+    const combat = this.getSystem<CombatSystem>('combat');
+    if (combat && s.regrowth && this.perkStacks('regrowth') > 0) combat.regrowth = { ...s.regrowth };
     this.areasDone = s.areasDone.map((a) => ({ ...a }));
     if (s.areaStart?.area === s.area) this.areaStart = { ...s.areaStart };
     else this.beginArea();
@@ -938,7 +998,7 @@ export class Run {
       this.changeAreas((p) => p.clear(this.area));
       openExit(this.house);
     }
-    this.perkDraft.rerollsUsed = Math.max(0, s.perkDraft.rerollsUsed);
+    this.rerollsUsed = Math.max(0, Math.round(s.rerollsUsed));
     this.perkDraft.queue(Math.max(0, Math.round(s.perkDraft.pending)));
     this.trinketPick.queue(Math.max(0, Math.round(s.trinketPick.pending)));
   }

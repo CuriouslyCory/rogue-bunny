@@ -1,7 +1,7 @@
 /**
  * Cloud save contract shared by the client (`src/meta/cloudSave.ts`) and `api/progress.ts`:
  * the part of the meta save that follows a signed-in player between devices (Fluff wallet,
- * Upgrade levels, each Character's Hoard of Keepsakes and bosses beaten, each Character's
+ * Upgrade levels, unlocks, each Character's Hoard of Keepsakes and bosses beaten, each Character's
  * remembered Loadout, lifetime stats). Settings, last Character and Difficulty stay per device.
  * Pure and dependency-free (see the note in `./score.ts`).
  *
@@ -38,6 +38,8 @@ export interface Progress {
   fluff: number;
   /** Upgrade id → owned level (levels ≥ 1 only). */
   upgrades: Record<string, number>;
+  /** Unlock ids bought (src/data/unlocks.ts), each once, in the order bought. */
+  unlocks: string[];
   /** Character id → Hoard and bosses beaten (Characters with neither are left out). */
   characters: Record<string, ProgressCharacter>;
   /**
@@ -61,6 +63,7 @@ export const PROGRESS_BOUNDS = {
   fluff: 100_000_000,
   upgradeLevel: 100,
   upgradeCount: 64,
+  unlockCount: 64,
   count: 10_000_000,
   /** Real cm, same ceiling as a leaderboard Run's maxRadius (a Globe Run passes 6,000,000). */
   bestRadius: SCORE_TIER_MIN_RADII[SCORE_TIER_MIN_RADII.length - 1]! * 10,
@@ -70,6 +73,7 @@ export const PROGRESS_BOUNDS = {
 
 const UPGRADE_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const BOSS_ID = UPGRADE_ID;
+export const UNLOCK_ID = UPGRADE_ID;
 
 export type ProgressValidation = { ok: true; value: Progress } | { ok: false; field: string; message: string };
 
@@ -145,6 +149,14 @@ export function validateProgress(body: unknown): ProgressValidation {
     if (level > 0) upgrades[id] = level;
   }
 
+  if (!Array.isArray(body.unlocks)) return fail('unlocks', 'unlocks must be an array.');
+  if (body.unlocks.length > PROGRESS_BOUNDS.unlockCount) return fail('unlocks', 'Too many unlocks.');
+  const unlocks: string[] = [];
+  for (const id of body.unlocks) {
+    if (typeof id !== 'string' || !UNLOCK_ID.test(id)) return fail('unlocks', `Invalid unlock id "${String(id).slice(0, 40)}".`);
+    if (!unlocks.includes(id)) unlocks.push(id);
+  }
+
   const s = body.stats;
   if (!isObj(s)) return fail('stats', 'stats must be an object.');
   const { runs, wins, bestRadius, bestTier, totalFluffEarned } = s;
@@ -170,7 +182,7 @@ export function validateProgress(body: unknown): ProgressValidation {
   const creditedRuns = validateCreditedRuns(body.creditedRuns);
   if (!creditedRuns.ok) return fail('creditedRuns', creditedRuns.message);
 
-  const value: Progress = { fluff: body.fluff, upgrades, characters: characters.value, stats: { runs, wins, bestRadius, bestTier, totalFluffEarned, keepsakesEarned }, universes };
+  const value: Progress = { fluff: body.fluff, upgrades, unlocks, characters: characters.value, stats: { runs, wins, bestRadius, bestTier, totalFluffEarned, keepsakesEarned }, universes };
   if (loadouts.value) value.loadouts = loadouts.value;
   if (creditedRuns.value) value.creditedRuns = creditedRuns.value;
   return { ok: true, value };
@@ -194,6 +206,7 @@ export function isEmptyProgress(p: Progress): boolean {
     p.stats.totalFluffEarned === 0 &&
     (p.universes ?? 0) === 0 &&
     Object.keys(p.upgrades).length === 0 &&
+    p.unlocks.length === 0 &&
     Object.keys(p.characters ?? {}).length === 0
   );
 }
@@ -225,10 +238,11 @@ export function sameLoadouts(a: Record<string, SharedKeepsakeRef[]> = {}, b: Rec
   return true;
 }
 
-/** Deep equality for the synced fields (upgrade and Hoard key order ignored). */
+/** Deep equality for the synced fields (upgrade, unlock and Hoard order ignored). */
 export function sameProgress(a: Progress, b: Progress): boolean {
   const ka = Object.keys(a.upgrades);
   if (ka.length !== Object.keys(b.upgrades).length || ka.some((k) => a.upgrades[k] !== b.upgrades[k])) return false;
+  if (a.unlocks.length !== b.unlocks.length || a.unlocks.some((id) => !b.unlocks.includes(id))) return false;
   if (!sameCharacters(a.characters, b.characters)) return false;
   if (!sameLoadouts(a.loadouts, b.loadouts)) return false;
   if (!sameCreditedRuns(a.creditedRuns, b.creditedRuns)) return false;
