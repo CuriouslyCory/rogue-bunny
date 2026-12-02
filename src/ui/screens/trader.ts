@@ -143,6 +143,24 @@ export function registerTraderScreen(): void {
         rows.forEach((r, k) => r.classList.toggle('hot', k === i));
       };
 
+      /**
+       * Arrow keys move the cursor: a purchase button focused by Tab follows it to the same button
+       * on the new row (or that row's other button), so Enter never buys from a row the cursor left.
+       */
+      const step = (by: number) => {
+        const count = rows.length;
+        moveTo((cursor + by + count) % count);
+        const row = rows[cursor];
+        row?.scrollIntoView({ block: 'nearest' });
+        const focused = document.activeElement;
+        if (!(focused instanceof HTMLButtonElement) || !list.contains(focused) || row?.contains(focused)) return;
+        const usable = [...(row?.querySelectorAll('button') ?? [])].filter((b) => !b.disabled && !b.hidden);
+        const kind = focused.classList.contains('trader-mass') ? 'trader-mass' : 'trader-pay';
+        const next = usable.find((b) => b.classList.contains(kind)) ?? usable[0];
+        if (next) next.focus();
+        else focused.blur();
+      };
+
       return {
         el,
         enter() {
@@ -170,13 +188,11 @@ export function registerTraderScreen(): void {
           }
           const count = rows.length;
           if (count && (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'ArrowLeft' || e.code === 'KeyA')) {
-            moveTo((cursor + count - 1) % count);
-            rows[cursor]?.scrollIntoView({ block: 'nearest' });
+            step(-1);
             return true;
           }
           if (count && (e.code === 'ArrowDown' || e.code === 'KeyS' || e.code === 'ArrowRight' || e.code === 'KeyD')) {
-            moveTo((cursor + 1) % count);
-            rows[cursor]?.scrollIntoView({ block: 'nearest' });
+            step(1);
             return true;
           }
           if (e.code === 'Enter' || e.code === 'NumpadEnter') {

@@ -710,6 +710,7 @@ export class Run {
     const stacks = this.perkStacks(id) + 1;
     this.perks.set(id, stacks);
     def.apply(this, stacks);
+    this.perkDraft.revalidate();
     if (!silent) this.events.emit('perkApplied', { perkId: id, stacks });
   }
 

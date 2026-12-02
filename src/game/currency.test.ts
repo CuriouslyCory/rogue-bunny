@@ -10,6 +10,7 @@ import { CURRENCY, currencyForVolume, volumeForCurrency } from '../data/currency
 import { TRADER } from '../data/trader';
 import type { RoomKind } from '../data/floor';
 import { fluffForRun } from '../meta/fluff';
+import { availablePerks } from '../perks';
 import { creditStatsOf } from '../meta/savedRuns';
 import { floorPaths, generateFloorGraph } from '../world/floorGraph';
 import { createRun, type GameplayRules } from './assembly';
@@ -127,6 +128,38 @@ describe('the Lint Trader', () => {
     expect(bought).toEqual([{ room: run.floor!.roomIndex, index: i, item: `perk:${item.id}`, price: TRADER.items.perk.price, paid: 'currency', volume: 0 }]);
     expect(run.buy(i)).toEqual({ ok: false, reason: 'sold' });
     expect(run.perkStacks(item.id)).toBe(1);
+  });
+
+  it('replaces a pending draft offer when a purchase takes a Perk\'s last stack', () => {
+    const { run } = inRoom('trader');
+    const stall = run.floor!.trader!;
+    const i = stall.findIndex((o) => o.item.kind === 'perk');
+    const id = (stall[i]!.item as { id: string }).id;
+    const def = availablePerks(run).find((p) => p.id === id)!;
+    const max = def.unique ? 1 : def.maxStacks!;
+    // Leave the bought Perk one stack short and one other Perk open, so the offer holds both.
+    const other = availablePerks(run).find((p) => p.id !== id && !p.unique)!;
+    for (const p of availablePerks(run)) {
+      if (p.id === other.id) continue;
+      const cap = p.unique ? 1 : (p.maxStacks ?? 1);
+      const keep = p.id === id ? cap - 1 : cap;
+      while (run.perkStacks(p.id) < keep) run.applyPerk(p.id, true);
+    }
+    run.perkDraft.queue(1);
+    const { serial, perks } = run.perkDraft.offer;
+    expect(perks.map((p) => p.id).sort()).toEqual([id, other.id].sort());
+
+    run.currency = 100;
+    expect(run.buy(i).ok).toBe(true);
+    expect(run.perkStacks(id)).toBe(max);
+    // The stale offer is gone; the new one still waits for its pick and leaves the bought-out Perk off.
+    expect(run.perkDraft.offer.serial).not.toBe(serial);
+    expect(run.perkDraft.offer.perks.map((p) => p.id)).toEqual([other.id]);
+    expect(run.perkDraft.active).toBe(true);
+    expect(run.perkDraft.choose(id, serial)).toBe(false);
+    expect(run.perkDraft.choose(id)).toBe(false);
+    expect(run.perkStacks(id)).toBe(max);
+    expect(run.perkDraft.choose(other.id)).toBe(true);
   });
 
   it('refuses a purchase without enough Lint, and changes nothing', () => {
