@@ -195,6 +195,25 @@ describe('each Trinket', () => {
     }
   });
 
+  it('Chewing Gum slows the Roomba that hit, not a nearer one of the same type', () => {
+    const run = make({ trinkets: ['chewing_gum'] });
+    const hitter = roomba(run);
+    touch(run, hitter, 0);
+    // A second Roomba overlapping the Bunny more deeply, on its weak point (its contact lands no hit).
+    const near = run.hazards.spawn('roomba', 0, 0) as Hazard & { yaw: number };
+    near.yaw = 0;
+    const b = run.bunny;
+    const d = (bodyRadius(near) + b.radius) * 0.6;
+    near.x = b.x;
+    near.z = b.z + d;
+    expect(Math.hypot(near.x - b.x, near.z - b.z)).toBeLessThan(Math.hypot(hitter.x - b.x, hitter.z - b.z));
+    const hits = record(run, 'bunnyDamaged');
+    contact(run);
+    expect(hits).toHaveLength(1);
+    expect(hitter.slowedFor ?? 0).toBeCloseTo(FX.stickySeconds, 1);
+    expect(near.slowedFor ?? 0).toBe(0);
+  });
+
   it('Chewing Gum: a Hazard that hits the Bunny is slowed 50% for 3 s', () => {
     const run = make({ trinkets: ['chewing_gum'] });
     const h = roomba(run);
@@ -333,6 +352,16 @@ describe('set bonuses', () => {
       expect(h.health!.damage).toBeGreaterThan(0);
       expect(other.health!.damage).toBeCloseTo(has ? half : 0);
     }
+  });
+
+  it('Sticky ×3: a Hazard that first touches the Bunny inside the Hazard update is slowed too', () => {
+    const run = make({ trinkets: ['chewing_gum', 'balloon', 'burr'] });
+    const h = roomba(run);
+    touch(run, h, 180);
+    // No Trinket System update: only the manager's contact resolves.
+    contact(run);
+    expect(h.slowedFor ?? 0).toBeCloseTo(FX.stickySeconds, 1);
+    expect(h.slowFactor).toBe(FX.stickySlow);
   });
 
   it('Sticky ×3: any Hazard that touches the Bunny is slowed 50% for 3 s', () => {

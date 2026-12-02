@@ -9,9 +9,12 @@
  *                    Bunny gets short i-frames.
  *     Balloon        last in line (before Bubble Wrap): once per Room, a hit is negated and
  *                    Hazards near the Bunny are stunned; ready again on entering a Room.
- *   HazardManager.contactOverride (chained ahead of any earlier one; skipped while Amassing, but for Cactus Spine)
+ *   HazardManager.contactOverride (chained ahead of any earlier one; skipped while Amassing, but for
+ *   Cactus Spine, the Sticky set and the Chewing Gum record)
  *     Cactus Spine   while dashing, the Hazard is stunned (cause 'spiky') before its contact resolves,
  *                    so a Hazard that first touches the Bunny inside the Hazard update is stunned too.
+ *     Sticky set     the Hazard is slowed before its contact resolves (same reason).
+ *     Chewing Gum    the Hazard is recorded as this tick's toucher, so a hit it lands slows it.
  *     Burr           rolling (not dashing) into a weak point deals `burrDashes` of a Dash
  *                    (`damageHazard`, cause 'trinket'), once per `burrInterval` s per Hazard; the
  *                    weak-point contact then runs as usual.
@@ -26,7 +29,9 @@
  *   Events
  *     AA Battery     hazardBroken: the Dash cooldown resets.
  *     Copper Coil    hazardBroken: other Hazards near where it broke are stunned.
- *     Chewing Gum    bunnyDamaged: the Hazard that hit (the nearest of the hit's source type) is slowed.
+ *     Chewing Gum    bunnyDamaged: the Hazard that hit is slowed: the one whose contact is resolving
+ *                    this tick if it is of the hit's source type, else the nearest of that type
+ *                    (hits that land outside a contact, such as a spray).
  *     Charged set    hazardDamaged by a Dash: half a Dash arcs to the nearest other Hazard with health.
  * Stuns emit hazardStunned; Balloon, AA Battery, Copper Coil and the Sharp set emit trinketTriggered.
  * Thumbtack and Fridge Magnet are set once by their `apply` (./trinkets.ts).
@@ -63,6 +68,9 @@ export class TrinketSystem implements System {
   /** Magnetic set: where Debris was absorbed since the last update. */
   private readonly pulls: Array<{ x: number; z: number }> = [];
   private readonly scratch: Debris[] = [];
+  /** Chewing Gum: the Hazard whose contact the manager is resolving, and the run.time it began. */
+  private toucher: Hazard | null = null;
+  private toucherAt = -1;
 
   constructor(
     private readonly run: Run,
@@ -104,6 +112,11 @@ export class TrinketSystem implements System {
       run.events.on('bunnyDamaged', (e) => {
         if (e.lethal || !run.hasTrinket('chewing_gum')) return;
         const b = run.bunny;
+        const t = this.toucher;
+        if (t && this.toucherAt === run.time && !t.dead && t.def.id === e.source) {
+          run.hazards.status.slow(t, FX.stickySeconds, FX.stickySlow);
+          return;
+        }
         let best: Hazard | null = null;
         let bestD = Infinity;
         for (const h of run.hazards.hazards) {
@@ -195,6 +208,9 @@ export class TrinketSystem implements System {
     // A contact that starts inside the Hazard update gets the Cactus stun before it resolves, as one
     // already touching at the System's update does (the stunned Hazard then counts as a weak point).
     this.cactusStun(h);
+    if (run.hasSetBonus('sticky')) run.hazards.status.slow(h, FX.stickySeconds, FX.stickySlow);
+    this.toucher = h;
+    this.toucherAt = run.time;
     if (b.amassing) return false;
     const weak = isStunned(h) || (h.inWeakPoint?.(b.x, b.z, b.weakPointWiden) ?? false);
     if (weak) {
