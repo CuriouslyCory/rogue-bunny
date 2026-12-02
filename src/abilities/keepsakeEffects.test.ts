@@ -291,9 +291,10 @@ describe('Tumble · Amass Keepsakes', () => {
     expect(s.get('knockbackResistance')).toBeCloseTo(0.5 + val('unmoved', 'knockbackResistance', g));
     expect(s.get('suctionMultiplier')).toBeCloseTo(1 - val('unmoved', 'suction', g));
     amass(run, input);
-    const hp = b.health;
-    b.damage(1, 'test');
-    expect(b.health).toBeCloseTo(hp - (1 - AMASS.damageReduction - 0.15));
+    const r = b.radius;
+    b.damage(0.1, 'test');
+    // The guard multiplies the share of the volume the hit sheds.
+    expect(b.radius ** 3).toBeCloseTo(r ** 3 * (1 - 0.1 * (1 - AMASS.damageReduction - 0.15)));
     const two = setup([{ type: 'unmoved', rarity: 5 }, { type: 'unmoved', rarity: 5 }]).run.bunny.stats;
     expect(two.get('knockbackResistance')).toBeCloseTo(0.9);
     expect(two.get('suctionMultiplier')).toBeCloseTo(0.6);

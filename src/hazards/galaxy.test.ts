@@ -12,9 +12,10 @@ import {
 import { peakRarityForBoss } from '../data/keepsakes';
 import type { Debris } from '../entities/debris';
 import { Run } from '../game/run';
+import { installCombatHooks } from '../perks/combat';
 import { galacticCentre } from '../world/galaxy';
 import { createModel } from '../world/models';
-import { absorbRadiusFor } from './common';
+import { absorbRadiusFor, bunnyHitShare } from './common';
 import type { LintRoller } from './lintRoller';
 import { HAZARD_MODEL_SIZES } from './models';
 import type { Mop } from './mop';
@@ -135,7 +136,7 @@ describe('galaxy Hazards', () => {
     const p = moveToOpen(run);
     const b = run.bunny;
     b.setRadius(1.2);
-    b.health = 999;
+    b.lethalRealRadius = 0;
     const h = run.hazards.spawn('pulsar', p.x, p.z - 6) as Pulsar;
     const head = h.model.getObjectByName('head')!;
     run.hazards.update(STEP, run);
@@ -143,8 +144,9 @@ describe('galaxy Hazards', () => {
     const telegraphs: string[] = [];
     events.on('hazardTelegraph', (e) => e.defId === 'pulsar' && telegraphs.push(e.attack));
     let seen = new Set<string>();
-    const hp = b.health;
-    for (let i = 0; i < 60 * 12 && b.health === hp; i++) {
+    const hp = b.radius;
+    const share = bunnyHitShare(b, h.size, PULSAR.damage);
+    for (let i = 0; i < 60 * 12 && b.radius === hp; i++) {
       run.hazards.update(STEP, run);
       b.teleport(p.x, p.z);
       seen.add(h.state);
@@ -152,7 +154,8 @@ describe('galaxy Hazards', () => {
     }
     expect(telegraphs).toContain('beam');
     expect(seen.has('telegraph')).toBe(true);
-    expect(b.health).toBe(hp - PULSAR.damage);
+    // One beam hit: the radius drops by exactly one hit's share of the volume.
+    expect(b.radius).toBeCloseTo(hp * Math.cbrt(1 - share), 9);
     expect(h.state).toBe('firing');
     expect(h.body.rotation.y).toBe(yaw0);
     expect(head.rotation.y).not.toBe(0);
@@ -223,7 +226,7 @@ describe('Sagittarius A*', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run);
     const b = run.bunny;
-    b.health = 999;
+    b.lethalRealRadius = 0;
     b.setRadius(opts.radius ?? 3.2);
     clearAround(run, p.x - d, p.z, 60);
     const boss = run.hazards.spawn('sagittarius_a', p.x - d, p.z) as SagittariusA;
@@ -398,17 +401,18 @@ describe('Sagittarius A*', () => {
 
   it('its jet volley locks a violet lane on the Bunny, then the bolts hit and shed mass', () => {
     const { run, events, boss, b } = hunting('jets', 14);
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     quiet(boss);
     (boss as unknown as { ashTimer: number }).ashTimer = 0.1;
     let shed = 0;
     events.on('bunnyShed', (e) => e.source === 'sagittarius_a' && shed++);
-    const hp = b.health;
-    for (let i = 0; i < 60 * 12 && b.health === hp; i++) {
+    const hp = b.radius;
+    for (let i = 0; i < 60 * 12 && b.radius === hp; i++) {
       run.hazards.update(STEP, run);
       b.teleport(boss.x + 14, boss.z);
       b.invulnerable = 0;
     }
-    expect(b.health).toBeLessThan(hp);
+    expect(b.radius).toBeLessThan(hp);
     expect(shed).toBeGreaterThan(0);
   });
 

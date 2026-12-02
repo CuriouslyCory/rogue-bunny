@@ -5,8 +5,9 @@ import { CHARACTER_PERK_EFFECTS as FX } from '../data/perks';
 import { createRun, installGameplay } from '../game/assembly';
 import type { Run } from '../game/run';
 import { parseRunSnapshot } from '../game/snapshot';
-import { HazardManager, type Hazard } from '../hazards';
-import { aimTarget, hazardFloorFree } from '../hazards/common';
+import type { Hazard } from '../hazards';
+import type { Roomba } from '../hazards/roomba';
+import { aimTarget, hazardFloorFree, yawOf } from '../hazards/common';
 import { draftablePerks } from './draft';
 import { getLintPerks, installLintPerks } from './lint';
 
@@ -93,12 +94,12 @@ describe('Well-Rounded', () => {
     expect(s.atCap('speed')).toBe(true);
     expect(draftablePerks(run).map((p) => p.id)).not.toContain('aerodynamic');
     s.add({ stat: 'maxHealth', op: 'add', value: 10, source: 'test' });
-    expect(run.bunny.maxHealth).toBe(7);
+    expect(s.get('maxHealth')).toBe(7);
     run.applyPerk('well_rounded');
     expect(s.atCap('speed')).toBe(false);
     expect(s.get('speed')).toBeCloseTo(1.331);
     expect(draftablePerks(run).map((p) => p.id)).toContain('aerodynamic');
-    expect(run.bunny.maxHealth).toBe(8);
+    expect(s.get('maxHealth')).toBe(8);
   });
 });
 
@@ -243,32 +244,39 @@ describe('Unnoticed', () => {
   it('a Hazard whose clog ended ignores Lint for the per-stack time: no aim and no contact damage', () => {
     const { run } = setup(['unnoticed']);
     const b = run.bunny;
-    const h = place(run, 'roomba', b.x + b.radius * 8, b.z);
+    const h = place(run, 'roomba', b.x + b.radius * 8, b.z) as Roomba;
     expect(aimTarget(run, h.x, h.z, 1e6, h)).not.toBeNull();
     clog(run, h, 0.2);
     step(run, 0.25);
     expect(h.ignoresBunnyFor).toBeGreaterThan(FX.unnoticedFor[0] - 0.1);
     expect(aimTarget(run, h.x, h.z, 1e6, h)).toBeNull();
     // Contact while ignored: no damage (or knockback), but the body still pushes Lint out.
-    const health = b.health;
+    const radius = b.radius;
     b.invulnerable = 0;
     b.teleport(h.x + h.size * 0.5, h.z);
+    h.yaw = yawOf(b.x - h.x, b.z - h.z); // facing Lint: the front bumper hurts (not the weak point)
+    expect(h.inWeakPoint?.(b.x, b.z)).toBe(false);
     run.hazards.update(DT, run);
-    expect(b.health).toBe(health);
+    expect(b.radius).toBe(radius);
     expect(b.harmless).toBe(false);
-    expect(HazardManager.touches(run, h)).toBe(false);
+    // Pushed out to (at least) touching distance.
+    expect(Math.hypot(b.x - h.x, b.z - h.z)).toBeGreaterThanOrEqual(b.radius + h.size - 1e-9);
     step(run, FX.unnoticedFor[0]);
     expect(h.ignoresBunnyFor).toBe(0);
     expect(aimTarget(run, h.x, h.z, 1e6, h)).not.toBeNull();
     b.invulnerable = 0;
     run.hazards.status.clear(h);
     b.teleport(h.x + h.size * 0.5, h.z);
+    h.yaw = yawOf(b.x - h.x, b.z - h.z);
     run.hazards.update(DT, run);
-    expect(b.health).toBeLessThan(health);
+    expect(b.radius).toBeLessThan(radius);
   });
 
   it('skips bosses (Loose Threads still drops from them)', () => {
     const { run } = setup(['unnoticed', 'loose_threads']);
+    // The whole House (the Boss Room): Room A has no floor 400 cm away for the boss.
+    run.enterRoom(run.floor!.roomCount - 1);
+    moveToOpenFloor(run);
     const b = run.bunny;
     const boss = run.hazards.spawn('robovac_9000', b.x + 400, b.z);
     clog(run, boss, 0.2);

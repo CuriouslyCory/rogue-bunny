@@ -9,6 +9,13 @@ import { floorPointVisible, spawnView } from './camera';
 
 const makeRun = (seed = 'collision') => new Run(new EventBus(), { seed, characterId: 'lint' });
 
+/** A House Run moved into the Floor's Boss Room: the whole House (hallway, doorways, every room). */
+function makeHouseRun(seed?: string): Run {
+  const run = makeRun(seed);
+  run.enterRoom(run.floor!.roomCount - 1);
+  return run;
+}
+
 /** Open floor spot (not under furniture, clear of walls by `clear`). */
 function openFloor(run: Run, clear = 90): { x: number; z: number } {
   const bd = run.house.bounds;
@@ -22,7 +29,7 @@ function openFloor(run: Run, clear = 90): { x: number; z: number } {
 
 describe('doorway squeeze', () => {
   it('lets a Bunny wider than the door through it, and only in the doorway', () => {
-    const run = makeRun();
+    const run = makeHouseRun();
     const door = run.house.doorways.find((d) => d.rect.maxX - d.rect.minX > d.rect.maxZ - d.rect.minZ)!;
     const cx = (door.rect.minX + door.rect.maxX) / 2;
     const cz = (door.rect.minZ + door.rect.maxZ) / 2;
@@ -112,7 +119,7 @@ describe('spawner placement rules', () => {
 
   it('tops Debris up off screen only, even late in the Run', () => {
     for (const radius of [2, 12, 30, 46]) {
-      const run = makeRun(`offscreen-${radius}`);
+      const run = makeHouseRun(`offscreen-${radius}`); // the whole House: a Room fits on one screen
       run.bunny.setRadius(radius);
       run.debris.clear();
       run.update(1 / 60);

@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { installGameplay } from '../game/assembly';
 import { Run } from '../game/run';
-import { hazardFloorFree } from '../hazards/common';
+import { bunnyHitShare, hazardFloorFree } from '../hazards/common';
 import { hazardBudget, pickHazardType } from '../hazards/director';
 import { Rng } from '../core/rng';
 import { fluffForRun } from '../meta/fluff';
 import { DIFFICULTIES, DIFFICULTY_IDS, difficultyModifiers, getDifficulty, type DifficultyId } from './difficulty';
 import { DIRECTOR } from './hazards';
+import { HIT } from './massHealth';
 
 const makeRun = (difficulty?: DifficultyId, characterId = 'lint', seed = 'difficulty') => new Run(new EventBus(), { seed, characterId, difficulty });
 
@@ -32,7 +33,7 @@ function firstSpawnAt(difficulty: DifficultyId, seconds = 30): number {
   installGameplay(run);
   let at = Infinity;
   run.events.on('hazardSpawned', () => (at = Math.min(at, run.time)));
-  run.bunny.health = 999;
+  run.bunny.lethalRealRadius = 0;
   for (let i = 0; i < 60 * seconds && at === Infinity && !run.ended; i++) run.update(1 / 60);
   return at;
 }
@@ -78,25 +79,29 @@ describe('difficulty in a Run', () => {
     expect(makeRun('arcade').getStats().difficulty).toBe('arcade');
   });
 
-  it('Hardcore takes a heart (never the last one) and slows Pickups; Arcade keeps the hearts', () => {
-    expect(makeRun('casual').bunny.maxHealth).toBe(3);
-    expect(makeRun('arcade').bunny.maxHealth).toBe(3);
+  it('Hardcore takes a heart (never the last one), so hits shed more, and slows Pickups; Arcade keeps the hearts', () => {
+    const casual = makeRun('casual');
+    expect(casual.bunny.stats.get('maxHealth')).toBe(3);
+    expect(makeRun('arcade').bunny.stats.get('maxHealth')).toBe(3);
     const lint = makeRun('hardcore');
-    expect(lint.bunny.maxHealth).toBe(2);
-    expect(lint.bunny.health).toBe(2);
+    expect(lint.bunny.stats.get('maxHealth')).toBe(2);
+    // Mass is health: the lost heart is lost hit resistance, so the same hit sheds more.
+    expect(bunnyHitShare(lint.bunny, lint.bunny.radius)).toBeGreaterThan(bunnyHitShare(casual.bunny, casual.bunny.radius));
     expect(lint.bunny.stats.get('pickupLuck')).toBeCloseTo(DIFFICULTIES.hardcore.pickupRate);
-    expect(makeRun('hardcore', 'zap').bunny.maxHealth).toBe(1);
+    expect(makeRun('hardcore', 'zap').bunny.stats.get('maxHealth')).toBe(1);
   });
 
-  it('heals a heart on reaching a new area, except on Hardcore', () => {
+  it('heals a heart (a share of the volume) on reaching a new area, except on Hardcore', () => {
     for (const [difficulty, healed] of [
       ['casual', 1],
       ['hardcore', 0],
     ] as const) {
       const run = makeRun(difficulty, 'tumble');
-      run.bunny.health = 2;
+      const b = run.bunny;
+      b.maxRadius = b.radius * 2; // room to heal: it never heals past the largest size this Run
+      const before = b.realRadius;
       run.enterArea('neighborhood');
-      expect(run.bunny.health).toBe(2 + healed);
+      expect(b.realRadius ** 3 / before ** 3).toBeCloseTo(1 + healed * HIT.heartShare);
     }
   });
 

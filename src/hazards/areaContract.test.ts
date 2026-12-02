@@ -191,19 +191,34 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
     expect(tierValue(c.perTier, lastTier + 3)).toBe(c.perTier[lastTier - 1]);
   });
 
-  it('the director spawns its Hazards and brings the boss at its arrival size', () => {
+  it('the director spawns its Hazards and brings the boss at its arrival size (the House: with the Boss Room)', () => {
     const { run, events } = makeRun(area, `director-${area}`);
     installGameplay(run);
     const spawned: string[] = [];
     const bosses: string[] = [];
     events.on('hazardSpawned', (e) => spawned.push(e.defId));
     events.on('bossSpawned', (e) => bosses.push(e.name));
-    run.bunny.health = 999;
+    run.bunny.lethalRealRadius = 0;
     // It arrives in the band's first Tier, or the Tier before it (after a size leap).
     const tier = run.tier;
     expect([firstTier - 1, firstTier]).toContain(tier);
     step(run, 40);
     expect(run.tier).toBe(tier);
+    if (run.floor) {
+      // The House plays as a Floor: each Room spawns from its own table, and the boss comes with
+      // the Boss Room, not at an arrival size.
+      run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02);
+      step(run, 60);
+      expect(spawned.length).toBeGreaterThan(0);
+      for (const id of spawned) expect(Object.keys(run.floor.room.hazards.types)).toContain(id);
+      expect(bosses).toEqual([]);
+      run.enterRoom(run.floor.roomCount - 1);
+      step(run, AREA_BOSSES[area].arrivalDelay + 1);
+      expect(bosses).toEqual([c.bossName]);
+      expect(run.hazards.count(AREA_BOSSES[area].id)).toBe(1);
+      for (const id of spawned) expect([...c.hazards, ...bossIds(area)]).toContain(id);
+      return;
+    }
     run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 0.95);
     step(run, 60);
     expect(spawned.length).toBeGreaterThan(2);

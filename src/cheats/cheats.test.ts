@@ -123,12 +123,13 @@ describe('perks and switches', () => {
     const { run } = makeRun();
     const c = cheatsFor(run);
     const b = run.bunny;
-    const hp = b.health;
+    const r = b.radius;
     c.setInvincible(true);
-    expect(b.damage(1, 'test')).toBe(false);
-    expect(b.health).toBe(hp);
+    expect(b.damage(0.1, 'test')).toBe(false);
+    expect(b.radius).toBe(r);
     c.setInvincible(false);
-    expect(b.damage(1, 'test')).toBe(true);
+    expect(b.damage(0.1, 'test')).toBe(true);
+    expect(b.radius).toBeLessThan(r);
     const speed = b.stats.get('speed');
     c.setZoomies(true);
     expect(b.stats.get('speed')).toBeCloseTo(speed * 2.5);

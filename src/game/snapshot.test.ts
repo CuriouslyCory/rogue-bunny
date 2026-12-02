@@ -29,7 +29,7 @@ function playedRun(): Run {
   run.applyPerk('second_wind');
   run.pickups.activate(pickupRegistry.require('sugar_rush'));
   step(run, 1);
-  run.bunny.health = 2;
+  run.bunny.setRadius(run.bunny.radius * 0.8); // hurt: mass is health, so a hit leaves it below its largest size
   run.bunny.revives = 0;
   run.bunny.teleport(run.house.spawn.x + 40, run.house.spawn.z - 30);
   run.perkDraft.queue();
@@ -71,7 +71,9 @@ describe('Run snapshot', () => {
     expect(back.perkStacks('thick_fur')).toBe(1);
     expect(back.bunny.stats.get('speed')).toBeCloseTo(run.bunny.stats.get('speed'));
     expect(back.bunny.stats.get('maxHealth')).toBe(run.bunny.stats.get('maxHealth'));
-    expect(back.bunny.health).toBe(2);
+    // Mass is health: the hurt Bunny keeps its size and can still heal back up to its largest size.
+    expect(back.bunny.maxRadius * back.bunny.unit).toBeCloseTo(run.bunny.maxRadius * run.bunny.unit);
+    expect(back.bunny.radius).toBeLessThan(back.bunny.maxRadius);
     // Second Wind's charge was spent before the save: re-applying the Perk doesn't refill it.
     expect(back.bunny.revives).toBe(0);
     expect(back.bunny.unit).toBe(run.bunny.unit);

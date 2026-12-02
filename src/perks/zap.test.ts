@@ -81,9 +81,9 @@ describe('Zap · Emergency Discharge', () => {
     const near = run.hazards.spawn('roomba', b.x + b.radius + 1.5 * b.radius, b.z);
     const far = run.hazards.spawn('roomba', b.x - b.radius - 2.5 * b.radius - 30, b.z);
     ctl.charge = 1;
-    const health = b.health;
-    expect(b.damage(1, 'test')).toBe(false);
-    expect(b.health).toBe(health);
+    const r = b.radius;
+    expect(b.damage(0.1, 'test')).toBe(false);
+    expect(b.radius).toBe(r);
     expect(ctl.charge).toBe(0);
     expect(b.invulnerable).toBeGreaterThanOrEqual(TUNING.invulnerability);
     expect(near.stunnedFor).toBe(FX.emergencyStun);
@@ -95,27 +95,27 @@ describe('Zap · Emergency Discharge', () => {
     const { run, ctl } = setup(['emergency_discharge', 'emergency_discharge']);
     const b = run.bunny;
     ctl.charge = 0.99;
-    expect(b.damage(1, 'test')).toBe(true);
+    expect(b.damage(0.1, 'test')).toBe(true);
     b.invulnerable = 0;
-    b.health = b.maxHealth;
     ctl.charge = 1;
-    expect(b.damage(1, 'test')).toBe(false);
+    expect(b.damage(0.1, 'test')).toBe(false);
     b.invulnerable = 0;
     ctl.charge = 1;
     run.time += FX.emergencyCooldown[1] - 0.1;
-    expect(b.damage(1, 'test')).toBe(true); // still cooling down
+    expect(b.damage(0.1, 'test')).toBe(true); // still cooling down
     b.invulnerable = 0;
     run.time += 0.2;
     ctl.charge = 1;
-    expect(b.damage(1, 'test')).toBe(false);
+    expect(b.damage(0.1, 'test')).toBe(false);
   });
 
   it('also blocks a lethal hit', () => {
     const { run, ctl } = setup(['emergency_discharge']);
     const b = run.bunny;
-    b.health = 1;
+    b.setRadius(0.66);
     ctl.charge = 1;
-    expect(b.damage(5, 'test')).toBe(false);
+    expect(b.wouldDie(0.5)).toBe(true);
+    expect(b.damage(0.5, 'test')).toBe(false);
     expect(b.alive).toBe(true);
   });
 

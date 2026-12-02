@@ -5,6 +5,7 @@ import { Rng } from '../core/rng';
 import { LAWN_MOWER, LEAF_BLOWER, STREET_SWEEPER } from '../data/hazards';
 import { getTier } from '../data/tiers';
 import { Run } from '../game/run';
+import { installCombatHooks } from '../perks/combat';
 import { NEIGHBORHOOD } from '../world/neighborhood';
 import { absorbRadiusFor, hazardFloorFree } from './common';
 import { type RoboVac9000 } from './robovac';
@@ -63,17 +64,20 @@ describe('outdoor Hazards', () => {
 
   it('the Lawn Mower mows fluff off (damage + shed) without sticking', () => {
     const { run, events } = makeRun('mower-hit');
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     moveToStreet(run);
     const b = run.bunny;
     let shed = 0;
     events.on('bunnyShed', () => shed++);
+    let hits = 0;
+    events.on('bunnyDamaged', (e) => !e.lethal && hits++);
     const h = run.hazards.spawn('lawn_mower', b.x + 300, b.z);
     expect(h.dead).toBeFalsy();
     h.x = b.x + b.radius + LAWN_MOWER.size - 4;
     h.z = b.z;
     const r0 = b.radius;
     h.onContact?.(run);
-    expect(b.health).toBe(b.maxHealth - 1);
+    expect(hits).toBe(1);
     expect(shed).toBe(1);
     expect(b.radius).toBeLessThan(r0);
     expect(b.rooted).toBe(0);
@@ -112,10 +116,11 @@ describe('outdoor Hazards', () => {
     const h = run.hazards.spawn('sprinkler', b.x, b.z - 280) as SprayBottle;
     run.hazards.update(1 / 60, run);
     const bodyYaw = h.body.rotation.y;
+    const r0 = b.radius;
     let hit = false;
     for (let i = 0; i < 60 * 6 && !hit; i++) {
       run.hazards.update(1 / 60, run);
-      hit = b.health < b.maxHealth;
+      hit = b.radius < r0;
     }
     expect(hit).toBe(true);
     expect(b.stats.get('speed')).toBeLessThan(speed0);
@@ -126,7 +131,7 @@ describe('outdoor Hazards', () => {
     const { run, events } = makeRun('sweeper-summon');
     moveToStreet(run);
     const b = run.bunny;
-    b.health = 999;
+    b.lethalRealRadius = 0;
     b.setRadius(getTier(7).minRadius);
     const boss = run.hazards.spawn('street_sweeper', b.x + 1200, b.z) as RoboVac9000;
     const d0 = Math.hypot(boss.x - b.x, boss.z - b.z);

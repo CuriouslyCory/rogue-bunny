@@ -290,8 +290,13 @@ describe('cap-aware draft', () => {
     const fur = perkRegistry.require('thick_fur');
     expect(perkCapped(run, fur)).toBe(false);
     expect(draftablePerks(run).map((p) => p.id)).toContain('thick_fur');
+    const b = run.bunny;
+    b.damage(0.2, 'x');
+    const hurt = b.radius;
     run.applyPerk('thick_fur');
-    expect(run.bunny.maxHealth).toBe(4);
+    // Thick Fur still raises the stat past the cap (less shed per hit) and heals 10 % of the volume.
+    expect(b.stats.get('maxHealth')).toBe(4);
+    expect(b.radius ** 3).toBeCloseTo(hurt ** 3 * 1.1);
   });
 });
 
@@ -300,13 +305,14 @@ describe('combat hooks', () => {
     const { run, events } = makeRun();
     let blocked = 0;
     events.on('shieldBlocked', () => blocked++);
+    const start = run.bunny.radius;
     run.pickups.activate(pickupRegistry.require('bubble_wrap'));
-    expect(run.bunny.damage(1, 'roomba')).toBe(false);
+    expect(run.bunny.damage(0.1, 'roomba')).toBe(false);
     expect(blocked).toBe(1);
-    expect(run.bunny.health).toBe(3);
+    expect(run.bunny.radius).toBe(start);
     run.bunny.invulnerable = 0;
-    expect(run.bunny.damage(1, 'roomba')).toBe(true);
-    expect(run.bunny.health).toBe(2);
+    expect(run.bunny.damage(0.1, 'roomba')).toBe(true);
+    expect(run.bunny.radius ** 3).toBeCloseTo(start ** 3 * 0.9);
   });
 
   it('Bubble Wrap stacks up to 3 charges', () => {
@@ -332,29 +338,41 @@ describe('combat hooks', () => {
     expect(run.bunny.hiddenFromHazards).toBe(false);
   });
 
-  it('Second Wind turns one lethal hit into a full heal', () => {
+  it('Second Wind blocks one lethal hit (no heal); ordinary hits still land', () => {
     const { run, events } = makeRun({}, 'zap');
     let revived = 0;
     events.on('bunnyRevived', () => revived++);
     run.applyPerk('second_wind');
-    run.bunny.damage(1, 'x');
-    run.bunny.invulnerable = 0;
-    expect(run.bunny.damage(1, 'x')).toBe(false);
+    const b = run.bunny;
+    expect(b.damage(0.1, 'x')).toBe(true);
+    expect(revived).toBe(0);
+    b.setRadius(0.66);
+    b.invulnerable = 0;
+    expect(b.wouldDie(0.1)).toBe(true);
+    expect(b.damage(0.1, 'x')).toBe(false);
     expect(revived).toBe(1);
-    expect(run.bunny.health).toBe(2);
+    expect(b.radius).toBe(0.66);
     expect(run.ended).toBe(false);
-    run.bunny.invulnerable = 0;
-    run.bunny.damage(5, 'x');
+    b.invulnerable = 0;
+    b.damage(0.1, 'x');
     expect(run.ended).toBe(true);
   });
 
   it('Regrowth heals over time', () => {
     const { run } = makeRun();
     run.applyPerk('regrowth');
-    run.bunny.damage(1, 'x');
-    expect(run.bunny.health).toBe(2);
-    for (let t = 0; t < 45.1 * 60; t++) run.update(1 / 60);
-    expect(run.bunny.health).toBe(3);
+    const b = run.bunny;
+    const start = b.radius;
+    b.damage(0.2, 'x');
+    const hurt = b.radius;
+    // Debris and Hazards would change the size too: only Regrowth's heal should move it.
+    run.debris.forEach((d) => run.debris.remove(d));
+    b.invulnerable = 999;
+    for (let t = 0; t < 44.9 * 60; t++) run.update(1 / 60);
+    expect(b.radius).toBeCloseTo(hurt);
+    for (let t = 0; t < 0.2 * 60; t++) run.update(1 / 60);
+    expect(b.radius ** 3).toBeCloseTo(hurt ** 3 * 1.1);
+    expect(b.radius).toBeLessThan(start);
   });
 
   it('Spiky Dash cancels damage while dashing', () => {
@@ -386,9 +404,11 @@ describe('Pickups', () => {
 
   it('Crumb Cake heals; the director spawns floor Pickups over time', () => {
     const { run } = makeRun({ pickup_luck: 2 });
-    run.bunny.damage(1, 'x');
+    const start = run.bunny.radius;
+    run.bunny.damage(0.05, 'x');
     run.pickups.activate(pickupRegistry.require('crumb_cake'));
-    expect(run.bunny.health).toBe(3);
+    // Heals 10 % of the volume, never past the largest size this Run.
+    expect(run.bunny.radius).toBe(start);
     let spawned = 0;
     run.events.on('pickupSpawned', () => spawned++);
     run.bunny.invulnerable = TUNING.invulnerability;

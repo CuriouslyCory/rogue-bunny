@@ -17,10 +17,12 @@ import { getTier } from '../data/tiers';
 import type { Debris } from '../entities/debris';
 import { createRun, installGameplay } from '../game/assembly';
 import { Run } from '../game/run';
+import { installCombatHooks } from '../perks/combat';
 import { onScreen, viewRadiusFor } from '../systems/camera';
 import { maxSpeedFor } from '../systems/movement';
 import { createModel } from '../world/models';
 import { inBurst, type GammaRayBurst } from './gammaRayBurst';
+import { bunnyHitShare } from './common';
 import { HazardManager } from './index';
 import type { LintRoller } from './lintRoller';
 import { HAZARD_MODEL_SIZES } from './models';
@@ -161,7 +163,7 @@ describe('universe Hazards', () => {
     const p = moveToOpen(run);
     const b = run.bunny;
     b.setRadius(1.5);
-    b.health = 999;
+    b.lethalRealRadius = 0;
     const h = run.hazards.spawn('gamma_ray_burst', p.x, p.z - 14) as GammaRayBurst;
     const head = h.model.getObjectByName('head')!;
     const telegraphs: string[] = [];
@@ -179,16 +181,16 @@ describe('universe Hazards', () => {
     expect(h.aimYaw).toBe(locked);
     expect(head.rotation.y).not.toBe(0);
     b.teleport(p.x, p.z);
-    const hp = b.health;
     const r0 = b.radius;
+    const share = bunnyHitShare(b, h.size, GAMMA_RAY_BURST.damage);
     for (let i = 0; i < 60 * 3 && h.state !== 'cooldown'; i++) {
       run.hazards.update(STEP, run);
       b.teleport(p.x, p.z);
       b.invulnerable = 0;
     }
     expect(h.hits).toBe(1);
-    expect(b.health).toBe(hp - GAMMA_RAY_BURST.damage);
-    expect(b.radius).toBeLessThan(r0);
+    // One beam hit: the radius drops by exactly one hit's share of the volume.
+    expect(b.radius).toBeCloseTo(r0 * Math.cbrt(1 - share), 9);
     // Next burst: step off the lane during the telegraph and it misses.
     for (let i = 0; i < 60 * 10 && h.state !== 'telegraph'; i++) {
       run.hazards.update(STEP, run);
@@ -251,7 +253,7 @@ describe('the Expansion', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run, opts.clear ?? 0);
     const b = run.bunny;
-    b.health = 999;
+    b.lethalRealRadius = 0;
     b.setRadius(opts.radius ?? 3.2);
     const boss = run.hazards.spawn('the_expansion', p.x + 20, p.z) as TheExpansion;
     for (let i = 0; i < 60 * T.introTime + 1; i++) run.hazards.update(STEP, run);
@@ -313,7 +315,7 @@ describe('the Expansion', () => {
       const run = createRun(events, { seed: `expansion-${characterId}`, characterId, area: 'universe' }, { hazards: false, pickups: false });
       run.input = { sample: () => ({ ...input }) };
       run.bunny.setRadius(3.2);
-      run.bunny.health = 999;
+      run.bunny.lethalRealRadius = 0;
       const boss = run.hazards.spawn('the_expansion', run.bunny.x, run.bunny.z) as TheExpansion;
       return { run, events, boss, sys: getAbilitySystem(run)! };
     };
@@ -459,21 +461,23 @@ describe('the Expansion', () => {
     expect(Math.hypot(strand[0]!.x - p.x, strand[0]!.z - p.z)).toBeLessThan(dist0 - 5);
   });
 
-  it('the Big Rip: at 0 the Bunny takes 1 damage and sheds, and the bar restarts', () => {
+  it('the Big Rip: at 0 the Bunny takes a hit that sheds rip.shedFraction × rip.damage of its volume, and the bar restarts', () => {
     const { run, events, boss, b } = fight('expansion-rip', { clear: 60 });
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     noStrands(boss);
     const rips: Array<{ damaged: boolean }> = [];
     const hits: string[] = [];
     events.on('bossRip', (e) => rips.push(e));
+    const sheds: string[] = [];
     events.on('bunnyDamaged', (e) => hits.push(e.source));
-    const hp = b.health;
+    events.on('bunnyShed', (e) => sheds.push(e.source));
     const r0 = b.radius;
     boss.gravity = 0.001;
     for (let i = 0; i < 30; i++) run.hazards.update(STEP, run);
     expect(rips).toMatchObject([{ damaged: true }]);
     expect(hits).toEqual(['the_expansion']);
-    expect(b.health).toBe(hp - T.rip.damage);
-    expect(b.radius).toBeLessThan(r0);
+    expect(b.radius).toBeCloseTo(r0 * Math.cbrt(1 - T.rip.shedFraction * T.rip.damage), 9);
+    expect(sheds).toEqual(['the_expansion']);
     expect(boss.gravity).toBeCloseTo(T.gravity.ripReset, 5);
     expect(boss.rips).toBe(1);
   });
@@ -493,13 +497,13 @@ describe('the Expansion', () => {
     expect(boss.hits).toBe(3);
     expect(boss.ripFloor).toBeCloseTo(notch(3) - T.gravity.start, 5);
     // Draining back below a notch never takes the hit back; the floor is the Big Rip.
-    const hp = b.health;
+    const r0 = b.radius;
     const rips: number[] = [];
     events.on('bossRip', () => rips.push(boss.gravity));
     boss.gravity = boss.ripFloor + 0.0001;
     for (let i = 0; i < 30; i++) run.hazards.update(STEP, run);
     expect(boss.hits).toBe(3);
-    expect(b.health).toBe(hp - T.rip.damage);
+    expect(b.radius).toBeCloseTo(r0 * Math.cbrt(1 - T.rip.shedFraction * T.rip.damage), 9);
     expect(rips).toHaveLength(1);
     expect(boss.gravity).toBeCloseTo(boss.ripFloor + T.gravity.ripReset, 5);
     expect(hits).toHaveLength(3);
@@ -510,20 +514,19 @@ describe('the Expansion', () => {
     noStrands(boss);
     const rips: Array<{ damaged: boolean; volume: number }> = [];
     events.on('bossRip', (e) => rips.push(e));
-    const hp = b.health;
     const r0 = b.radius;
     b.invulnerable = 10;
     boss.gravity = 0.001;
     for (let i = 0; i < 30; i++) run.hazards.update(STEP, run);
     expect(rips).toMatchObject([{ damaged: false, volume: 0 }]);
-    expect(b.health).toBe(hp);
     expect(b.radius).toBe(r0);
   });
 
   it('ignored, it eventually kills the Bunny', () => {
     const { run, boss, b } = fight('expansion-ignore', { clear: 60 });
     noStrands(boss);
-    b.health = 3;
+    // Lethal between the second and the third Big Rip: two leave it above, the third would not.
+    b.lethalRealRadius = b.realRadius * (1 - T.rip.shedFraction * T.rip.damage) ** (2.5 / 3);
     for (let i = 0; i < 60 * 600 && !run.ended; i++) {
       run.hazards.update(STEP, run);
       b.invulnerable = 0;
