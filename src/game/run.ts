@@ -45,6 +45,7 @@ import { GLOBE, generateGlobe } from '../world/globe';
 import { generateSolarSystem, SOLAR } from '../world/solarSystem';
 import { GALAXY, generateGalaxy } from '../world/galaxy';
 import { generateUniverse, UNIVERSE } from '../world/universe';
+import { PocketSystem } from '../systems/pocket';
 import { VoidSlowSystem } from '../systems/voidSlow';
 import { WrapSystem } from '../systems/wrap';
 import { generateRegion, REGION } from '../world/region';
@@ -58,7 +59,7 @@ import { ROOM_REWARDS, type RoomDebris } from '../data/floor';
 import { roomGoalSystem } from '../systems/roomGoal';
 import { generateFloorGraph } from '../world/floorGraph';
 import { generateRoom } from '../world/room';
-import { isFloorFree } from '../systems/spawner';
+import { NO_MAIN_FLOOR, isFloorFree, mainFloor } from '../systems/spawner';
 import { legacyRunKey, newRunKey, SNAPSHOT_VERSION, type RunSnapshot } from './snapshot';
 import { currencyForVolume, volumeForCurrency } from '../data/currency';
 import { TRADER } from '../data/trader';
@@ -117,18 +118,27 @@ const AREA_WORLDS: Record<AreaId, { generate: (seed: string) => HouseLayout; cel
 /**
  * Where a Bunny of `radius` enters a layout: its spawn if the Bunny fits there, else the nearest
  * free floor in a widening ring round it (the Boss Room's spawn is under the couch, which a grown
- * Bunny no longer fits under).
+ * Bunny no longer fits under). The spot must lie on the largest stretch of floor the Bunny fits on
+ * (`mainFloor`): a pocket between the couch, an armchair and the walls had room for it but no way
+ * out, and kept it from ever reaching the boss.
  */
 export function entrySpot(layout: HouseLayout, radius: number): { x: number; z: number } {
   const { x, z } = layout.spawn;
-  if (isFloorFree(layout, x, z, radius * 1.05)) return { x, z };
-  for (let ring = 1; ring <= 40; ring++) {
-    const d = ring * Math.max(radius * 0.5, 4);
-    for (let k = 0; k < 16; k++) {
-      const a = (k / 16) * Math.PI * 2;
-      const px = x + Math.cos(a) * d;
-      const pz = z + Math.sin(a) * d;
-      if (isFloorFree(layout, px, pz, radius * 1.05)) return { x: px, z: pz };
+  const size = radius * 1.05;
+  // No grid, or no floor the Bunny fits on anywhere: any free spot.
+  const found = mainFloor(layout, size);
+  const main = found === NO_MAIN_FLOOR ? null : found;
+  const ok = (px: number, pz: number) => !!isFloorFree(layout, px, pz, size) && (!main || main(px, pz, 0));
+  if (ok(x, z)) return { x, z };
+  for (const strict of [true, false]) {
+    for (let ring = 1; ring <= 40; ring++) {
+      const d = ring * Math.max(radius * 0.5, 4);
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const px = x + Math.cos(a) * d;
+        const pz = z + Math.sin(a) * d;
+        if (strict ? ok(px, pz) : isFloorFree(layout, px, pz, size)) return { x: px, z: pz };
+      }
     }
   }
   return { x, z };
@@ -288,7 +298,7 @@ export class Run {
     this.perkDraft = new PerkDraft(this);
     this.trinketPick = new TrinketPick(this);
 
-    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, this.tufts, collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
+    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, this.tufts, new PocketSystem(), collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
       this.addSystem(s);
     }
 
@@ -321,10 +331,10 @@ export class Run {
     return areaUnit(this.area);
   }
 
-  /** The Floor's Room (node) `index` as a layout: any other Room from its template, the Boss Room the whole House. */
+  /** The Floor's Room (node) `index` as a layout: any other Room from its template, the Boss Room the whole House with its interior walls opened up. */
   private roomLayout(index: number): HouseLayout {
     const def = this.floor!.graph.nodes[index]!.room;
-    if (def.kind === 'boss' || !def.template) return generateHouse(this.config.seed);
+    if (def.kind === 'boss' || !def.template) return generateHouse(this.config.seed, { open: true });
     return generateRoom(this.config.seed, { id: def.id, template: def.template, width: def.width ?? 600, depth: def.depth ?? 400, doorSide: def.doorSide ?? 'n' });
   }
 
@@ -894,6 +904,7 @@ export class Run {
         revives: b.revives,
         form: b.form,
         heading: b.heading,
+        ...(this.floor && b.pocketRadius !== null ? { pocketRadius: b.pocketRadius * b.unit } : {}),
       },
       perks: Object.fromEntries(this.perks),
       perkDraft: { pending: this.perkDraft.pending },
@@ -964,6 +975,9 @@ export class Run {
     else b.coreRealRadius = fs && this.floor.path.length === fs.path.length && typeof core === 'number' && core > 0 ? core : this.arrivalCore(this.floor);
     const bd = this.house.bounds;
     b.teleport(clamp(s.bunny.x, bd.minX, bd.maxX), clamp(s.bunny.z, bd.minZ, bd.maxZ));
+    // Cut off in a pocket when saved: the held radius again (teleport cleared it), which the pocket System keeps.
+    const held = s.bunny.pocketRadius;
+    if (this.floor && held !== undefined && held / b.unit < b.radius) b.pocketRadius = held / b.unit;
     this.tier = Math.max(s.tier, 1);
     for (const k of Object.keys(this.tierTimes)) delete this.tierTimes[Number(k)];
     Object.assign(this.tierTimes, s.tierTimes);

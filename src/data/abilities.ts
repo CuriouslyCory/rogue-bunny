@@ -35,7 +35,7 @@ export const ABILITIES: Record<AbilityId, AbilityData> = {
     id: 'discharge',
     name: 'Discharge',
     icon: '⚡',
-    description: 'Roll fast to build static, then zap the nearest Hazard: 2 Dashes of damage and a stun.',
+    description: 'Roll fast to build static, then zap the nearest Hazard: 2 Dashes of damage and a stun (a boss: the stun only).',
     trigger: 'tap',
   },
 };
@@ -125,6 +125,11 @@ export const DISCHARGE = {
   range: 4,
   /** Damage to each target, in Dashes from Zap's mass (none while a Dash would be too small). */
   dashes: 2,
+  /**
+   * Damage to a boss instead, in Dashes (0: the stun only). Slice 12's parity check (`pnpm sim
+   * --parity`): at 2 Dashes Zap broke the House boss about twice as fast as it could outgrow it.
+   */
+  bossDashes: 0,
   /** Stun on a non-boss target (s): its whole body is a weak point meanwhile. */
   stun: 1.5,
   /** Boss stun from a Discharge, then Grounded: immune to Discharge for groundedFor seconds. */

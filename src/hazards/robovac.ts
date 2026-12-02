@@ -52,7 +52,7 @@
  * while that timer runs; `onStunned` drops any telegraph or charge so the boss recovers after it.
  */
 import type { Rng } from '../core/rng';
-import { bossHits, bossPace, GARBAGE_TRUCK, HAZARD_RECOIL, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
+import { BOSS_UNSTICK, bossHits, bossPace, GARBAGE_TRUCK, HAZARD_RECOIL, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
 import type { Run } from '../game/run';
 import { onScreen } from '../systems/camera';
 import { BaseHazard } from './base';
@@ -62,6 +62,7 @@ import { DECAL_COLORS, laneDecal, ringDecal } from './decals';
 import { HazardManager, hazardRegistry, type HazardDef } from './index';
 import { projectileMaterial, Volley, type Projectile } from './projectiles';
 import { scatterDebris } from './shed';
+import type { BossWinPath } from './events';
 import { hittable, stunCause, type AbilityStunCause, type StunCause } from './status';
 
 /** The ash volley's phase: waiting, amber lane locked on the target, pellets leaving the chimney. */
@@ -90,9 +91,15 @@ export class RoboVac9000 extends BaseHazard {
   private chargeDirZ = 1;
   private charged = 0;
   private summonTimer: number;
+  /** Seconds it has hunted while pressing into an obstacle, and of its detour left (BOSS_UNSTICK). */
+  private stuckFor = 0;
+  private detour = 0;
+  private detourYaw = 0;
   /** Hits landed so far; `maxHits` break it (AREA_BOSSES.hits). */
   hits = 0;
   readonly maxHits: number;
+  /** Its last Hit landed (the inherited Hit ledger): the absorb that follows is the break path. */
+  private brokenByHits = false;
   /** Seconds after a hit during which touching it does no damage (BOSS_HIT_GRACE). */
   hitGrace = 0;
   /**
@@ -128,7 +135,7 @@ export class RoboVac9000 extends BaseHazard {
     if (cfg.health) {
       // Gone Rogue health (the House's boss): replaces `hits` / `maxHits`; still absorbable at its absorb size.
       this.initHealth(cfg.health, true);
-      this.recoilHeight = cfg.height;
+      this.recoilHeight = this.clearance;
     }
     // Full-size model scale; `body` carries any change of `size` on top of it (see sync).
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
@@ -214,9 +221,12 @@ export class RoboVac9000 extends BaseHazard {
       case 'hunt': {
         // Aim at the Decoy when it is close, else the Bunny; hidden Bunny (Dust Cloud): wander.
         const t = aimTarget(run, this.x, this.z, c.chargeTrigger);
-        if (t) this.yaw = turnTowards(this.yaw, yawOf(t.x - this.x, t.z - this.z), c.turnRate * dt);
+        if (this.detour > 0) {
+          this.detour -= dt;
+          this.yaw = turnTowards(this.yaw, this.detourYaw, c.turnRate * 2 * dt);
+        } else if (t) this.yaw = turnTowards(this.yaw, yawOf(t.x - this.x, t.z - this.z), c.turnRate * dt);
         else this.yaw += Math.sin(this.time * 0.7) * dt;
-        this.drive(run, this.speed(run, c.huntSpeed) * dt, radius);
+        this.unstick(run, dt, this.speed(run, c.huntSpeed) * dt, radius);
         if (!bunnySheltered(run, c.height)) {
           const reach = radius + suctionReachFor(c.suctionReach, b.stats.get('suctionMultiplier'));
           applySuction(run, this.x, this.z, c.suctionStrength, suctionFalloff(dist - b.radius, radius, reach), dt, this.size);
@@ -409,8 +419,33 @@ export class RoboVac9000 extends BaseHazard {
     this.timer = time;
   }
 
+  /** Hunting drive that backs off after pressing into an obstacle for a while (BOSS_UNSTICK). */
+  private unstick(run: Run, dt: number, step: number, radius: number): void {
+    const x0 = this.x;
+    const z0 = this.z;
+    const m = this.drive(run, step, radius);
+    const u = BOSS_UNSTICK;
+    if (this.detour <= 0 && m.hit && Math.hypot(this.x - x0, this.z - z0) < step * u.progress) this.stuckFor += dt;
+    else this.stuckFor = Math.max(0, this.stuckFor - dt);
+    if (this.stuckFor < u.afterSeconds) return;
+    this.stuckFor = 0;
+    this.detour = randomIn(this.rng, u.detourSeconds);
+    this.detourYaw = this.yaw + Math.PI + this.rng.range(-Math.PI / 4, Math.PI / 4);
+    // No charge from the middle of a detour.
+    this.timer = Math.max(this.timer, this.detour);
+  }
+
+  /**
+   * Height it collides with furniture at in every move (driving, backing off, being pushed apart
+   * from the Bunny): `driveClearance` if set, so nothing moves it under furniture it would not
+   * drive under, else its body height.
+   */
+  private get clearance(): number {
+    return this.cfg.driveClearance ?? this.cfg.height;
+  }
+
   private drive(run: Run, step: number, radius: number, dirX = Math.sin(this.yaw), dirZ = Math.cos(this.yaw)) {
-    const m = moveCircle(run.house, this.x, this.z, radius, this.cfg.height, dirX * step, dirZ * step);
+    const m = moveCircle(run.house, this.x, this.z, radius, this.clearance, dirX * step, dirZ * step);
     this.x = m.x;
     this.z = m.z;
     return m;
@@ -443,7 +478,7 @@ export class RoboVac9000 extends BaseHazard {
   }
 
   separate(run: Run): void {
-    separateFromBunny(run, this, this.cfg.contactRadius * this.scale, this.cfg.height);
+    separateFromBunny(run, this, this.cfg.contactRadius * this.scale, this.clearance);
   }
 
   /** A Dash into its weak point landed: a stun is cut short (one Hit per stun, as before) and the Bunny gets away. */
@@ -455,7 +490,7 @@ export class RoboVac9000 extends BaseHazard {
 
   /** Its health ran out: Broken (the HazardManager dropped its scrap). */
   onBroken(run: Run): void {
-    this.defeated(run);
+    this.defeated(run, 'broken');
   }
 
   onContact(run: Run): void {
@@ -464,7 +499,7 @@ export class RoboVac9000 extends BaseHazard {
     if (bunnySheltered(run, c.height)) return;
     const radius = c.contactRadius * this.scale;
     if (this.stunned && this.health) {
-      separateFromBunny(run, this, radius, c.height);
+      separateFromBunny(run, this, radius, this.clearance);
       return;
     }
     if (this.stunned) {
@@ -477,6 +512,7 @@ export class RoboVac9000 extends BaseHazard {
         run.events.emit('bossHit', { hazardId: this.id, hits: this.hits, maxHits: this.maxHits });
         if (this.hits >= this.maxHits) {
           // Broken: the Bunny absorbs what is left of it, whatever its size.
+          this.brokenByHits = true;
           run.hazards.absorb(this);
           return;
         }
@@ -484,18 +520,18 @@ export class RoboVac9000 extends BaseHazard {
         this.hitGrace = BOSS_HIT_GRACE + (bonus?.hold ?? 0);
       }
       knockbackCm(b, b.x - this.x, b.z - this.z, b.radius * 2);
-      separateFromBunny(run, this, radius, c.height);
+      separateFromBunny(run, this, radius, this.clearance);
       return;
     }
     if (this.hitGrace > 0) {
-      separateFromBunny(run, this, radius, c.height);
+      separateFromBunny(run, this, radius, this.clearance);
       return;
     }
     const knock = this.state === 'charge' ? 1.5 : 1;
     // Mass is health: the hit itself sheds (hitBunny). Hearts no longer end a pin against a wall,
     // so after a landed hit the boss backs off for a moment (as the Roomba does).
-    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && this.health) this.recoilFor = HAZARD_RECOIL;
-    separateFromBunny(run, this, radius, c.height);
+    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && this.health) this.recoilFor = c.hitRecoil ?? HAZARD_RECOIL;
+    separateFromBunny(run, this, radius, this.clearance);
   }
 
   override dispose(): void {
@@ -505,13 +541,18 @@ export class RoboVac9000 extends BaseHazard {
 
   override onAbsorbed(run: Run): void {
     super.onAbsorbed(run);
-    this.defeated(run);
+    // The inherited Hit ledger's last hit absorbs what is left of it: that is the break path.
+    this.defeated(run, this.brokenByHits ? 'broken' : 'absorbed');
   }
 
-  /** Absorbed or Broken: its minis go, `bossDefeated`, then the Area is cleared (or the Run won). */
-  private defeated(run: Run): void {
+  /**
+   * Absorbed or Broken (`how`): its minis go, `bossDefeated` (and, for HOMEBASE's body,
+   * `hubUnplugged`), then the Area is cleared (or the Run won).
+   */
+  private defeated(run: Run, how: BossWinPath): void {
     for (const h of run.hazards.hazards) if (this.minis.has(h.id)) h.dead = true;
-    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time });
+    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time, how });
+    if (this.cfg.unplugsHub) run.events.emit('hubUnplugged', { hazardId: this.id, how, timeSec: run.time });
     if (this.cfg.onDefeat === 'victory') {
       run.events.emit('victory', { timeSec: run.time, radius: run.bunny.realRadius });
       run.end('victory');
@@ -528,7 +569,7 @@ export const robovacDef = hazardRegistry.register({
   description: 'HOMEBASE\'s body. Its front, intake and charges hurt; Dash into its rear dust bin, or anywhere while it is dazed.',
   boss: true,
   // Full-size contact radius.
-  footprint: { radius: ROBOVAC_9000.contactRadius, height: ROBOVAC_9000.height },
+  footprint: { radius: ROBOVAC_9000.contactRadius, height: ROBOVAC_9000.driveClearance ?? ROBOVAC_9000.height },
   mass: ROBOVAC_9000.mass,
   modelId: 'robovac_9000',
   create(_run, x, z, id, rng: Rng) {

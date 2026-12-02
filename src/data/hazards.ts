@@ -6,7 +6,7 @@
  *
  * A Hazard is absorbable once size ≤ Bunny radius × absorbRatio (0.7 by default), so with
  * the default ratio: Lint Roller at r ≈ 10, Spray Bottle ≈ 11.4, Mop ≈ 21.4, Roomba ≈ 24.3,
- * Broom ≈ 37, Upright Vacuum ≈ 43, Robo-Vac 9000 ≈ 51. Outdoors: Sprinkler and Leaf Blower ≈ 64,
+ * Broom ≈ 37, Upright Vacuum ≈ 43, Robo-Vac 9000 ≈ 47. Outdoors: Sprinkler and Leaf Blower ≈ 64,
  * Robotic Mower ≈ 79, Lawn Mower ≈ 93, Street Sweeper ≈ 214. City: Mini Scrubber ≈ 200, Pressure
  * Washer ≈ 243, Floor Scrubber ≈ 271, Litter Vacuum ≈ 314, Street Flusher ≈ 429, Garbage Truck ≈ 800.
  * Region (in its unit, 1 = 10 m): Mini Compactor ≈ 1.07, Landfill Compactor ≈ 1.5, Crop Duster
@@ -498,6 +498,14 @@ export const UPRIGHT_VACUUM: AirConeTuning = {
   health: rankedHealth(WEAK_POINTS.upright_vacuum),
 };
 
+/**
+ * A hunting boss (the RoboVac9000 class) that has been pressing into furniture or a wall for
+ * `afterSeconds` (moving less than `progress` × its step) backs off: it turns half round, give or
+ * take a quarter turn, and drives that way for `detourSeconds` before hunting again. Without it the
+ * Robo-Vac 9000 sat behind a desk for minutes, in a pocket a big Bunny could not get into.
+ */
+export const BOSS_UNSTICK = { afterSeconds: 1.2, progress: 0.25, detourSeconds: [1, 2] as readonly [number, number] };
+
 /** Area boss (Robo-Vac 9000, Street Sweeper, Garbage Truck, Incinerator, Ice Sheet): hunt, telegraphed charges, stun + hit, summons. */
 export interface BossTuning {
   /** Absorb size at spawn. */
@@ -505,6 +513,12 @@ export interface BossTuning {
   /** Contact radius at full size. */
   contactRadius: number;
   height: number;
+  /**
+   * Furniture lower than this blocks its driving (default: its `height`). The Robo-Vac 9000's is
+   * above the House's tables, so it never parks under a bed or table that a Bunny at its fight
+   * sizes cannot follow it under.
+   */
+  driveClearance?: number;
   mass: number;
   damage: number;
   knockbackCm: number;
@@ -549,6 +563,16 @@ export interface BossTuning {
    * inherited Hit ledger applies (`AREA_BOSSES.hits`).
    */
   health?: HealthTuning;
+  /**
+   * The boss is HOMEBASE's body (the House's Robo-Vac 9000, docs/design.md "Bosses"): beating it by
+   * either path unplugs the hub (`hubUnplugged`).
+   */
+  unplugsHub?: boolean;
+  /**
+   * Seconds a boss with health holds back after its contact lands a hit (HAZARD_RECOIL without
+   * one): long enough for a Bunny pressed into a wall to get away instead of being hit again.
+   */
+  hitRecoil?: number;
 }
 
 /**
@@ -581,12 +605,21 @@ export interface AshTuning {
 }
 
 export const ROBOVAC_9000: BossTuning = {
-  /** Absorb size (hits never shrink it). Needs Bunny radius ≈ 51 at absorbRatio 0.7; otherwise 3 hits (`AREA_BOSSES`) break it. */
-  size: 36,
+  /**
+   * Absorb size (hits never shrink it): its mass, so health = size³ × toughness (HAZARD_HEALTH).
+   * Needs Bunny radius ≈ 47 at absorbRatio 0.7 to outgrow it. Smaller than its body (contactRadius)
+   * since slice 12's parity check: at 36 (absorb at ≈ 51 cm) outgrowing it took far longer than
+   * breaking it, so the size came down and the toughness went up (3 → 3.5; 33³ × 3.5 is about 10 %
+   * less health than 36³ × 3, but four Dashes at equal size instead of three).
+   */
+  size: 33,
   /** Contact radius at full size (model footprint ~35). */
   contactRadius: 34,
   height: 21,
-  mass: 6,
+  // Above the tallest table's clearance (72): at its height it parked under beds out of the Bunny's reach.
+  driveClearance: 80,
+  // Growth from absorbing it (size³ × mass): as at size 36 and mass 6 (36³ × 6 ≈ 33³ × 7.79), so the House's exit size holds.
+  mass: 7.79,
   /** 1 per hit (2 one-shot Zap); charges still knock hard and shed mass. */
   damage: 1,
   knockbackCm: 70,
@@ -611,8 +644,12 @@ export const ROBOVAC_9000: BossTuning = {
   brushSpin: 16,
   onDefeat: 'openExit',
   modelId: 'robovac_9000',
-  modelSize: 36,
+  /** The model at its full size (unscaled): `size` is its mass, not its footprint. */
+  modelSize: 30,
   health: rankedHealth(WEAK_POINTS.robovac_9000, 'boss'),
+  unplugsHub: true,
+  // At HAZARD_RECOIL (1.4 s) it pinned a feeding Bunny into a wall and hit it again every ~2.5 s.
+  hitRecoil: 3,
 };
 
 // ── Neighborhood Hazards (Tiers 5–7, Bunny radius ≈ 50–250 cm) ──
@@ -2851,7 +2888,8 @@ export interface AreaBoss {
  * at about half the absorb radius.
  */
 export const AREA_BOSSES: Readonly<Record<AreaId, AreaBoss>> = {
-  house: { id: 'robovac_9000', hits: 3, paceTier: 5, size: ROBOVAC_9000.size, lead: 0.69, arrivalDelay: 3, miniId: ROBOVAC_9000.miniId },
+  // Off the Floor (`?area=`): lead × the absorb radius keeps the arrival size it had at size 36 (0.69 × 36 ≈ 0.7527 × 33).
+  house: { id: 'robovac_9000', hits: 3, paceTier: 5, size: ROBOVAC_9000.size, lead: 0.7527, arrivalDelay: 3, miniId: ROBOVAC_9000.miniId },
   neighborhood: { id: 'street_sweeper', hits: 3, paceTier: 7, size: STREET_SWEEPER.size, lead: 0.87, arrivalDelay: 4, miniId: STREET_SWEEPER.miniId },
   city: { id: 'garbage_truck', hits: 3, paceTier: 9, size: GARBAGE_TRUCK.size, lead: 0.88, arrivalDelay: 4, miniId: GARBAGE_TRUCK.miniId },
   region: { id: 'incinerator', hits: 3, paceTier: 11, size: INCINERATOR.size, lead: 0.55, arrivalDelay: 4, miniId: INCINERATOR.miniId },

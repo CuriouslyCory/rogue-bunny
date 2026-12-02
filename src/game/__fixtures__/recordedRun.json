@@ -445,8 +445,8 @@
     "debris": 0
    },
    "bunny": {
-    "x": 901.6962383484974,
-    "z": 11998.744860250625,
+    "x": 900,
+    "z": 12000,
     "realRadius": 50,
     "maxRealRadius": 50,
     "shield": 0,
@@ -766,7 +766,7 @@
     "18": 7.016666666666647,
     "19": 7.016666666666647
    },
-   "debrisAbsorbed": 0,
+   "debrisAbsorbed": 1,
    "hazardsAbsorbed": 0,
    "areaTimes": {
     "neighborhood": 1.9999999999999978,
@@ -813,10 +813,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
-    "realRadius": 94610000000000000000,
-    "maxRealRadius": 94610000000000000000,
+    "x": 183.21546765438146,
+    "z": 291.9670140206833,
+    "realRadius": 95209704779885790000,
+    "maxRealRadius": 95209704779885790000,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -843,9 +843,9 @@
     "characterId": "tumble",
     "difficulty": "arcade",
     "timeSec": 9.000000000000027,
-    "maxRadius": 94610000000000000000,
-    "finalRadius": 94610000000000000000,
-    "debrisAbsorbed": 0,
+    "maxRadius": 95209704779885790000,
+    "finalRadius": 95209704779885790000,
+    "debrisAbsorbed": 1,
     "hazardsAbsorbed": 0,
     "tierReached": 19,
     "tierTimes": {
@@ -916,8 +916,8 @@
       "startSec": 7.999999999999977,
       "timeSec": 1.0000000000000497,
       "radiusIn": 1,
-      "maxRadius": 1,
-      "debrisAbsorbed": 0,
+      "maxRadius": 1.0063387039412937,
+      "debrisAbsorbed": 1,
       "cleared": false,
       "loadout": []
      }
@@ -962,7 +962,7 @@
     "18": 7.016666666666647,
     "19": 7.016666666666647
    },
-   "debrisAbsorbed": 0,
+   "debrisAbsorbed": 1,
    "hazardsAbsorbed": 0,
    "areaTimes": {
     "neighborhood": 1.9999999999999978,
@@ -1009,10 +1009,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
-    "realRadius": 94610000000000000000,
-    "maxRealRadius": 94610000000000000000,
+    "x": 183.21546765438146,
+    "z": 291.9670140206833,
+    "realRadius": 95209704779885790000,
+    "maxRealRadius": 95209704779885790000,
     "shield": 0,
     "revives": 0,
     "form": "black_hole",
@@ -1039,9 +1039,9 @@
     "characterId": "tumble",
     "difficulty": "arcade",
     "timeSec": 9.000000000000027,
-    "maxRadius": 94610000000000000000,
-    "finalRadius": 94610000000000000000,
-    "debrisAbsorbed": 0,
+    "maxRadius": 95209704779885790000,
+    "finalRadius": 95209704779885790000,
+    "debrisAbsorbed": 1,
     "hazardsAbsorbed": 0,
     "tierReached": 19,
     "tierTimes": {
@@ -1112,8 +1112,8 @@
       "startSec": 7.999999999999977,
       "timeSec": 1.0000000000000497,
       "radiusIn": 1,
-      "maxRadius": 1,
-      "debrisAbsorbed": 0,
+      "maxRadius": 1.0063387039412937,
+      "debrisAbsorbed": 1,
       "cleared": true,
       "loadout": []
      }
@@ -1131,7 +1131,7 @@
   "timeSec": 10.000000000000076,
   "maxRadius": 8.04185e+24,
   "finalRadius": 8.04185e+24,
-  "debrisAbsorbed": 0,
+  "debrisAbsorbed": 1,
   "hazardsAbsorbed": 0,
   "tierReached": 19,
   "tierTimes": {
@@ -1202,8 +1202,8 @@
     "startSec": 7.999999999999977,
     "timeSec": 1.0000000000000497,
     "radiusIn": 1,
-    "maxRadius": 1,
-    "debrisAbsorbed": 0,
+    "maxRadius": 1.0063387039412937,
+    "debrisAbsorbed": 1,
     "cleared": true,
     "loadout": []
    },
@@ -1224,7 +1224,7 @@
  },
  "credit": {
   "maxRadius": 8.04185e+24,
-  "debrisAbsorbed": 0,
+  "debrisAbsorbed": 1,
   "tierReached": 19,
   "characterId": "tumble",
   "difficulty": "arcade",
@@ -1264,8 +1264,8 @@
    {
     "area": "galaxy",
     "radiusIn": 1,
-    "maxRadius": 1,
-    "debrisAbsorbed": 0,
+    "maxRadius": 1.0063387039412937,
+    "debrisAbsorbed": 1,
     "cleared": true
    },
    {
@@ -1722,8 +1722,8 @@
     "debris": 0
    },
    "bunny": {
-    "x": 901.6962383484974,
-    "z": 11998.744860250625,
+    "x": 900,
+    "z": 12000,
     "realRadius": 50,
     "maxRealRadius": 50,
     "shield": 0,
@@ -2043,7 +2043,7 @@
     "18": 7.016666666666647,
     "19": 7.016666666666647
    },
-   "debrisAbsorbed": 0,
+   "debrisAbsorbed": 1,
    "hazardsAbsorbed": 0,
    "areaTimes": {
     "neighborhood": 1.9999999999999978,
@@ -2090,10 +2090,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
-    "realRadius": 94610000000000000000,
-    "maxRealRadius": 94610000000000000000,
+    "x": 183.21546765438146,
+    "z": 291.9670140206833,
+    "realRadius": 95209704779885790000,
+    "maxRealRadius": 95209704779885790000,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -2120,9 +2120,9 @@
     "characterId": "tumble",
     "difficulty": "arcade",
     "timeSec": 10.000000000000076,
-    "maxRadius": 94610000000000000000,
-    "finalRadius": 94610000000000000000,
-    "debrisAbsorbed": 0,
+    "maxRadius": 95209704779885790000,
+    "finalRadius": 95209704779885790000,
+    "debrisAbsorbed": 1,
     "hazardsAbsorbed": 0,
     "tierReached": 19,
     "tierTimes": {
@@ -2193,8 +2193,8 @@
       "startSec": 7.999999999999977,
       "timeSec": 2.0000000000000995,
       "radiusIn": 1,
-      "maxRadius": 1,
-      "debrisAbsorbed": 0,
+      "maxRadius": 1.0063387039412937,
+      "debrisAbsorbed": 1,
       "cleared": false,
       "loadout": []
      }
@@ -2239,7 +2239,7 @@
     "18": 7.016666666666647,
     "19": 7.016666666666647
    },
-   "debrisAbsorbed": 0,
+   "debrisAbsorbed": 1,
    "hazardsAbsorbed": 0,
    "areaTimes": {
     "neighborhood": 1.9999999999999978,
@@ -2286,10 +2286,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
-    "realRadius": 94610000000000000000,
-    "maxRealRadius": 94610000000000000000,
+    "x": 183.21546765438146,
+    "z": 291.9670140206833,
+    "realRadius": 95209704779885790000,
+    "maxRealRadius": 95209704779885790000,
     "shield": 0,
     "revives": 0,
     "form": "black_hole",
@@ -2316,9 +2316,9 @@
     "characterId": "tumble",
     "difficulty": "arcade",
     "timeSec": 10.000000000000076,
-    "maxRadius": 94610000000000000000,
-    "finalRadius": 94610000000000000000,
-    "debrisAbsorbed": 0,
+    "maxRadius": 95209704779885790000,
+    "finalRadius": 95209704779885790000,
+    "debrisAbsorbed": 1,
     "hazardsAbsorbed": 0,
     "tierReached": 19,
     "tierTimes": {
@@ -2389,8 +2389,8 @@
       "startSec": 7.999999999999977,
       "timeSec": 2.0000000000000995,
       "radiusIn": 1,
-      "maxRadius": 1,
-      "debrisAbsorbed": 0,
+      "maxRadius": 1.0063387039412937,
+      "debrisAbsorbed": 1,
       "cleared": true,
       "loadout": []
      }

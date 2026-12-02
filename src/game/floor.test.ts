@@ -10,15 +10,15 @@ import { CHARACTERS } from '../data/characters';
 import { HOUSE_FLOOR } from '../data/floor';
 import { floorPaths } from '../world/floorGraph';
 import { debrisLocked, growRadius, growthFactorAt } from '../systems/absorb';
-import { reachableBy } from '../systems/spawner';
+import { mainFloor, reachableBy } from '../systems/spawner';
 import { HAZARD_HEALTH, HIT } from '../data/massHealth';
 import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
-import { hazardFloorFree } from '../hazards/common';
+import { absorbRadiusFor, hazardFloorFree } from '../hazards/common';
 import { dashHit, hazardMaxHealth, hitShare } from '../hazards/health';
 import type { Hazard } from '../hazards';
 import { isStunned } from '../hazards/status';
 import { TUNING } from '../data/tuning';
-import { createRun } from './assembly';
+import { createRun, getHazardDirector } from './assembly';
 import type { Run, RunConfig } from './run';
 
 const DT = 1 / 60;
@@ -291,22 +291,71 @@ describe('the Floor', () => {
     expect(h.health!.damage).toBe(0);
   });
 
-  it('the boss takes three Dashes at equal size; its defeat opens the front door and going through wins the Run', () => {
+  // One case per seed, so each keeps within the default test timeout.
+  it.each(Array.from({ length: 40 }, (_, i) => i + 1))('in the opened-up Boss Room, a big Bunny enters and the boss arrives on floor that joins the rest (s%i)', (n) => {
+    const run = createRun(new EventBus(), { seed: `s${n}`, characterId: 'lint' }, { hazards: true, pickups: false, abilities: false });
+    run.bunny.setRadius(45);
+    run.enterRoom(run.floor!.roomCount - 1);
+    // Only the outer walls: no doorway squeezes the Bunny but the front door.
+    expect(run.house.doorways).toHaveLength(1);
+    const bunnyFloor = mainFloor(run.house, run.bunny.radius * 1.05)!;
+    expect(bunnyFloor(run.bunny.x, run.bunny.z, 0), `s${n} entry`).toBe(true);
+    for (let i = 0; i < 60 * 8 && !run.hazards.hazards.some((h) => h.def.boss); i++) run.update(1 / 60);
+    const boss = run.hazards.hazards.find((h) => h.def.boss)!;
+    expect(boss, `s${n} boss`).toBeDefined();
+    // A Bunny big enough to absorb it can reach it where it arrives.
+    const absorbR = absorbRadiusFor(ROBOVAC_9000.size, run.bunny.stats.get('absorbRatio'));
+    expect(mainFloor(run.house, absorbR * 1.05)!(boss.x, boss.z, ROBOVAC_9000.contactRadius), `s${n} boss`).toBe(true);
+  });
+
+  it('the boss never arrives off the main floor: with no spot on it this tick, it waits', () => {
+    const run = createRun(new EventBus(), { seed: 's1', characterId: 'lint' }, { hazards: true, pickups: false, abilities: false });
+    run.bunny.setRadius(45);
+    run.enterRoom(run.floor!.roomCount - 1);
+    const director = getHazardDirector(run)!;
+    const real = director.findSpot.bind(director);
+    // A search tied to the main floor finds nothing; an unconstrained one would find a spot (in a pocket).
+    const calls: boolean[] = [];
+    director.findSpot = (r, radius, height, inner, outer, zones, also) => {
+      calls.push(!!also);
+      return also ? null : real(r, radius, height, inner, outer, zones);
+    };
+    expect(director.spawnBoss(run, run.hazards)).toBeNull();
+    expect(run.hazards.hazards.some((h) => h.def.boss)).toBe(false);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(Boolean)).toBe(true);
+    // Once the main floor has a spot again, it arrives there.
+    director.findSpot = real;
+    const boss = director.spawnBoss(run, run.hazards)!;
+    expect(boss).not.toBeNull();
+    const absorbR = absorbRadiusFor(ROBOVAC_9000.size, run.bunny.stats.get('absorbRatio'));
+    expect(mainFloor(run.house, absorbR * 1.05)!(boss.x, boss.z, ROBOVAC_9000.contactRadius)).toBe(true);
+  });
+
+  it('the boss takes its toughness in Dashes at equal size; its defeat opens the front door and going through wins the Run', () => {
     const run = make();
     run.enterRoom(run.floor!.roomCount - 1);
     const boss = faceOff(run, 'robovac_9000', ROBOVAC_9000.size, 'front');
-    expect(boss.health!.max).toBeCloseTo(hazardMaxHealth(ROBOVAC_9000.size, 3));
+    const T = HAZARD_HEALTH.toughness.boss;
+    expect(boss.health!.max).toBeCloseTo(hazardMaxHealth(ROBOVAC_9000.size, T));
     const ended: string[] = [];
     run.events.on('runEnded', (e) => ended.push(e.reason));
     let doorOpened = false;
     run.events.on('exitOpened', () => (doorOpened = true));
-    for (let i = 1; i <= 3; i++) {
+    const unplugged: string[] = [];
+    run.events.on('bossDefeated', (e) => unplugged.push(`defeated:${e.how}`));
+    run.events.on('hubUnplugged', (e) => unplugged.push(`hub:${e.how}`));
+    // A toughness of 3.5 takes 4 Dashes.
+    const dashes = Math.ceil(T);
+    for (let i = 1; i <= dashes; i++) {
       // Stunned: its whole body is a weak point.
       run.hazards.status.stun(boss, 5, 'wall');
       run.bunny.teleport(boss.x, boss.z + (ROBOVAC_9000.contactRadius + ROBOVAC_9000.size) * 0.95);
       dashInto(run);
-      expect(boss.dead).toBe(i === 3);
+      expect(boss.dead).toBe(i === dashes);
     }
+    // Breaking HOMEBASE's body unplugs the hub.
+    expect(unplugged).toEqual(['defeated:broken', 'hub:broken']);
     expect(doorOpened).toBe(true);
     expect(run.house.exit!.open).toBe(true);
     expect(run.ended).toBe(false);
@@ -316,6 +365,24 @@ describe('the Floor', () => {
     run.update(DT);
     expect(ended).toEqual(['victory']);
     expect(run.area).toBe('house');
+  });
+
+  it('outgrowing the boss (absorbing it at its absorb size) also unplugs the hub and opens the front door', () => {
+    const run = make();
+    run.enterRoom(run.floor!.roomCount - 1);
+    const need = ROBOVAC_9000.size / run.bunny.stats.get('absorbRatio');
+    const boss = faceOff(run, 'robovac_9000', ROBOVAC_9000.size, 'front');
+    run.bunny.setRadius(need * 1.01);
+    run.bunny.teleport(boss.x, boss.z + (ROBOVAC_9000.contactRadius + run.bunny.radius) * 0.95);
+    const order: string[] = [];
+    run.events.on('bossDefeated', (e) => order.push(`defeated:${e.how}`));
+    run.events.on('hubUnplugged', (e) => order.push(`hub:${e.how}`));
+    run.events.on('exitOpened', () => order.push('exitOpened'));
+    run.hazards.update(DT, run);
+    expect(boss.dead).toBe(true);
+    expect(boss.health!.damage).toBe(0);
+    expect(order).toEqual(['defeated:absorbed', 'hub:absorbed', 'exitOpened']);
+    expect(run.house.exit!.open).toBe(true);
   });
 
   it('sheds 12 % of the volume at equal size, scaled by Hazard size, clamped to 4–40 %', () => {

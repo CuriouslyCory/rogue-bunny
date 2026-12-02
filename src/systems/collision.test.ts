@@ -6,13 +6,21 @@ import { hazardFloorFree } from '../hazards/common';
 import { collisionSystem, wallRadiusAt } from './collision';
 import { clutterFree, clutterSpacing, reachableBy, roomReach } from './spawner';
 import { floorPointVisible, spawnView } from './camera';
+import { generateHouse } from '../world/house';
 
 const makeRun = (seed = 'collision') => new Run(new EventBus(), { seed, characterId: 'lint' });
 
-/** A House Run moved into the Floor's Boss Room: the whole House (hallway, doorways, every room). */
+/** A House Run moved into the Floor's Boss Room: the whole House, its interior walls opened up. */
 function makeHouseRun(seed?: string): Run {
   const run = makeRun(seed);
   run.enterRoom(run.floor!.roomCount - 1);
+  return run;
+}
+
+/** A House Run in the walled House (`?area=` and the cheats): hallway, doorways, every room. */
+function makeWalledHouseRun(seed?: string): Run {
+  const run = makeRun(seed);
+  run.house = generateHouse(run.config.seed);
   return run;
 }
 
@@ -29,7 +37,7 @@ function openFloor(run: Run, clear = 90): { x: number; z: number } {
 
 describe('doorway squeeze', () => {
   it('lets a Bunny wider than the door through it, and only in the doorway', () => {
-    const run = makeHouseRun();
+    const run = makeWalledHouseRun();
     const door = run.house.doorways.find((d) => d.rect.maxX - d.rect.minX > d.rect.maxZ - d.rect.minZ)!;
     const cx = (door.rect.minX + door.rect.maxX) / 2;
     const cz = (door.rect.minZ + door.rect.maxZ) / 2;

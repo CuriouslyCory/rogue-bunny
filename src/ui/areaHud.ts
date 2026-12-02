@@ -52,7 +52,8 @@ const ROOM_INTRO: Record<RoomKind, string> = {
 };
 
 /** The House's front door on a Floor: going through wins the Run. */
-const FRONT_DOOR_WIN = { ...EXITS.house!, skip: 'Go outside', sub: 'The front door is open · roll outside to win' };
+// Either win path unplugs HOMEBASE's hub (`hubUnplugged`): the beat the front door opens on.
+const FRONT_DOOR_WIN = { ...EXITS.house!, skip: 'Go outside', cleared: 'HOMEBASE unplugged!', sub: 'The front door is open · roll outside to win' };
 
 /** What the compass shows for the Run's open exit: a Room's Door, the front door, or the Area's exit. */
 function exitInfo(run: NonNullable<Game['run']>): (typeof EXITS)[AreaId] {

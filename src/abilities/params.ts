@@ -100,6 +100,8 @@ export interface DischargeParams {
   range: number;
   /** Damage to each target in Dashes (from Zap's mass), and the stun on a non-boss target (s). */
   dashes: number;
+  /** Damage to a boss, in Dashes (0: the stun only). */
+  bossDashes: number;
   stun: number;
   /** Boss stun (s), then Grounded (immune to Discharge) for groundedFor seconds. */
   bossStun: number;
@@ -180,6 +182,7 @@ export function baseAbilityParams(): AbilityParams {
       drainDelay: 0,
       range: DISCHARGE.range,
       dashes: DISCHARGE.dashes,
+      bossDashes: DISCHARGE.bossDashes,
       stun: DISCHARGE.stun,
       bossStun: DISCHARGE.bossStun,
       groundedFor: DISCHARGE.groundedFor,

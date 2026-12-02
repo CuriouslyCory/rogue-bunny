@@ -23,8 +23,11 @@ import { floorPointVisible, spawnView, viewRadiusFor } from './camera';
 import { passesUnder } from './collision';
 import { debrisAbsorbRatio, growRadius, growthFactorAt } from './absorb';
 
-/** True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid furniture. */
-export function isFloorFree(house: HouseLayout, x: number, z: number, size: number): RoomType | null {
+/**
+ * True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid
+ * furniture. Furniture taller underneath than 2 × `under` (default `size`) does not count.
+ */
+export function isFloorFree(house: HouseLayout, x: number, z: number, size: number, under = size): RoomType | null {
   x = canonicalX(house, x);
   const room = roomAt(house, x, z);
   if (!room) return null;
@@ -32,11 +35,72 @@ export function isFloorFree(house: HouseLayout, x: number, z: number, size: numb
     const r = o.rect;
     if (x > r.minX - size && x < r.maxX + size && z > r.minZ - size && z < r.maxZ + size) {
       // Small Debris may sit under furniture with enough clearance (dust under the couch).
-      if (o.kind === 'furniture' && o.clearance > size * 2) continue;
+      if (o.kind === 'furniture' && o.clearance > under * 2) continue;
       return null;
     }
   }
   return room.type;
+}
+
+/** Grid cells `mainFloor` checks at most (a Room or the House at Boss Room sizes is a few thousand). */
+const MAIN_FLOOR_CELLS = 40_000;
+
+/** `mainFloor`'s test when a circle of that size fits nowhere: no spot reaches a main floor. */
+export const NO_MAIN_FLOOR = (_x: number, _z: number, _reach: number): boolean => false;
+
+/**
+ * The largest connected stretch of floor a circle of radius `size` fits on (`isFloorFree` on a grid
+ * of size / 2 cells, 4-connected), as a test: is a cell of it within `reach` of (x, z)? Null when
+ * the grid would be too fine (no answer); `NO_MAIN_FLOOR` when the circle fits nowhere. On a map
+ * that wraps east–west, x is taken in the canonical strip. Furniture taller underneath than
+ * 2 × `under` (default `size`) is floor.
+ * Used for where a Bunny enters a Room (`entrySpot`), where the boss arrives
+ * (`HazardDirector.spawnBoss`), the squeeze rule for pockets (src/systems/pocket.ts) and by
+ * `pnpm sim`'s bot (Debris in pockets it could grow too big to leave).
+ */
+export function mainFloor(layout: HouseLayout, size: number, under = size): ((x: number, z: number, reach: number) => boolean) | null {
+  const b = layout.bounds;
+  const cell = Math.max(size * 0.5, 2);
+  const cols = Math.ceil((b.maxX - b.minX) / cell);
+  const rows = Math.ceil((b.maxZ - b.minZ) / cell);
+  if (cols * rows > MAIN_FLOOR_CELLS) return null;
+  const free = new Uint8Array(cols * rows);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) free[j * cols + i] = isFloorFree(layout, b.minX + (i + 0.5) * cell, b.minZ + (j + 0.5) * cell, size, under) ? 1 : 0;
+  const comp = new Int32Array(cols * rows).fill(-1);
+  let best = -1;
+  let bestSize = 0;
+  const queue: number[] = [];
+  for (let s = 0; s < free.length; s++) {
+    if (!free[s] || comp[s]! >= 0) continue;
+    comp[s] = s;
+    queue.push(s);
+    let n = 0;
+    while (queue.length) {
+      const c = queue.pop()!;
+      n++;
+      const i = c % cols;
+      const j = (c - i) / cols;
+      for (const [ni, nj] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as const) {
+        if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+        const k = nj * cols + ni;
+        if (free[k] && comp[k]! < 0) {
+          comp[k] = s;
+          queue.push(k);
+        }
+      }
+    }
+    if (n > bestSize) [best, bestSize] = [s, n];
+  }
+  if (best < 0) return NO_MAIN_FLOOR;
+  return (x, z, reach) => {
+    x = canonicalX(layout, x);
+    const i0 = Math.max(0, Math.floor((x - reach - b.minX) / cell));
+    const i1 = Math.min(cols - 1, Math.floor((x + reach - b.minX) / cell));
+    const j0 = Math.max(0, Math.floor((z - reach - b.minZ) / cell));
+    const j1 = Math.min(rows - 1, Math.floor((z + reach - b.minZ) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (comp[j * cols + i] === best) return true;
+    return false;
+  };
 }
 
 /**

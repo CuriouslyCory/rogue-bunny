@@ -10,6 +10,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.api.json",
     "sim": "tsx scripts/sim.ts",
+    "sim:parity": "tsx scripts/sim.ts --parity",
     "cap:build": "vite build --mode native",
     "cap:sync": "pnpm cap:build && cap sync",
     "cap:check": "tsx scripts/capCheck.ts",

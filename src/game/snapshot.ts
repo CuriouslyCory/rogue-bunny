@@ -89,6 +89,8 @@ export interface RunSnapshot {
     revives: number;
     form: BunnyForm;
     heading: number;
+    /** On a Floor: the held radius (real cm) while the squeeze rule has the Bunny cut off in a pocket (src/systems/pocket.ts). */
+    pocketRadius?: number;
   };
   /** Perk id → stacks. */
   perks: Record<string, number>;
@@ -210,6 +212,7 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   const b = s.bunny;
   if (!isObj(b) || ![b.x, b.z, b.realRadius, b.maxRealRadius, b.shield, b.revives, b.heading].every(isNum) || (b.form !== 'dust' && b.form !== 'black_hole')) return null;
   if (!((b.realRadius as number) > 0)) return null;
+  if (b.pocketRadius !== undefined && !(isNum(b.pocketRadius) && (b.pocketRadius as number) > 0)) return null;
   if (!isNumRecord(s.perks)) return null;
   const d = s.perkDraft;
   if (!isObj(d) || !isNum(d.pending) || !isNum(s.rerollsUsed)) return null;

@@ -5,6 +5,10 @@
  * mirrored by seed) and three below (two bedrooms + bathroom, shuffled). Every room opens
  * onto the hallway; the living room and kitchen also connect directly. The front door sits in
  * the outer wall at one end of the hallway; it stays shut (an obstacle) until the boss is beaten.
+ *
+ * `{ open: true }` is the Floor's Boss Room (docs/design.md, "Run structure": the whole Area with
+ * its walls opened up): the same rooms, furniture and front door, without the interior walls or
+ * their doorways, so a Bunny of any size reaches the whole floor.
  */
 import type { Rect } from '../core/math';
 import { rect, rectContains, rectsOverlap } from '../core/math';
@@ -55,7 +59,12 @@ export function seg(axis: 'h' | 'v', fixed: number, a: number, b: number, t: num
   return axis === 'h' ? rect(a, fixed - t / 2, b, fixed + t / 2) : rect(fixed - t / 2, a, fixed + t / 2, b);
 }
 
-export function generateHouse(seed: string | number): HouseLayout {
+export interface HouseOptions {
+  /** Leave out the interior walls and their doorways (the Floor's Boss Room). Furniture is placed as in the walled House. */
+  open?: boolean;
+}
+
+export function generateHouse(seed: string | number, opts: HouseOptions = {}): HouseLayout {
   const root = new Rng(seed);
   const rng = root.fork('house');
   const { width: W, depth: D, wallThickness: T, doorWidth: DW } = HOUSE;
@@ -113,7 +122,8 @@ export function generateHouse(seed: string | number): HouseLayout {
   doors.push({ axis: 'v', fixed: frontWest ? 0 : W, from: fdMid - FDW / 2, to: fdMid + FDW / 2, rooms: ['hallway', 'outside'] });
 
   const doorRect = (d: DoorSpec): Rect => seg(d.axis, d.fixed, d.from, d.to, T);
-  const doorways: Doorway[] = doors.map((d) => ({ rect: doorRect(d), rooms: d.rooms }));
+  // Open: only the front door is a doorway (the interior ones would squeeze the Bunny where no wall is).
+  const doorways: Doorway[] = doors.filter((d) => !opts.open || d.rooms[1] === 'outside').map((d) => ({ rect: doorRect(d), rooms: d.rooms }));
 
   // ── Walls ──
   const gapsFor = (axis: 'h' | 'v', fixed: number): Array<[number, number]> =>
@@ -123,11 +133,15 @@ export function generateHouse(seed: string | number): HouseLayout {
     ...wallSegments('h', D, 0, W, [], T),
     ...wallSegments('v', 0, 0, D, gapsFor('v', 0), T),
     ...wallSegments('v', W, 0, D, gapsFor('v', W), T),
-    ...wallSegments('h', hz0, 0, W, gapsFor('h', hz0), T),
-    ...wallSegments('h', hz1, 0, W, gapsFor('h', hz1), T),
-    ...wallSegments('v', split, 0, hz0, gapsFor('v', split), T),
-    ...bottomSplits.flatMap((sx) => wallSegments('v', sx, hz1, D, [], T)),
   ];
+  if (!opts.open) {
+    wallRects.push(
+      ...wallSegments('h', hz0, 0, W, gapsFor('h', hz0), T),
+      ...wallSegments('h', hz1, 0, W, gapsFor('h', hz1), T),
+      ...wallSegments('v', split, 0, hz0, gapsFor('v', split), T),
+      ...bottomSplits.flatMap((sx) => wallSegments('v', sx, hz1, D, [], T)),
+    );
+  }
   const walls: Obstacle[] = wallRects.map((r, i) => ({ id: `wall${i}`, kind: 'wall', rect: r, height: HOUSE.wallHeight, clearance: 0 }));
   const exitRect = doorRect(doors.find((d) => d.rooms[1] === 'outside')!);
   const exit: ExitDoor = { rect: exitRect, dir: { x: frontWest ? -1 : 1, z: 0 }, obstacleId: 'front_door', open: false };

@@ -53,10 +53,10 @@ function dashInto(run: Run): void {
 }
 
 describe('Dashes to break (hit pips)', () => {
-  it('same size takes one Dash for an ordinary Hazard, two for an Elite, three for a boss', () => {
+  it('same size takes one Dash for an ordinary Hazard, two for an Elite, four for a boss', () => {
     expect(dashesToBreak(1, 1, T1)).toBe(1);
     expect(dashesToBreak(1, 1, T2)).toBe(2);
-    expect(dashesToBreak(1, 1, T3)).toBe(3);
+    expect(dashesToBreak(1, 1, T3)).toBe(4);
     // In any unit: a 17 cm Roomba against a 17 cm Bunny.
     expect(dashesToBreak(ROOMBA.size, ROOMBA.size, T1)).toBe(1);
   });
@@ -68,8 +68,8 @@ describe('Dashes to break (hit pips)', () => {
     expect(dashesToBreak(1, Math.cbrt(2), T1)).toBe(2);
   });
 
-  it('is "too small" (null) until about 55 / 70 / 80 % of the size for toughness 1 / 2 / 3', () => {
-    for (const [t, at] of [[T1, 0.55], [T2, 0.7], [T3, 0.8]] as const) {
+  it('is "too small" (null) until about 55 / 70 / 84 % of the size for toughness 1 / 2 / 3.5', () => {
+    for (const [t, at] of [[T1, 0.55], [T2, 0.7], [T3, 0.836]] as const) {
       expect(dashesToBreak(at - 0.015, 1, t)).toBeNull();
       expect(dashesToBreak(at + 0.01, 1, t)).toBe(HAZARD_HEALTH.maxHits);
     }

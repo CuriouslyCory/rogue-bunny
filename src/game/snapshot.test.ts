@@ -160,6 +160,8 @@ describe('Run snapshot', () => {
     expect(parseRunSnapshot({ ...good, characterId: 'nobody' })).toBeNull();
     expect(parseRunSnapshot({ ...good, area: 'moon' })).toBeNull();
     expect(parseRunSnapshot({ ...good, bunny: { ...good.bunny, realRadius: 'big' } })).toBeNull();
+    expect(parseRunSnapshot({ ...good, bunny: { ...good.bunny, pocketRadius: 0 } })).toBeNull();
+    expect(parseRunSnapshot({ ...good, bunny: { ...good.bunny, pocketRadius: 12 } })).not.toBeNull();
     expect(parseRunSnapshot({ ...good, perks: { aerodynamic: 'two' } })).toBeNull();
   });
 });

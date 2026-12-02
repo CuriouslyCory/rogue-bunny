@@ -1,3 +1,4 @@
+import { HAZARD_HEALTH } from '../data/massHealth';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { Rng } from '../core/rng';
@@ -171,7 +172,8 @@ describe('absorbing Hazards', () => {
     const b = run.bunny;
     b.setRadius(ROBOVAC_9000.size);
     const boss = run.hazards.spawn('robovac_9000', b.x + 200, b.z) as RoboVac9000;
-    expect(boss.health?.toughness).toBe(3);
+    const T = HAZARD_HEALTH.toughness.boss;
+    expect(boss.health?.toughness).toBe(T);
     const damage: number[] = [];
     const order: string[] = [];
     events.on('hazardDamaged', (e) => damage.push(e.damage));
@@ -180,7 +182,9 @@ describe('absorbing Hazards', () => {
     events.on('bossDefeated', () => order.push('bossDefeated'));
     events.on('exitOpened', () => order.push('exitOpened'));
     const r0 = b.radius;
-    for (let i = 1; i <= 3; i++) {
+    // A toughness of 3.5 takes 4 Dashes.
+    const dashes = Math.ceil(T);
+    for (let i = 1; i <= dashes; i++) {
       run.hazards.status.stun(boss, 2, 'wall');
       expect(boss.hittable).toBe(true);
       boss.x = b.x + b.radius + ROBOVAC_9000.contactRadius - 2;
@@ -196,7 +200,7 @@ describe('absorbing Hazards', () => {
       expect(damage).toHaveLength(i);
       expect(boss.size).toBe(ROBOVAC_9000.size);
       // A landed Dash cuts the stun short (one Hit per stun, as before).
-      if (i < 3) expect(boss.hittable).toBe(false);
+      if (i < dashes) expect(boss.hittable).toBe(false);
     }
     for (const d of damage) expect(d).toBeCloseTo(r0 ** 3);
     expect(boss.dead).toBe(true);

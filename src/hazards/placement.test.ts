@@ -144,8 +144,9 @@ const TUNING: Record<string, { size: number; height: number }> = {
 const ENVELOPES: Record<string, HazardFootprint> = {
   // Half the sweep around the pivot, at bristle-head height (BROOM has no size × height pair).
   broom: { radius: BROOM.sweepRadius * 0.5, height: 10 },
-  // Bosses use their full-size contact radius rather than their absorb size.
-  ...Object.fromEntries(Object.entries(BOSSES).map(([id, c]) => [id, { radius: c.contactRadius, height: c.height }])),
+  // Bosses use their full-size contact radius rather than their absorb size, and their drive
+  // clearance, if any, as the height (the furniture they cannot drive under).
+  ...Object.fromEntries(Object.entries(BOSSES).map(([id, c]) => [id, { radius: c.contactRadius, height: c.driveClearance ?? c.height }])),
   // The Expansion is no body (it centres on the Bunny at once): its footprint only places its arrival.
   the_expansion: { radius: THE_EXPANSION.footprint, height: THE_EXPANSION.height },
   // The start Room's Micro Roomba is sized to the Bunny when it spawns: a few starting Bunnies across.

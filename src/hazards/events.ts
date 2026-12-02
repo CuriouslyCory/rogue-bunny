@@ -2,6 +2,9 @@
 import type { DamageCause } from './index';
 import type { StunCause } from './status';
 
+/** How a boss was beaten (docs/design.md, "Bosses"): break it, or outgrow it. */
+export type BossWinPath = 'broken' | 'absorbed';
+
 declare module '../core/events' {
   interface GameEvents {
     /** A Hazard small enough was absorbed (emitted before hazardRemoved). */
@@ -52,8 +55,17 @@ declare module '../core/events' {
      * the Expansion: gravity passed its `hits`-th notch).
      */
     bossHit: { hazardId: number; hits: number; maxHits: number };
-    /** An area boss was absorbed (`defId` says which; the house boss opens the front door). */
-    bossDefeated: { hazardId: number; defId: string; timeSec: number };
+    /**
+     * An area boss was beaten (`defId` says which; the house boss opens the front door), by one of
+     * its two win paths (docs/design.md, "Bosses"): `how` 'broken' (its health or its Hits ran out)
+     * or 'absorbed' (outgrown: absorbed at its absorb size; the Expansion's collapse counts as this).
+     */
+    bossDefeated: { hazardId: number; defId: string; timeSec: number; how: BossWinPath };
+    /**
+     * HOMEBASE's hub is unplugged: the House boss (the Robo-Vac 9000, HOMEBASE's body) was beaten by
+     * either path (`how`). Emitted right after `bossDefeated`, before the front door opens.
+     */
+    hubUnplugged: { hazardId: number; how: BossWinPath; timeSec: number };
     /** The Run is won (emitted right before runEnded with reason 'victory'). */
     victory: { timeSec: number; radius: number };
   }

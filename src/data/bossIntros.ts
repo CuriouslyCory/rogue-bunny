@@ -12,6 +12,11 @@ export interface BossIntro {
   readonly description: string;
   /** Card accent (title glow, stripes, backdrop tint). */
   readonly color: string;
+  /**
+   * Who drives it, when the boss is the body of one of the AI's nodes (docs/design.md: the House
+   * boss is HOMEBASE fighting through the Robo-Vac 9000). Shown before its name (`bossDisplayName`).
+   */
+  readonly pilot?: string;
 }
 
 /** Keyed by the boss's Hazard def id (AREA_BOSSES[area].id). */
@@ -19,6 +24,7 @@ export const BOSS_INTROS: Readonly<Record<string, BossIntro>> = {
   robovac_9000: {
     description: 'HOMEBASE drives the finest robot vacuum money can buy. Dash its rear dust bin. Walls stop its charges; a dazed Robo-Vac can be hit anywhere.',
     color: '#ff5a4a',
+    pilot: 'HOMEBASE',
   },
   street_sweeper: {
     description: 'The biggest broom the city owns, with mowers in tow. Houses, trees and hedges stop its charges. Ram it while it is dazed.',
@@ -54,6 +60,15 @@ export const BOSS_INTROS: Readonly<Record<string, BossIntro>> = {
   },
 };
 
+/**
+ * The name the intro card and the boss health card show: "HOMEBASE · Robo-Vac 9000" for a boss
+ * with a `pilot`, else its own `name`.
+ */
+export function bossDisplayName(defId: string, name: string): string {
+  const pilot = BOSS_INTROS[defId]?.pilot;
+  return pilot ? `${pilot} · ${name}` : name;
+}
+
 /** The card is never up for less than this (s), however short its text. */
 export const BOSS_INTRO_MIN_HOLD = 4;
 
@@ -76,7 +91,9 @@ export function bossHitsLine(defId: string): string {
   if (!area) return '';
   const boss = AREA_BOSSES[area];
   const toughness = HEALTH_BOSSES[defId]?.health?.toughness;
-  if (toughness) return `${toughness} ${toughness === 1 ? 'Dash' : 'Dashes'} at its size to break it · or grow big enough to absorb it`;
+  // Dashes at equal size: the toughness, rounded up (3.5 takes 4).
+  const dashes = toughness ? Math.ceil(toughness) : 0;
+  if (dashes) return `${dashes} ${dashes === 1 ? 'Dash' : 'Dashes'} at its size to break it · or grow big enough to absorb it`;
   const hits = boss.hits;
   if (!hits) return '';
   if (!Number.isFinite(boss.size)) return `${hits} ${hits === 1 ? 'notch' : 'notches'} of gravity to collapse it`;

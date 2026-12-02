@@ -21,6 +21,8 @@ export const SYSTEM_ORDER = {
   absorb: 400,
   /** After absorb, so a Tuft the Bunny touches on its last tick is absorbed before it goes (src/hazards/shed.ts). */
   tufts: 410,
+  /** The squeeze rule for pockets (src/systems/pocket.ts), after growth from absorbing and before collision reads `staticRadius`. */
+  pocket: 490,
   collision: 500,
   pickups: 550,
   growth: 600,

@@ -390,7 +390,7 @@ export class TheExpansion extends BaseHazard {
     }
     this.crunch = [];
     this.dead = true;
-    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time });
+    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time, how: 'absorbed' });
     // The last Area: clearing it wins the Run (victory, then runEnded).
     run.clearArea();
   }
