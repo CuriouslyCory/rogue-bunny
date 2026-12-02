@@ -139,6 +139,42 @@
   box-shadow: 0 0 0 1px rgba(20, 10, 5, 0.6);
 }
 
+/* A Room with a higher Core was entered: the line and its label pulse (src/ui/hud.ts, CORE_RISE_SECONDS). */
+.mass-core.rise {
+  animation: core-rise 0.6s ease-out 3;
+}
+
+.mass-core-label.rise {
+  animation: core-rise-label 2.5s ease-out;
+}
+
+@keyframes core-rise {
+  0% {
+    box-shadow: 0 0 0 1px rgba(20, 10, 5, 0.6), 0 0 0 0 rgba(255, 120, 100, 0.9);
+  }
+  100% {
+    box-shadow: 0 0 0 1px rgba(20, 10, 5, 0.6), 0 0 0 6px rgba(255, 120, 100, 0);
+  }
+}
+
+@keyframes core-rise-label {
+  0%,
+  60% {
+    color: #ffffff;
+    font-weight: 800;
+  }
+  100% {
+    color: #ffb3a8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mass-core.rise,
+  .mass-core-label.rise {
+    animation: none;
+  }
+}
+
 .mass-labels {
   display: flex;
   flex-wrap: wrap;

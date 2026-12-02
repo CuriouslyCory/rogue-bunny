@@ -474,11 +474,14 @@ export class Hud {
 const MASS_BAR_HEADROOM = 1.15;
 /** The mass bar turns to its warning colour while the radius is below this × the Core. */
 const MASS_BAR_WARN = 1.25;
+/** Seconds the Core label reads "Core rises" after entering a Room with a higher Core. */
+const CORE_RISE_SECONDS = 2.5;
 
 /**
  * The Floor card (mass is health, so no hearts): which Room of the Floor the Bunny is in, the mass
- * bar (docs/design.md, "Mass is health": the radius, the Core line and the current Room's Door
- * window, on a scale from 0), the Room goal's progress or in the Boss Room what opens the front
+ * bar (docs/design.md, "Mass is health": the radius, the current Room's Core line, which moves up
+ * with a short "Core rises" flash when a Room is entered, and the current Room's Door window, on a
+ * scale from 0), the Room goal's progress or in the Boss Room what opens the front
  * door, the Lint held and, in a Lint Trader's Room, a button back to the stall (B). Hidden for a
  * Run off the Floor (a later Area).
  */
@@ -524,14 +527,22 @@ function roomWidget(hud: Hud, game: Game): void {
   const set = (node: HTMLElement, text: string) => {
     if (node.textContent !== text) node.textContent = text;
   };
+  /** The Core shown last frame (0: none yet) and the clock (s) until which it reads "Core rises". */
+  let shownCore = 0;
+  let riseUntil = 0;
+  let clock = 0;
   hud.addWidget({
     id: 'room',
     el,
-    update(g) {
+    update(g, dt) {
+      clock += dt;
       const run = g.run;
       const f = run?.floor;
       el.hidden = !run || !f;
-      if (!run || !f) return;
+      if (!run || !f) {
+        shownCore = 0;
+        return;
+      }
       const cm = (v: number) => formatLength(v, 'cm');
       set(title, `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(f.room)}`);
       el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
@@ -559,7 +570,17 @@ function roomWidget(hud: Hud, game: Game): void {
       const doorText = doors ? (Number.isFinite(doors.max) ? `Doors ${cm(doors.min)}–${cm(doors.max)}` : `Doors from ${cm(doors.min)}`) : '';
       mass.setAttribute('aria-label', `Size ${cm(size)}, Core ${cm(core)}${doorText ? `, ${doorText}` : ''}`);
       set(massRadius, cm(size));
-      set(massCoreLabel, `Core ${cm(core)}`);
+      // Each Room's Core is set on entry: when it goes up, the line and its label flash.
+      if (shownCore > 0 && core > shownCore * (1 + 1e-6)) {
+        riseUntil = clock + CORE_RISE_SECONDS;
+        for (const n of [massCore, massCoreLabel]) {
+          n.classList.remove('rise');
+          void n.offsetWidth;
+          n.classList.add('rise');
+        }
+      }
+      shownCore = core;
+      set(massCoreLabel, clock < riseUntil ? `Core rises to ${cm(core)}` : `Core ${cm(core)}`);
       set(massDoors, doorText);
 
       if (f.isBossRoom) {

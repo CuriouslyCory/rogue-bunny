@@ -11,8 +11,8 @@ import { CAP_PRIORITY, getCharacter } from '../data/characters';
 import { difficultyModifiers, getDifficulty, type DifficultyDef, type DifficultyId } from '../data/difficulty';
 import { DEBRIS_TYPES } from '../data/debris';
 import { TUNING } from '../data/tuning';
-import { HIT } from '../data/massHealth';
-import { coreRadius } from '../hazards/health';
+import { CORE, HIT } from '../data/massHealth';
+import { coreRadius, roomCore } from '../hazards/health';
 import { Tufts } from '../hazards/shed';
 import { isLoadoutFor, LOADOUT_SLOTS, type KeepsakeRef, type Loadout } from '../data/keepsakes';
 import { tierForRadius } from '../data/tiers';
@@ -245,7 +245,7 @@ export class Run {
     const stats = new StatBlock({ ...BASE_BUNNY_STATS, ...character.stats }, { caps: character.caps, capPriority: CAP_PRIORITY });
     for (const m of [...difficultyModifiers(this.difficulty), ...(config.modifiers ?? [])]) stats.add(m);
     this.bunny = new Bunny(events, stats, this.house.spawn.x, this.house.spawn.z);
-    // The Floor's Core: from the starting radius (a resumed Run's too: the Bunny starts there before the snapshot is applied).
+    // The start Room's Core: from the starting radius (a resumed Run's Core comes from its snapshot, `restore`).
     if (this.floor) this.bunny.coreRealRadius = coreRadius(this.bunny.realRadius, this.bunny.unit);
     this.tier = tierForRadius(this.bunny.realRadius).index;
     for (let t = 2; t <= this.tier; t++) this.tierTimes[t] = 0;
@@ -472,10 +472,11 @@ export class Run {
   /**
    * Moves the Run into Room (node) `index` of the Floor, adding it to the path: swaps in its layout
    * (as `enterArea` does, without the unit re-base), resets Debris, clears Hazards and floor
-   * Pickups, puts the Bunny at the Room's entry, repopulates, sets the Room goal and, in a Lint
-   * Trader's Room, stocks the stall (`stockTrader`, seeded by the Run and the Room). Emits
-   * roomEntered (RunView rebuilds the world view). `passDoor` calls it with the chosen Door's Room;
-   * tests and debug tools may jump to any Room.
+   * Pickups, puts the Bunny at the Room's entry, sets the Room's Core (`roomCore`: from the minimum
+   * of the Doors into its row, or the Bunny's size on arrival if smaller; fixed until the next Room),
+   * repopulates, sets the Room goal and, in a Lint Trader's Room, stocks the stall (`stockTrader`,
+   * seeded by the Run and the Room). Emits roomEntered (RunView rebuilds the world view). `passDoor`
+   * calls it with the chosen Door's Room; tests and debug tools may jump to any Room.
    */
   enterRoom(index: number): void {
     const f = this.floor;
@@ -487,12 +488,20 @@ export class Run {
     this.pickups.clearFloor();
     const spot = entrySpot(this.house, this.bunny.radius);
     this.bunny.teleport(spot.x, spot.z);
+    // Before stocking: the Lint Trader's and the Boss Room's Debris are stocked from the Core.
+    this.bunny.coreRealRadius = this.arrivalCore(f);
     this.spawner.populate(this);
     this.clearAround(this.bunny);
     this.spawner.stockRoom(this);
     this.setRoomGoal();
     if (f.room.kind === 'trader') f.trader = stockTrader(this, this.rng.fork(`trader:${index}`));
     this.events.emit('roomEntered', { room: index, roomId: f.room.id, kind: f.room.kind, row: f.row, timeSec: this.time });
+  }
+
+  /** The current Room's Core for the Bunny arriving now at its present size (`roomCore`). */
+  private arrivalCore(f: Floor): number {
+    const b = this.bunny;
+    return roomCore(f.entryMin, b.realRadius, b.unit);
   }
 
   /** Removes Debris overlapping the Bunny (a fresh Room or a resumed Run never starts inside clutter). */
@@ -569,8 +578,9 @@ export class Run {
    */
   enterArea(area: AreaId): void {
     if (AREA_ORDER.indexOf(area) <= AREA_ORDER.indexOf(this.area)) return;
-    // Leaving the House for a later Area (`?area=`, the cheats, debug tools) leaves the Floor behind.
+    // Leaving the House for a later Area (`?area=`, the cheats, debug tools) leaves the Floor behind, and its Core.
     this.floor = null;
+    this.bunny.coreRealRadius = CORE.offFloorRadius;
     if (this.areaStart) {
       const done = this.currentAreaStats(true);
       this.areasDone.push(done);
@@ -596,6 +606,7 @@ export class Run {
       return;
     }
     this.floor = null;
+    this.bunny.coreRealRadius = CORE.offFloorRadius;
     this.changeAreas((p) => p.rewindTo(area, this.time));
     this.areasDone = this.areasDone.filter((s) => AREA_ORDER.indexOf(s.area) < to);
     this.area = area;
@@ -769,7 +780,7 @@ export class Run {
       currency: { held: this.currency, earned: this.currencyEarned, spent: this.currencySpent },
       pickups: this.pickups.active.map((e) => ({ id: e.def.id, remaining: e.remaining })),
       placementsGone: this.spawner.placementsGone(),
-      ...(this.floor ? { floor: this.floor.toSnapshot() } : {}),
+      ...(this.floor ? { floor: { ...this.floor.toSnapshot(), core: b.coreRealRadius } } : {}),
       stats: this.getStats(),
     };
   }
@@ -821,6 +832,11 @@ export class Run {
     b.heading = s.bunny.heading;
     b.shield = Math.max(0, s.bunny.shield);
     b.revives = Math.max(0, s.bunny.revives);
+    // The Room's Core as saved (it depends on the size the Bunny arrived at); a Room started afresh
+    // (its saved path cut short) or a save without one sets it as on entry. Off the Floor: the fixed one.
+    const core = fs?.core;
+    if (!this.floor) b.coreRealRadius = CORE.offFloorRadius;
+    else b.coreRealRadius = fs && this.floor.path.length === fs.path.length && typeof core === 'number' && core > 0 ? core : this.arrivalCore(this.floor);
     const bd = this.house.bounds;
     b.teleport(clamp(s.bunny.x, bd.minX, bd.maxX), clamp(s.bunny.z, bd.minZ, bd.maxZ));
     this.tier = Math.max(s.tier, 1);

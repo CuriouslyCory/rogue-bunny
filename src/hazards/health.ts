@@ -6,7 +6,9 @@
  *   hazardMaxHealth(size, toughness)          health = mass × toughness (mass = size³)
  *   dashHit(radius, size, toughness, mult?)   what a Dash into the weak point deals, or `tooSmall`
  *   hitShare(hazardSize, radius, weight?)     share of the Bunny's volume a hit sheds (4–40 %)
- *   coreRadius(startRealRadius, unit?)        the Floor's Core: a hit below it ends the Run
+ *   coreRadius(realRadius, unit?)             a Core of CORE.share × a radius: a hit below it ends the Run
+ *   roomCore(entryMin, arrival, unit?)        a Room's Core, set on entry (`Run.enterRoom`)
+ *   dashReachRadius(size, toughness)          the smallest radius whose Dash hurts a Hazard
  *
  * `HazardHealth` is a Hazard's health state (damage taken, the last Dash that landed). Hazards
  * that carry one are Broken, not outgrown: the HazardManager never absorbs them by size (bosses
@@ -60,12 +62,29 @@ export function hitShare(hazardSize: number, radius: number, weight = 1): number
 }
 
 /**
- * Pure: a Floor's Core (real cm) for a Bunny starting it at `startRealRadius`: CORE.share × that,
- * but never below the smallest radius the Bunny can shrink to (TUNING.minRadius world units of
- * `unit` cm), so a hit never stops at that floor without ending the Run.
+ * Pure: the Core (real cm) for `realRadius`: CORE.share × it, but never below the smallest radius
+ * the Bunny can shrink to (TUNING.minRadius world units of `unit` cm), so a hit never stops at that
+ * floor without ending the Run. The start Room's Core is this of the starting radius.
  */
-export function coreRadius(startRealRadius: number, unit = 1): number {
-  return Math.max(CORE.share * startRealRadius, TUNING.minRadius * unit);
+export function coreRadius(realRadius: number, unit = 1): number {
+  return Math.max(CORE.share * realRadius, TUNING.minRadius * unit);
+}
+
+/**
+ * Pure: a Room's Core (real cm), set when the Bunny enters it and fixed until it enters the next:
+ * `coreRadius` of the minimum of the Door it came in by (`entryMin`), or of its radius on arrival
+ * (after any surplus was compacted) if that is smaller, so entering a Room never kills.
+ */
+export function roomCore(entryMin: number, arrivalRealRadius: number, unit = 1): number {
+  return coreRadius(Math.min(entryMin, arrivalRealRadius), unit);
+}
+
+/**
+ * Pure: the smallest radius (same units as `size`) whose Dash hurts a fresh Hazard of `size` and
+ * `toughness` (`dashHit` not `tooSmall`): size × (toughness / HAZARD_HEALTH.maxHits)^⅓.
+ */
+export function dashReachRadius(size: number, toughness: number): number {
+  return size * Math.cbrt(toughness / HAZARD_HEALTH.maxHits);
 }
 
 /** Hit resistance from the inherited `maxHealth` stat (see HIT.baseHearts): multiplies the share. */

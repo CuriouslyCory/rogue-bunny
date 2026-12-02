@@ -73,7 +73,7 @@ Lint left at the end of a Run adds to the Fluff earned.
 
 ### Mass is health
 
-There are no hearts. A hit sheds a share of the Bunny's volume that grows with the Hazard's size (see Health and damage under Hazards). The shed mass scatters as **Tufts** that the Bunny can re-absorb at any size for 4 s, during the 1 s of invulnerability after the hit and after it. Each Floor has a **Core** at 0.6 × the Floor's starting radius: a hit that would take the Bunny below it ends the Run. The HUD shows one bar with the radius, the Core line and the next Door's window.
+There are no hearts. A hit sheds a share of the Bunny's volume that grows with the Hazard's size (see Health and damage under Hazards). The shed mass scatters as **Tufts** that the Bunny can re-absorb at any size for 4 s, during the 1 s of invulnerability after the hit and after it. Each Room has a **Core** at 0.6 × the minimum of the Door the Bunny came in by (or its radius on arrival, after the surplus is compacted, if that is smaller, so entering a Room never kills); the start Room's is 0.6 × the starting radius. A hit that would take the Bunny below it ends the Run. The Core is set on entering the Room and stays fixed until the next one, so it rises row by row with the Floor's growth curve; the Boss Room's is about 0.6 × 22 cm. The Lint Trader's Room and the Boss Room are stocked so a Bunny down at its Core can grow back (to the next Door's minimum; to the size at which its Dash hurts the boss). The HUD shows one bar with the radius, the Core line and the next Door's window; the Core line moves up with a short "Core rises" flash on entering a Room.
 
 ### Size has costs
 
@@ -321,7 +321,7 @@ The inherited Continent has no place in this arc yet. Inherited bosses past the 
 - **Lint**: the Run's currency, from surplus mass.
 - **Lint Trader**: the Room type that sells for Lint or mass.
 - **Tuft**: shed mass from a hit, re-absorbable at any size for a few seconds.
-- **Core**: the size below which a hit ends the Run.
+- **Core**: the size below which a hit ends the Run. Each Room has one, set on entry at 0.6 × the minimum of the Door the Bunny came in by (or its radius on arrival, if smaller) and fixed until the next Room.
 - **Broken**: a Hazard whose health has run out; it drops scrap.
 - **Scrap**: what a Broken Hazard drops: a fixed mass for its type, absorbable at any size.
 - **Weak point**: the part of a Hazard's body where a Dash deals damage; the whole body while it is stunned.

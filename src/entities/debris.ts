@@ -93,8 +93,12 @@ export class DebrisField {
     return this.maxSizeCache;
   }
 
+  /**
+   * Adds a Debris, or returns null when the field is at its cap. A Tuft is added even then: it holds
+   * mass the Bunny has already lost (src/hazards/shed.ts), and it expires within seconds.
+   */
   spawn(typeIndex: number, x: number, z: number, rng: Rng, opts: { size?: number; rotY?: number; anySize?: boolean; tuft?: Tuft } = {}): Debris | null {
-    if (this.full) return null;
+    if (this.full && !opts.tuft) return null;
     const type = this.types[typeIndex]!;
     const j = TUNING.debris.sizeJitter;
     const size = opts.size ?? type.size * (1 + rng.range(-j, j));

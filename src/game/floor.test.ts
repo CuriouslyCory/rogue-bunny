@@ -351,7 +351,7 @@ describe('the Floor', () => {
     run.bunny.setRadius(12);
     run.floor!.goalProgress = run.floor!.goalTarget * 0.4;
     const s = run.toSnapshot();
-    expect(s.floor).toEqual({ path: [0, to], goalProgress: run.floor!.goalProgress, goalTarget: run.floor!.goalTarget, doorOpen: false, rewarded: run.floor!.rewarded });
+    expect(s.floor).toEqual({ path: [0, to], goalProgress: run.floor!.goalProgress, goalTarget: run.floor!.goalTarget, doorOpen: false, rewarded: run.floor!.rewarded, core: run.bunny.coreRealRadius });
     expect('health' in s.bunny).toBe(false);
     const back = make({ resume: s });
     expect(back.floor?.roomIndex).toBe(to);
@@ -361,6 +361,7 @@ describe('the Floor', () => {
     expect(back.floor?.goalTarget).toBeCloseTo(run.floor!.goalTarget);
     expect(back.bunny.radius).toBeCloseTo(12);
     expect(back.bunny.x).toBeCloseTo(run.bunny.x);
+    expect(back.bunny.coreRealRadius).toBe(run.bunny.coreRealRadius);
   });
 
   it('a Spiky Dash that lands on a weak point stuns the Roomba, even when only the Hazard update sees the contact', () => {

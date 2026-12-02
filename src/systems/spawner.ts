@@ -196,16 +196,17 @@ export class DebrisSpawner implements System {
 
   /**
    * A Floor Room's Debris budget (`RoomDebris.reach`), after `populate` and once the Bunny's own
-   * spot is cleared: adds Debris until a Bunny entering at `reach.from` (or the Bunny's own size, if
-   * smaller) can grow to `reach.to` from the Room's Debris alone (`roomReach`), each time the largest
-   * Debris the climb has stalled under, at a free spot in the Room clear of the Bunny.
+   * spot is cleared: adds Debris until a Bunny entering at `reach.from` (or the Bunny's own size, or
+   * with `reach.fromCore` the Room's Core, if smaller) can grow to `reach.to` from the Room's Debris
+   * alone (`roomReach`), each time the largest Debris the climb has stalled under, at a free spot in
+   * the Room clear of the Bunny.
    */
   stockRoom(run: Run): void {
     const reach = run.debrisProfile.reach;
     if (!reach) return;
     const { house, debris, bunny } = run;
     const rng = this.rng;
-    const from = Math.min(reach.from, bunny.realRadius);
+    const from = Math.min(reach.from, bunny.realRadius, reach.fromCore ? bunny.coreRealRadius : Infinity);
     const ratio = bunny.stats.get('absorbRatio');
     const j = TUNING.debris.sizeJitter;
     for (let n = 0, tries = 0; n < 400 && tries < 4000; tries++) {

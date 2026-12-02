@@ -8,7 +8,11 @@
 
 /** What a Hazard's hit takes off the Bunny. */
 export const HIT = {
-  /** Share of the Bunny's volume a hit sheds at equal size (scaled by Hazard size / Bunny radius). */
+  /**
+   * Share of the Bunny's volume a hit sheds at equal size (scaled by Hazard size / Bunny radius).
+   * Kept at 12 % (4–40 %) with the per-Room Core; if deaths stay rare once slice 7 lands, 16 %
+   * (6–40 %) is the next value to try.
+   */
   share: 0.12,
   /** The share never goes below / above these (before hit resistance). */
   minShare: 0.04,
@@ -29,10 +33,12 @@ export const HIT = {
 };
 
 /**
- * The Core (docs/design.md, "Mass is health"): the size below which a hit ends the Run. Each Floor
- * has one at `share` × the Floor's starting radius (the Bunny's radius when the Run starts), never
- * below the smallest radius the Bunny can shrink to (TUNING.minRadius), so a hit always either
- * sheds mass or ends the Run.
+ * The Core (docs/design.md, "Mass is health"): the size below which a hit ends the Run. Each Room
+ * has one, set when the Bunny enters it and fixed until it enters the next: `share` × the minimum
+ * of the Door it came in by, or × its radius on arrival (after the surplus is compacted) if that is
+ * smaller; the start Room's is `share` × the starting radius. Never below the smallest radius the
+ * Bunny can shrink to (TUNING.minRadius), so a hit always either sheds mass or ends the Run. The
+ * Boss Room's follows the same rule (about 0.6 × 22 cm).
  */
 export const CORE = {
   share: 0.6,

@@ -135,9 +135,9 @@ export class Tufts implements System {
       const px = x + Math.cos(a) * d;
       const pz = z + Math.sin(a) * d;
       if (!isFloorFree(run.house, px, pz, size)) continue;
+      // A Tuft spawns even in a full field (`DebrisField.spawn`), so the shed mass is never lost.
       const piece = run.debris.spawn(index, px, pz, rng, { size, tuft: { volume: 0, expires } });
-      if (!piece) break; // the field is full
-      placed.push(piece);
+      if (piece) placed.push(piece);
     }
     if (placed.length === 0) {
       const piece = run.debris.spawn(index, x, z, rng, { size: Math.cbrt(volume), tuft: { volume: 0, expires } });

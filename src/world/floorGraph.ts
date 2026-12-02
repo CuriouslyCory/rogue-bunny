@@ -192,7 +192,8 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
           initialScatter: Math.round((stage.scatterPerM2 * t.width * t.depth) / 1e4),
           startCluster: first ? f.startCluster.first : f.startCluster.later,
           startClusterRadius: first ? f.startClusterRadius.first : f.startClusterRadius.later,
-          reach: { from: entry, to: windowTop(plan, windows[row + 1]!) },
+          // The Lint Trader's Room is stocked from the Core: a Bunny that paid with mass down to it can grow back.
+          reach: { from: entry, to: windowTop(plan, windows[row + 1]!), ...(kind === 'trader' ? { fromCore: true } : {}) },
         },
         hazards: kind === 'ambush' || kind === 'trader' ? plan.quietHazards : stage.hazards,
         graceSeconds: stage.graceSeconds,
