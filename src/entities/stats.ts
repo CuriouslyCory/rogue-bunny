@@ -20,8 +20,12 @@ export interface BunnyStatValues {
   speed: number;
   /** Acceleration multiplier. */
   acceleration: number;
-  /** Inherited hearts, now hit resistance under mass as health (`hitResistance`, src/hazards/health.ts). */
-  maxHealth: number;
+  /**
+   * Hit resistance (docs/design.md, "Characters and Abilities"): the fraction taken off the share of
+   * volume each hit sheds (`hitResistance`, src/hazards/health.ts). Lint 0, Tumble 0.25 (hits shed
+   * 25 % less), Zap −0.25 (25 % more). Each Character caps it (`max`); Well-Rounded raises Lint's cap.
+   */
+  damageReduction: number;
   /** Largest absorbable Debris size as a fraction of radius. */
   absorbRatio: number;
   /** Multiplies growth from absorbing. */
@@ -55,7 +59,7 @@ export type StatKey = keyof BunnyStatValues;
 export const BASE_BUNNY_STATS: Readonly<BunnyStatValues> = Object.freeze({
   speed: 1,
   acceleration: 1,
-  maxHealth: 3,
+  damageReduction: 0,
   absorbRatio: 0.7,
   growthMultiplier: 1,
   magnetRadius: 0,
@@ -75,7 +79,7 @@ export const BASE_BUNNY_STATS: Readonly<BunnyStatValues> = Object.freeze({
 export const STAT_LIMITS: Partial<Record<StatKey, [number, number]>> = {
   speed: [0.1, 10],
   acceleration: [0.1, 10],
-  maxHealth: [1, 99],
+  damageReduction: [-1, 0.9],
   absorbRatio: [0.05, 0.95],
   growthMultiplier: [0, 100],
   magnetRadius: [0, 20],

@@ -48,7 +48,7 @@ function pairs(characterId: string): KeepsakeRef[][] {
   return out;
 }
 
-const CAPPED: StatKey[] = ['speed', 'maxHealth', 'dashCooldown', 'magnetRadius', 'knockbackResistance', 'suctionMultiplier'];
+const CAPPED: StatKey[] = ['speed', 'damageReduction', 'dashCooldown', 'magnetRadius', 'knockbackResistance', 'suctionMultiplier'];
 const EPS = 1e-9;
 
 describe('rarity curve', () => {
@@ -200,7 +200,7 @@ describe('stat caps and envelope', () => {
     expect(tumble.caps.speed!.max!).toBeLessThan(zap.stats.speed!);
     expect(tumble.caps.dashCooldown!.min!).toBeGreaterThan(zap.stats.dashCooldown!);
     expect(tumble.caps.magnetRadius!.max!).toBeLessThan(envelope('zap', []).magnetRadius);
-    expect(zap.caps.maxHealth!.max!).toBeLessThan(tumble.stats.maxHealth!);
+    expect(zap.caps.damageReduction!.max!).toBeLessThan(tumble.stats.damageReduction!);
     expect(zap.caps.suctionMultiplier!.min!).toBeGreaterThan(lint.stats.suctionMultiplier ?? BASE_BUNNY_STATS.suctionMultiplier);
   });
 });

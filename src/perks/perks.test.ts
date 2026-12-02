@@ -295,9 +295,10 @@ describe('cap-aware draft', () => {
     expect(perkCapped(run, quick)).toBe(true);
   });
 
-  it('keeps Thick Fur on offer at the heart cap because it heals', () => {
+  it('keeps Thick Fur on offer at the damage-reduction cap because it heals', () => {
     const { run } = makeRun({ extra_heart: 2 }, 'zap');
-    expect(run.bunny.stats.atCap('maxHealth')).toBe(true);
+    run.bunny.stats.add({ stat: 'damageReduction', op: 'add', value: 0.1, source: 'test' });
+    expect(run.bunny.stats.atCap('damageReduction')).toBe(true);
     const fur = perkRegistry.require('thick_fur');
     expect(perkCapped(run, fur)).toBe(false);
     expect(draftablePerks(run).map((p) => p.id)).toContain('thick_fur');
@@ -305,8 +306,8 @@ describe('cap-aware draft', () => {
     b.damage(0.2, 'x');
     const hurt = b.radius;
     run.applyPerk('thick_fur');
-    // Thick Fur still raises the stat past the cap (less shed per hit) and heals 10 % of the volume.
-    expect(b.stats.get('maxHealth')).toBe(4);
+    // At the cap Thick Fur adds no damage reduction, but still heals 10 % of the volume.
+    expect(b.stats.get('damageReduction')).toBe(0);
     expect(b.radius ** 3).toBeCloseTo(hurt ** 3 * 1.1);
   });
 });

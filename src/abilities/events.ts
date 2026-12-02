@@ -3,8 +3,11 @@ import type { AbilityId } from '../data/abilities';
 
 export {};
 
-/** Why an Ability ended: the Decoy expired, was touched (clog) or shot, or the Area changed; an Amass was released or hit its max hold. */
-export type AbilityEndReason = 'expired' | 'clogged' | 'shot' | 'area' | 'released' | 'maxHold';
+/**
+ * Why an Ability ended: the Decoy expired, was touched (clog), shot or taken back by Lint
+ * ('reclaimed'), or the Area or Room changed; an Amass was released or hit its max hold.
+ */
+export type AbilityEndReason = 'expired' | 'clogged' | 'shot' | 'reclaimed' | 'area' | 'released' | 'maxHold';
 
 declare module '../core/events' {
   interface GameEvents {
@@ -23,8 +26,11 @@ declare module '../core/events' {
     bossCrashedIntoAmass: { hazardId: number };
     /** Collapse: the field imploded at (x, z), reaching `radius` world units; `hit` Hazards stunned. */
     amassCollapsed: { x: number; z: number; radius: number; hit: number };
-    /** Discharge shorted out a Hazard: destroyed (non-boss) or stunned and Grounded (boss). */
-    hazardShorted: { hazardId: number; defId: string; boss: boolean; x: number; z: number; fromX: number; fromZ: number };
+    /**
+     * Discharge shorted out a Hazard: `damage` health taken (2 Dashes' worth; 0 when too small) and
+     * stunned (a boss also Grounded); `broken` if that broke it (hazardBroken came first).
+     */
+    hazardShorted: { hazardId: number; defId: string; boss: boolean; x: number; z: number; fromX: number; fromZ: number; damage: number; broken: boolean };
     /** Zap's Static meter just filled up. */
     staticFull: { x: number; z: number };
   }

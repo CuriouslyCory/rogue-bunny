@@ -21,7 +21,7 @@ import type { Run } from '../game/run';
 import { createModel } from '../world/models';
 import { bunnyCanAbsorb, moveCircle } from './common';
 import { DECAL_COLORS, ringDecal, sectorDecal, type Decal } from './decals';
-import { dangerArcs, HazardHealth, onWeakPoint } from './health';
+import { dangerArcs, HazardHealth, healthDashes, onWeakPoint } from './health';
 import { playAbsorbFx } from './fx';
 import type { Hazard, HazardDef, HazardShape } from './index';
 import { HAZARD_MODEL_SIZES, type HazardModelId } from './models';
@@ -169,10 +169,12 @@ export abstract class BaseHazard implements Hazard {
     this.body.position.set(this.x + (t > 0 ? t * Math.sin(this.time * 53 + this.id) : 0), 0, this.z + (t > 0 ? t * Math.cos(this.time * 61 + this.id) : 0));
     this.body.rotation.y = this.yaw;
     this.body.rotation.z = this.stunned ? Math.sin(this.time * 30) * 0.08 : 0;
-    // Green ring: absorbable (never a Hazard with health, bar a boss's outgrow path), or small
-    // enough for an Amass in progress to swallow on contact.
+    // Green ring: absorbable (never a Hazard with health, bar a boss's outgrow path), or one an
+    // Amass in progress swallows on contact (with health: down to its last pip; without: small enough).
     const hp = this.health;
-    const absorbable = ((!hp || hp.opts.absorbable) && bunnyCanAbsorb(run, this.size)) || (!this.def.boss && this.size <= run.bunny.amassSwallowSize);
+    const b = run.bunny;
+    const swallow = !this.def.boss && b.amassing && (hp ? healthDashes(b.radius, hp) === 1 : this.size <= b.amassSwallowSize);
+    const absorbable = ((!hp || hp.opts.absorbable) && bunnyCanAbsorb(run, this.size)) || swallow;
     this.absorbMarker.visible = absorbable;
     if (absorbable) {
       const r = this.markerRadius();

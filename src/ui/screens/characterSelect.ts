@@ -43,7 +43,7 @@ const SHEET_TABS: SheetTab[] = ['about', 'stats', 'ability'];
 
 const BARS: Bar[] = [
   { label: 'Speed', value: (s) => s.speed, norm: (v) => v / 1.6, fmt: (v) => `×${v.toFixed(2)}`, cap: 'speed' },
-  { label: 'Toughness', value: (s) => Math.round(s.maxHealth), norm: (v) => v / 7, fmt: (v) => String(v), cap: 'maxHealth' },
+  { label: 'Hit resistance', value: (s) => s.damageReduction, norm: (v) => (v + 0.5) / 1.1, fmt: (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.round(Math.abs(v) * 100)}%`, cap: 'damageReduction' },
   { label: 'Size', value: (s) => s.startRadius, norm: (v) => v / 1.6, fmt: (v) => `${v.toFixed(2)} cm` },
   { label: 'Dash', value: (s) => s.dashCooldown, norm: (v) => (5 - v) / 4, fmt: (v) => `${v.toFixed(1)} s`, cap: 'dashCooldown' },
   { label: 'Magnet', value: (s) => s.magnetRadius, norm: (v) => v / 1.2, fmt: (v) => (v > 0 ? `${v.toFixed(2)} r` : '—'), cap: 'magnetRadius' },

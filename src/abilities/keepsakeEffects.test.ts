@@ -2,13 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { NO_INPUT, type InputState } from '../core/input';
 import { EventBus } from '../core/events';
 import { AMASS, DECOY, DISCHARGE } from '../data/abilities';
-import { ROBOVAC_9000 } from '../data/hazards';
+import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
 import { effectValue, getKeepsakeType, KEEPSAKE_FLOORS, keepsakeTypesFor, type KeepsakeTypeId, type Loadout } from '../data/keepsakes';
 import { createRun } from '../game/assembly';
 import type { Run } from '../game/run';
 import { aimTarget, hazardFloorFree } from '../hazards/common';
 import type { RoboVac9000 } from '../hazards/robovac';
-import { growthFactorAt } from '../systems/absorb';
 import { maxSpeedFor } from '../systems/movement';
 import { hazardRadius } from './system';
 import { abilityParamsFor, baseAbilityParams, getAbilitySystem, getKeepsakeEffects, type AmassAbility, type DecoyAbility, type DischargeAbility } from './index';
@@ -156,38 +155,41 @@ describe('Lint · Decoy Keepsakes', () => {
     expect(Math.hypot(h.x - d.x, h.z - d.z)).toBeLessThan(d0);
   });
 
-  it('Reclaim: a spent Decoy leaves fibre worth its share of the Bunny volume', () => {
+  it('Reclaim: the Decoy gives back 1 → 4 % of the volume more than it cost, from its remains or by rolling over it', () => {
     const g = 4;
-    const { run, input, sys } = setup([{ type: 'reclaim', rarity: g }]);
-    const b = run.bunny;
+    const bonus = val('reclaim', 'volume', g);
+    expect(val('reclaim', 'volume', 1)).toBeCloseTo(0.01);
+    expect(val('reclaim', 'volume', 5)).toBeCloseTo(0.04);
+    // Its remains: the Decoy expires and Lint absorbs every piece it left.
+    const a = setup([{ type: 'reclaim', rarity: g }]);
+    const b = a.run.bunny;
     b.setRadius(8);
-    const newDebris = (fn: () => void) => {
-      const before = new Set<number>();
-      run.debris.forEach((x) => before.add(x.id));
-      fn();
-      const out: { x: number; z: number; size: number; mass: number; type: string }[] = [];
-      run.debris.forEach((x) => !before.has(x.id) && out.push({ x: x.x, z: x.z, size: x.size, mass: x.type.mass, type: x.type.id }));
-      return out;
-    };
-    // The hook: when the Decoy expires, lint fibre lands around where it was.
-    input.ability = true;
-    run.update(1 / 60);
-    const d = (sys.controller as DecoyAbility).decoy!;
-    const spent = newDebris(() => step(run, DECOY.duration + 0.05)).filter((x) => x.type === 'lint_ball' && Math.hypot(x.x - d.x, x.z - d.z) <= 2 * b.radius + 1);
-    expect(spent.length).toBeGreaterThan(0);
-    // The amount: re-absorbing every piece gives back about `volume` × the Bunny volume.
-    const pieces = newDebris(() => getKeepsakeEffects(run)!.reclaim(run, d.x, d.z));
-    expect(pieces.length).toBeGreaterThan(0);
-    let worth = 0;
-    for (const x of pieces) {
-      expect(x.type).toBe('lint_ball');
-      expect(x.size).toBeLessThan(b.radius * b.stats.get('absorbRatio'));
-      worth += growthFactorAt(b.radius) * x.mass * x.size ** 3;
-    }
-    // Pieces jitter in size (×0.85–1.1), so the total is close to, not exactly, the target volume.
-    const ratio = worth / (val('reclaim', 'volume', g) * b.radius ** 3);
-    expect(ratio).toBeGreaterThan(0.75);
-    expect(ratio).toBeLessThan(1.3);
+    const v0 = b.radius ** 3;
+    a.input.ability = true;
+    a.run.update(1 / 60);
+    const d = (a.sys.controller as DecoyAbility).decoy!;
+    expect(b.radius ** 3 / v0).toBeCloseTo(1 - DECOY.cost, 6);
+    expect(d.volume / v0).toBeCloseTo(DECOY.cost + bonus, 6);
+    step(a.run, DECOY.duration + 0.05);
+    const remains: import('../entities/debris').Debris[] = [];
+    a.run.debris.forEach((x) => x.tuft && remains.push(x));
+    for (const x of remains) a.run.absorbDebris(x);
+    expect(b.radius ** 3 / v0).toBeCloseTo(1 + bonus, 6);
+
+    // Rolling back over it: the same volume, no remains.
+    const c = setup([{ type: 'reclaim', rarity: g }]);
+    const cb = c.run.bunny;
+    cb.setRadius(8);
+    const w0 = cb.radius ** 3;
+    c.input.ability = true;
+    c.run.update(1 / 60);
+    const cd = (c.sys.controller as DecoyAbility).decoy!;
+    cb.teleport(cd.x + cb.radius * 4, cd.z);
+    c.run.update(1 / 60);
+    cb.teleport(cd.x, cd.z);
+    c.run.update(1 / 60);
+    expect((c.sys.controller as DecoyAbility).decoy).toBeNull();
+    expect(cb.radius ** 3 / w0).toBeCloseTo(1 + bonus, 6);
   });
 });
 
@@ -341,7 +343,7 @@ describe('Zap · Discharge Keepsakes', () => {
     const { run, input, sys, events } = setup([{ type: 'arc', rarity: 4 }]);
     const ctl = sys.controller as DischargeAbility;
     const b = run.bunny;
-    b.setRadius(6);
+    b.setRadius(ROOMBA.size / 1.2); // a Discharge breaks a fresh Roomba
     const shorted = collect(events, 'hazardShorted');
     const first = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
     const second = run.hazards.spawn('roomba', first.x + 3 * b.radius, first.z);
@@ -473,7 +475,7 @@ describe('Tucking a Keepsake in mid-Run', () => {
     }
   });
 
-  it('code effects install too: Unmoved replaces its modifiers instead of stacking, Reclaim hooks the Decoy', () => {
+  it('code effects install too: Unmoved replaces its modifiers instead of stacking; Reclaim raises the Decoy refund', () => {
     const tumble = setup([], 'tumble');
     tumble.run.tuckIn({ type: 'unmoved', rarity: 5 });
     tumble.run.tuckIn({ type: 'unmoved', rarity: 5 });
@@ -483,9 +485,9 @@ describe('Tucking a Keepsake in mid-Run', () => {
     expect(getKeepsakeEffects(tumble.run)!.totals).toEqual(getKeepsakeEffects(setup([{ type: 'unmoved', rarity: 5 }, { type: 'unmoved', rarity: 5 }]).run)!.totals);
 
     const lint = setup([], 'lint');
-    expect(lint.sys.hooks.decoyEnded).toBeUndefined();
+    expect(lint.sys.params.decoy.reclaimBonus).toBe(0);
     lint.run.tuckIn({ type: 'reclaim', rarity: 2 });
-    expect(lint.sys.hooks.decoyEnded).toBeTypeOf('function');
+    expect(lint.sys.params.decoy.reclaimBonus).toBeCloseTo(val('reclaim', 'volume', 2));
     expect(getKeepsakeEffects(lint.run)!.totals.reclaimVolume).toBeCloseTo(val('reclaim', 'volume', 2));
   });
 });

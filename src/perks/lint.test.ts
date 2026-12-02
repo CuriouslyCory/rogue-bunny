@@ -78,7 +78,7 @@ describe('Well-Rounded', () => {
     run.applyPerk('well_rounded');
     run.applyPerk('well_rounded');
     expect(s.cap('speed')!.max).toBeCloseTo(1.25 + 2 * FX.wellRoundedCaps.speed);
-    expect(s.cap('maxHealth')!.max).toBe(7 + 2 * FX.wellRoundedCaps.maxHealth);
+    expect(s.cap('damageReduction')!.max).toBeCloseTo(0.3 + 2 * FX.wellRoundedCaps.damageReduction);
     expect(s.cap('magnetRadius')!.max).toBeCloseTo(1 + 2 * FX.wellRoundedCaps.magnetRadius);
     expect(s.cap('knockbackResistance')!.max).toBeCloseTo(0.35 + 2 * FX.wellRoundedCaps.knockbackResistance);
     // Floors are untouched and no stat moved.
@@ -93,50 +93,72 @@ describe('Well-Rounded', () => {
     expect(s.get('speed')).toBe(1.25);
     expect(s.atCap('speed')).toBe(true);
     expect(draftablePerks(run).map((p) => p.id)).not.toContain('aerodynamic');
-    s.add({ stat: 'maxHealth', op: 'add', value: 10, source: 'test' });
-    expect(s.get('maxHealth')).toBe(7);
+    s.add({ stat: 'damageReduction', op: 'add', value: 0.6, source: 'test' });
+    expect(s.get('damageReduction')).toBeCloseTo(0.3);
     run.applyPerk('well_rounded');
     expect(s.atCap('speed')).toBe(false);
     expect(s.get('speed')).toBeCloseTo(1.331);
     expect(draftablePerks(run).map((p) => p.id)).toContain('aerodynamic');
-    expect(s.get('maxHealth')).toBe(8);
+    expect(s.get('damageReduction')).toBeCloseTo(0.3 + FX.wellRoundedCaps.damageReduction);
   });
 });
 
 describe('Smother', () => {
-  /** A Roomba 1.05× Lint's absorb limit, touching Lint. */
-  function smotherSetup(perks: string[], ratio = 1.05) {
+  /** A Roomba at `ratio` × Lint's size, touching nothing yet. */
+  function smotherSetup(perks: string[], ratio = 1) {
     const env = setup(perks);
     const b = env.run.bunny;
     const h = place(env.run, 'roomba', b.x + 1000, b.z);
-    b.setRadius(h.size / (ratio * b.stats.get('absorbRatio')));
+    b.setRadius(h.size / ratio);
     return { ...env, h };
   }
 
-  it('absorbs a clogged non-boss Hazard up to 1.1× the absorb limit on touch', () => {
-    const { run, events, h } = smotherSetup(['smother']);
-    const absorbed: unknown[] = [];
-    events.on('hazardAbsorbed', (e) => absorbed.push(e));
+  it('touching a clogged Hazard counts as a Dash: Dash damage from Lint\'s mass, once per clog', () => {
+    const { run, events, h } = smotherSetup(['smother'], 1.5);
+    const damaged: { cause: string; damage: number }[] = [];
+    events.on('hazardDamaged', (e) => damaged.push(e));
     clog(run, h, 2);
-    run.bunny.teleport(h.x, h.z);
-    const r0 = run.bunny.radius;
+    const b = run.bunny;
+    const r0 = b.radius;
+    b.teleport(h.x, h.z + h.size + b.radius - 2);
     step(run, DT * 2);
-    expect(absorbed).toHaveLength(1);
-    expect(run.hazards.hazards).not.toContain(h);
-    expect(run.bunny.radius).toBeGreaterThan(r0);
+    expect(damaged).toMatchObject([{ cause: 'smother' }]);
+    expect(h.health!.damage).toBeCloseTo(r0 ** 3);
+    expect(b.radius).toBe(r0);
+    // Touching it again in the same clog does nothing more.
+    b.teleport(h.x, h.z + h.size + b.radius - 2);
+    step(run, DT * 2);
+    expect(damaged).toHaveLength(1);
+    // A new clog arms it again.
+    clog(run, h, 2);
+    b.teleport(h.x, h.z + h.size + b.radius - 2);
+    step(run, DT * 2);
+    expect(damaged).toHaveLength(2);
   });
 
-  it('needs the clog, the Perk and the size', () => {
+  it('breaks a clogged Hazard on its last pip, scrap and all', () => {
+    const { run, events, h } = smotherSetup(['smother'], 1);
+    const broken: { cause: string }[] = [];
+    events.on('hazardBroken', (e) => broken.push(e));
+    clog(run, h, 2);
+    run.bunny.teleport(h.x, h.z + h.size + run.bunny.radius - 2);
+    step(run, DT * 2);
+    expect(broken).toMatchObject([{ hazardId: h.id, cause: 'smother' }]);
+    expect(run.hazards.hazards).not.toContain(h);
+  });
+
+  it('needs the clog and the Perk, and a Dash that would be too small does nothing', () => {
     for (const [perks, clogged, ratio] of [
-      [['smother'], false, 1.05],
-      [[], true, 1.05],
-      [['smother'], true, 1.2],
+      [['smother'], false, 1],
+      [[], true, 1],
+      [['smother'], true, 2.5],
     ] as const) {
       const { run, h } = smotherSetup([...perks], ratio);
       if (clogged) clog(run, h, 2);
-      run.bunny.teleport(h.x, h.z);
+      run.bunny.teleport(h.x, h.z + h.size + run.bunny.radius - 2);
       step(run, DT * 2);
       expect(h.dead ?? false).toBe(false);
+      expect(h.health!.damage).toBe(0);
     }
   });
 });
@@ -315,7 +337,7 @@ describe('Lint Perks install and Resume', () => {
     const back = createRun(new EventBus(), { seed: snap.seed, characterId: snap.characterId, difficulty: snap.difficulty, modifiers: snap.modifiers, loadout: snap.loadout, resume: snap });
     expect(back.perkStacks('well_rounded')).toBe(2);
     expect(back.bunny.stats.cap('speed')!.max).toBeCloseTo(1.25 + 2 * FX.wellRoundedCaps.speed);
-    expect(back.bunny.stats.cap('maxHealth')!.max).toBe(9);
+    expect(back.bunny.stats.cap('damageReduction')!.max).toBeCloseTo(0.3 + 2 * FX.wellRoundedCaps.damageReduction);
     const sys = getLintPerks(back)!;
     expect(sys).toBeDefined();
     // The clog tracker runs after Resume.

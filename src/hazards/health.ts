@@ -169,9 +169,12 @@ export function dashReachRadius(size: number, toughness: number): number {
   return size * Math.cbrt(toughness / HAZARD_HEALTH.maxHits);
 }
 
-/** Hit resistance from the inherited `maxHealth` stat (see HIT.baseHearts): multiplies the share. */
-export function hitResistance(maxHealth: number): number {
-  return (HIT.baseHearts / Math.max(1, maxHealth)) ** HIT.resistanceExponent;
+/**
+ * Pure: what hit resistance does to the share a hit sheds: × (1 − `damageReduction`), the Bunny's
+ * `damageReduction` stat (Lint 0, Tumble 0.25: 25 % less; Zap −0.25: 25 % more).
+ */
+export function hitResistance(damageReduction: number): number {
+  return Math.max(0, 1 - damageReduction);
 }
 
 export interface HazardHealthOptions {

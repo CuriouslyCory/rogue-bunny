@@ -37,13 +37,18 @@
  * With --no-hazards a Run stops at each Area's boss Tier (no boss to clear), but keeps rolling in
  * the last Area until --minutes so growth towards the boss size is measured.
  *
- * Abilities: Lint drops a Decoy when a boss telegraph or a Broom sweep targets it, or a vacuum
- * cone or spray lane is about to hit it (--decoy=boss: only the first two, the issue's policy).
- * Tumble Amasses while a boss charge lane crosses it (for the crash stun), when a Hazard it can
- * swallow is close, or when enough absorbable Debris lies around it (--amass=boss: boss lanes
+ * Abilities: the Decoy costs 3 % of Lint's volume (slice 8), so Lint sheds one only against the
+ * threats it diverts: a boss charge lane crossing it, a hunting boss about to reach it (it runs into
+ * the Decoy and clogs, a stunned boss to Dash), or a Broom sweep aimed at it; never when the cost
+ * would cross the Core. Two seconds after shedding it rolls back over the Decoy when it is near,
+ * taking the volume back, and eats its remains like any any-size Debris. --decoy=defend also
+ * sheds when a spray lane or Broom is about to hit (the pre-cost default, which beat the
+ * boss-only policy 27 → 20 wins over 60 seeds while the Decoy was free; with the cost it loses).
+ * Tumble Amasses while a boss charge lane crosses it (for the crash stun and its Dash of damage),
+ * when a Hazard it can swallow (down to its last pip) is close, or when enough absorbable Debris
+ * lies around it (--amass=boss: boss lanes
  * only); it lets go early when a vacuum cone is about to catch it (suction pulls harder while
- * channelling). Lint's default beats the issue's policy over 60 seeds (20 → 27 wins). Zap discharges at the nearest Hazard
- * in range once the Static meter is full. --no-ability plays without Abilities (for comparison).
+ * channelling). Zap discharges at the nearest Hazard in range once the Static meter is full (2 Dashes of damage and a stun). --no-ability plays without Abilities (for comparison).
  * The summary also counts boss fights and boss kills per Character. --boss plays only the house
  * boss fight: the Run starts just past the Robo-Vac's arrival size (fresh Bunny, four random
  * Perks) and stops when the Robo-Vac 9000 is beaten, so `wins` there is the boss win rate.
@@ -69,6 +74,7 @@
  *   --seeds=N plays seeds s1 … sN when no seed is given (default: alpha … echo).
  */
 import { getAbilitySystem, type AmassAbility, type DecoyAbility, type DischargeAbility } from '../src/abilities';
+import { amassSwallows } from '../src/abilities/amass';
 import { EventBus } from '../src/core/events';
 import type { InputSource, InputState } from '../src/core/input';
 import { Rng } from '../src/core/rng';
@@ -125,10 +131,15 @@ const AMASS_FEED_COUNT = 14;
 const AMASS_FEED_RANGE = 8;
 /** 'feed' Amasses when a swallowable Hazard's edge is within this many r. */
 const AMASS_SWALLOW_RANGE = 3;
-/** Lint's Decoy policy: 'defend' (default: boss telegraphs, Broom aggro, and vacuum cones or spray lanes about to hit) or 'boss' (the first two only, the issue's policy). */
-const decoyPolicy = opt('decoy') === 'boss' ? 'boss' : 'defend';
+/** Seconds a Decoy is left to lure before the bot rolls back over it to take its volume back. */
+const DECOY_LURE_TIME = 2;
+/** A hunting boss within this many Bunny radii of Lint's surface gets a Decoy in its way. */
+const DECOY_HUNT_GAP = 2;
+/** Lint's Decoy policy: 'boss' (default: boss charge lanes, a hunting boss about to reach Lint, and Broom sweeps) or 'defend' (also a spray lane or Broom about to hit). */
+const decoyPolicy = opt('decoy') === 'defend' ? 'defend' : 'boss';
 const ALL_HITS: ReadonlySet<'vacuum' | 'spray' | 'broom'> = new Set(['vacuum', 'spray', 'broom']);
 const VACUUM_HITS: ReadonlySet<'vacuum' | 'spray' | 'broom'> = new Set(['vacuum']);
+const LURED_HITS: ReadonlySet<'vacuum' | 'spray' | 'broom'> = new Set(['spray', 'broom']);
 /** Boss fight only: start the house at Tier 5 (the Robo-Vac 9000 arrives 3 s later) and stop when it falls. */
 const bossOnly = args.includes('--boss');
 /**
@@ -143,6 +154,7 @@ const quiet = args.includes('--quiet');
 const stalls = args.includes('--stalls');
 /** --eat=near: head for the nearest absorbable Debris, whatever its size (a casual player), instead of the best. */
 const eatNear = opt('eat') === 'near';
+
 /** --sight=S: the bot only looks for Debris within S × the view radius (default 1; a casual player watches round the Bunny). */
 const sight = Number(opt('sight') ?? 1);
 /** Hazards hit as usual (knockback, shedding) but can't kill: measures pacing, not survival. */
@@ -586,6 +598,16 @@ class Bot implements InputSource {
     }
     // Pickups are worth a detour (a short one while the Expansion drains the bar).
     const detour = this.run.hazards.hazards.some((h) => h instanceof TheExpansion && !h.dead) ? 0.2 : 0.6;
+    // Lint's Decoy holds 3 % of its volume: once it has had DECOY_LURE_TIME s to draw the threat, roll back over it.
+    const decoy = (getAbilitySystem(this.run)?.controller as DecoyAbility | undefined)?.decoy;
+    if (decoy && decoy.armed && decoy.age >= DECOY_LURE_TIME) {
+      const path = this.planner.pathTo(decoy.x, decoy.z, r + decoy.radius);
+      if (path >= 0 && path < viewRadiusFor(r, this.run.tier) * detour) {
+        this.steer = this.planner.steerTo(decoy.x, decoy.z, r + decoy.radius);
+        this.target = null;
+        return;
+      }
+    }
     for (const p of this.run.pickups.floor) {
       const path = this.planner.pathTo(p.x, p.z, r + p.radius);
       if (path >= 0 && path < viewRadiusFor(r, this.run.tier) * detour) {
@@ -653,14 +675,18 @@ class Bot implements InputSource {
     return along > -b.radius && along < a.range + b.radius && side < (a.radius + b.radius) * pad + along * a.spread;
   }
 
-  /** A non-boss Hazard that an Amass would swallow on contact has its edge within AMASS_SWALLOW_RANGE r. */
+  /** A non-boss Hazard that an Amass would swallow on contact (`amassSwallows`: its last pip) has its edge within AMASS_SWALLOW_RANGE r. */
   private swallowNear(): boolean {
     const { bunny, hazards } = this.run;
     const r = bunny.radius;
     const ratio = bunny.stats.get('absorbRatio');
-    const swallow = r * (getAbilitySystem(this.run)?.params.amass.absorbRatio ?? 0);
+    const absorbRatio = getAbilitySystem(this.run)?.params.amass.absorbRatio ?? 0;
+    // In a boss fight Amass is for the boss's charge lane: swallowing its minions held the channel and stalled the fight.
+    if (hazards.hazards.some((h) => !h.dead && h instanceof RoboVac9000)) return false;
     return hazards.hazards.some((h) => {
-      if (h.dead || h.intangible || h.def.boss || h.size > swallow || canAbsorb(r, ratio, h.size)) return false;
+      if (!amassSwallows(r, h, absorbRatio)) return false;
+      // Same rule as HazardManager: a Hazard with health is absorbed by size only when its health options allow it.
+      if ((!h.health || h.health.opts.absorbable) && canAbsorb(r, ratio, h.size)) return false;
       const hr = h.shape.kind === 'circle' ? h.shape.radius : Math.max(h.shape.halfW, h.shape.halfD);
       return Math.hypot(h.x - bunny.x, h.z - bunny.z) - r - hr < AMASS_SWALLOW_RANGE * r;
     });
@@ -712,14 +738,17 @@ class Bot implements InputSource {
     const bosses = hazards.hazards.filter((h): h is RoboVac9000 => !h.dead && h instanceof RoboVac9000);
     if (sys.data.id === 'decoy') {
       const ctl = sys.controller as DecoyAbility;
-      if (!ctl.ready) return { ability: false, abilityHeld: false };
-      const bossAim = bosses.some((b) => b.state === 'telegraph' && this.laneCrosses(b));
+      // canShed: off cooldown, and its 3 % cost would not take Lint below the Core.
+      if (!ctl.canShed) return { ability: false, abilityHeld: false };
+      // A boss charge lane crossing Lint (the charge goes for the Decoy), or a hunting boss about to
+      // reach Lint (it runs into the Decoy and clogs: a stunned boss to Dash).
+      const bossAim = bosses.some((b) => (b.state === 'telegraph' && this.laneCrosses(b)) || (b.state === 'hunt' && Math.hypot(b.x - bunny.x, b.z - bunny.z) - b.cfg.contactRadius * b.scale - bunny.radius < bunny.radius * DECOY_HUNT_GAP));
       const broomAim = hazards.hazards.some((h) => {
         if (h.dead || h.def.id !== 'broom') return false;
         const br = h as Broom;
         return br.state === 'telegraph' && Math.hypot(bunny.x - br.pivotX, bunny.z - br.pivotZ) < BROOM.aggroRange + bunny.radius;
       });
-      return { ability: bossAim || broomAim || (decoyPolicy === 'defend' && this.imminentHit()), abilityHeld: false };
+      return { ability: bossAim || broomAim || (decoyPolicy === 'defend' && this.imminentHit(LURED_HITS)), abilityHeld: false };
     }
     if (sys.data.id === 'amass') {
       const ctl = sys.controller as AmassAbility;

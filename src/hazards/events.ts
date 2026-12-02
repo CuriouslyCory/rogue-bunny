@@ -1,4 +1,5 @@
 /** Hazard-related events, added to GameEvents by augmentation (see src/core/events.ts). */
+import type { DamageCause } from './index';
 import type { StunCause } from './status';
 
 declare module '../core/events' {
@@ -6,12 +7,16 @@ declare module '../core/events' {
     /** A Hazard small enough was absorbed (emitted before hazardRemoved). */
     hazardAbsorbed: { hazardId: number; defId: string; size: number; radius: number; boss: boolean };
     /**
-     * A Dash hit a Hazard's weak point (src/hazards/health.ts): `damage` health taken (0 and
-     * `tooSmall` when the Bunny bounced off), `health` left of `maxHealth`.
+     * A Hazard with health took damage (src/hazards/health.ts): a Dash on its weak point (`cause`
+     * 'dash'), Smother, or an Ability in Dash units ('discharge', 'amass'). `damage` health taken (0
+     * and `tooSmall` when a Dash would be too small), `health` left of `maxHealth`.
      */
-    hazardDamaged: { hazardId: number; defId: string; damage: number; tooSmall: boolean; health: number; maxHealth: number; boss: boolean };
-    /** A Hazard's health ran out: Broken (its scrap is on the floor; emitted before hazardRemoved). */
-    hazardBroken: { hazardId: number; defId: string; size: number; boss: boolean };
+    hazardDamaged: { hazardId: number; defId: string; damage: number; tooSmall: boolean; health: number; maxHealth: number; boss: boolean; cause: DamageCause };
+    /**
+     * A Hazard's health ran out: Broken at (x, z) by `cause` (its scrap is on the floor; emitted
+     * before hazardRemoved). Thunderstruck and Recharge Snack act on cause 'discharge'.
+     */
+    hazardBroken: { hazardId: number; defId: string; size: number; boss: boolean; cause: DamageCause; x: number; z: number };
     /** A Hazard started telegraphing an attack (floor decal shown). */
     hazardTelegraph: { hazardId: number; defId: string; attack: string; duration: number };
     /** The Bunny lost volume to a Hazard; `pieces` Debris were scattered on the floor. */

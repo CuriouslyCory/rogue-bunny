@@ -26,17 +26,17 @@ function characterCard(c: CharacterDef): HTMLElement {
   const caps = c.caps;
   const ability = getAbility(c.ability);
   const extra = {
-    decoy: `The cooldown starts when the Decoy ends. Touching it briefly stuns a Hazard (a clog); sprays and blasts pop it.`,
-    amass: `While holding, move at ${AMASS.moveSpeedMul * 100}% speed, ignore knockback, and take ${AMASS.damageReduction * 100}% less damage. Vacuums pull ${AMASS.suctionMul}× as hard. Pull Debris and non-boss Hazards up to ${AMASS.pullRatio}× your radius; swallow non-boss Hazards up to ${AMASS.absorbRatio}× on contact. A charging boss crashes into you.`,
-    discharge: `Use with a full Static meter. Roll above ${DISCHARGE.minSpeedFraction * 100}% speed to charge; Dash counts ${DISCHARGE.dashMultiplier}×. Below ${DISCHARGE.drainSpeedFraction * 100}% speed, lose ${DISCHARGE.drainPerSec * 100}% charge per second. Normal Hazards become scrap; bosses are stunned for ${DISCHARGE.bossStun} s, then cannot be Discharged for ${DISCHARGE.groundedFor} s (Grounded).`,
+    decoy: `It costs ${DECOY.cost * 100}% of your volume: roll back over it, or absorb what is left of it once it pops, to get that back. The cooldown starts when the Decoy ends. Touching it briefly stuns a Hazard (a clog); sprays and blasts pop it.`,
+    amass: `While holding, move at ${AMASS.moveSpeedMul * 100}% speed, ignore knockback, and take ${AMASS.damageReduction * 100}% less damage. Vacuums pull ${AMASS.suctionMul}× as hard. Pull Debris and non-boss Hazards up to ${AMASS.pullRatio}× your radius; a pulled Hazard that touches you is stunned, and one a single Dash would break (its last pip) is swallowed whole, scrap and all. A charging boss crashes into you: stunned, and it takes ${AMASS.bossCrashDashes} Dash of damage.`,
+    discharge: `Use with a full Static meter. Roll above ${DISCHARGE.minSpeedFraction * 100}% speed to charge; Dash counts ${DISCHARGE.dashMultiplier}×. Below ${DISCHARGE.drainSpeedFraction * 100}% speed, lose ${DISCHARGE.drainPerSec * 100}% charge per second. The target takes ${DISCHARGE.dashes} Dashes of damage (none if it is too big for your Dash to hurt) and is stunned for ${DISCHARGE.stun} s; bosses are stunned for ${DISCHARGE.bossStun} s, then cannot be Discharged for ${DISCHARGE.groundedFor} s (Grounded).`,
   }[c.ability];
   return card(
     c.name,
     ability.icon,
     note(c.description),
     note(`Strengths: ${c.strengths.join(' · ')}. Weaknesses: ${c.weaknesses.join(' · ')}.`),
-    note(`Base stats (Casual, before Shop Upgrades): toughness ${s.maxHealth} · speed ×${s.speed} · acceleration ×${s.acceleration} · starting radius ${s.startRadius} cm · Dash cooldown ${s.dashCooldown} s · magnet reach ${s.magnetRadius} r · knockback resistance ${Math.round(s.knockbackResistance * 100)}% · suction ×${s.suctionMultiplier}.`),
-    note(`Permanent stat limits: speed ×${caps.speed?.max} · toughness ${caps.maxHealth?.max} · Dash cooldown at least ${caps.dashCooldown?.min} s · magnet ${caps.magnetRadius?.max} r · knockback resistance ${Math.round((caps.knockbackResistance?.max ?? 0) * 100)}% · suction at least ×${caps.suctionMultiplier?.min}.`),
+    note(`Base stats (Casual, before Shop Upgrades): hit resistance ${Math.round(s.damageReduction * 100)}% · speed ×${s.speed} · acceleration ×${s.acceleration} · starting radius ${s.startRadius} cm · Dash cooldown ${s.dashCooldown} s · magnet reach ${s.magnetRadius} r · knockback resistance ${Math.round(s.knockbackResistance * 100)}% · suction ×${s.suctionMultiplier}.`),
+    note(`Permanent stat limits: speed ×${caps.speed?.max} · hit resistance ${Math.round((caps.damageReduction?.max ?? 0) * 100)}% · Dash cooldown at least ${caps.dashCooldown?.min} s · magnet ${caps.magnetRadius?.max} r · knockback resistance ${Math.round((caps.knockbackResistance?.max ?? 0) * 100)}% · suction at least ×${caps.suctionMultiplier?.min}.`),
     abilityCard(c.ability, []),
     note(`Use ${ability.trigger === 'hold' ? 'hold' : 'tap'} E, right mouse button, or the touch Ability button. ${extra}`),
   );
@@ -46,7 +46,7 @@ function characters(): HTMLElement[] {
   return [
     note('Abilities are available from your first Run. r means your current Bunny radius. These are base values without Keepsakes; Upgrades, Perks and Difficulty can change your stats. Timed effects apply after permanent stat limits.'),
     ...CHARACTERS.map(characterCard),
-    note(`An Ability can stun a boss at most once every ${ABILITY_RULES.bossStunInterval} s. Ram the stunned boss to land a hit. Lint’s base clog lasts ${DECOY.clogStun} s.`),
+    note(`An Ability can stun a boss at most once every ${ABILITY_RULES.bossStunInterval} s. Dash into the stunned boss to land a hit. Lint’s base clog lasts ${DECOY.clogStun} s.`),
   ];
 }
 

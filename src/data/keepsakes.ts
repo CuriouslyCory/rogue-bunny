@@ -209,7 +209,7 @@ export const KEEPSAKE_TYPES: readonly KeepsakeType[] = [
     name: 'Reclaim',
     icon: '♻️',
     effects: { volume: { common: 0.01, mythic: 0.04 } },
-    describe: (v) => `A spent Decoy leaves fibre worth ${pct(v('volume'))} of your volume`,
+    describe: (v) => `Your Decoy gives back ${pct(v('volume'))} of your volume more than it cost`,
   },
   // --- Tumble · Amass: hand-set per-rarity ladders (`steps`), not the rarity curve. ---
   {

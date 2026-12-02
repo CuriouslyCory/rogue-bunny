@@ -4,8 +4,8 @@
  * floors in KEEPSAKE_FLOORS. The Run uses it through the params modifier registered in
  * ./keepsakeEffects.ts; Character select uses it for the Ability card numbers, so both agree.
  *
- * Effects that need code at runtime (Reclaim, Unmoved's stat modifiers) read their values with
- * `keepsakeTotals` and live in ./keepsakeEffects.ts. Amass reads Collapse and Feast from its params.
+ * Effects that need code at runtime (Unmoved's stat modifiers) read their values with
+ * `keepsakeTotals` and live in ./keepsakeEffects.ts. Reclaim is a number: the Decoy's reclaimBonus. Amass reads Collapse and Feast from its params.
  */
 import { KEEPSAKE_FLOORS, loadoutValue, type Loadout } from '../data/keepsakes';
 import { baseAbilityParams, type AbilityParams } from './params';
@@ -55,6 +55,7 @@ export function applyLoadout(p: AbilityParams, loadout: Loadout | undefined): Ab
   d.bossClogStun += k.clogStun / 2;
   d.wandererLureRange += k.wanderRange;
   d.lureRangeMul *= 1 + k.lureRange;
+  d.reclaimBonus += k.reclaimVolume;
 
   const a = p.amass;
   a.forceMul *= 1 + k.denseForce;

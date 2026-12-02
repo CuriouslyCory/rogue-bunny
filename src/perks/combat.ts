@@ -71,7 +71,7 @@ export class CombatSystem implements System {
     run.disposables.add(
       // Emitted while the Dash is still on, before the weak-point contact ends it.
       run.events.on('hazardDamaged', (e) => {
-        if (e.health <= 0) return;
+        if (e.cause !== 'dash' || e.health <= 0) return;
         const h = run.hazards.hazards.find((x) => x.id === e.hazardId);
         if (h) this.spikyStun(run, h);
       }),

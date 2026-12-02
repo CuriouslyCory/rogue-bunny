@@ -90,7 +90,7 @@ export class Bunny {
   amassing = false;
   /** Fraction of Hazard damage taken off while `amassing` (set by Amass). */
   amassGuard = 0;
-  /** Largest non-boss Hazard size Amass swallows on contact right now (0 when not amassing). */
+  /** Largest non-boss Hazard without health Amass swallows on contact right now (0 when not amassing; with health: its last pip). */
   amassSwallowSize = 0;
   /** Zap's Static meter, 0..1 (null for Characters without one). Drives Zap's glow. */
   staticCharge: number | null = null;

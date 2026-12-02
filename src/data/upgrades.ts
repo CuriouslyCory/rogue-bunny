@@ -16,7 +16,7 @@ export interface UpgradeData {
 }
 
 export const UPGRADES: readonly UpgradeData[] = [
-  { id: 'extra_heart', name: 'Extra Heart', icon: '❤️', description: '+1 toughness: hits shed less', maxLevel: 2, baseCost: 80, costGrowth: 2.2, stat: 'maxHealth', op: 'add', perLevel: 1 },
+  { id: 'extra_heart', name: 'Extra Heart', icon: '❤️', description: '+10 percentage points of hit resistance', maxLevel: 2, baseCost: 80, costGrowth: 2.2, stat: 'damageReduction', op: 'add', perLevel: 0.1 },
   { id: 'fast_feet', name: 'Fast Feet', icon: '👟', description: '+5% speed', maxLevel: 3, baseCost: 40, costGrowth: 1.8, stat: 'speed', op: 'mul', perLevel: 0.05 },
   { id: 'head_start', name: 'Head Start', icon: '🌱', description: '+10% starting radius', maxLevel: 3, baseCost: 50, costGrowth: 1.8, stat: 'startRadius', op: 'mul', perLevel: 0.1 },
   { id: 'wide_choice', name: 'Wide Choice', icon: '🃏', description: '4 Perk options instead of 3', maxLevel: 1, baseCost: 220, costGrowth: 1, stat: 'perkChoices', op: 'add', perLevel: 1 },
