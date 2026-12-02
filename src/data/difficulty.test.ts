@@ -42,7 +42,7 @@ describe('difficulty definitions', () => {
   it('keeps Casual as the original balance', () => {
     const c = DIFFICULTIES.casual;
     for (const k of ['hazardSpeed', 'hazardBudget', 'spawnInterval', 'graceSeconds', 'attackTiming', 'pickupRate', 'fluff'] as const) expect(c[k]).toBe(1);
-    expect(c.maxHealth).toBe(0);
+    expect(c.damageReduction).toBe(0);
     expect(c.areaHeal).toBe(1);
     expect(difficultyModifiers(c)).toEqual([]);
   });
@@ -58,7 +58,7 @@ describe('difficulty definitions', () => {
       expect(harder.spawnInterval).toBeLessThan(easier.spawnInterval);
       expect(harder.graceSeconds).toBeLessThan(easier.graceSeconds);
       expect(harder.attackTiming).toBeLessThan(easier.attackTiming);
-      expect(harder.maxHealth).toBeLessThanOrEqual(easier.maxHealth);
+      expect(harder.damageReduction).toBeLessThanOrEqual(easier.damageReduction);
       expect(harder.pickupRate).toBeLessThanOrEqual(easier.pickupRate);
       expect(harder.areaHeal).toBeLessThanOrEqual(easier.areaHeal);
       expect(harder.fluff).toBeGreaterThan(easier.fluff);
@@ -79,16 +79,16 @@ describe('difficulty in a Run', () => {
     expect(makeRun('arcade').getStats().difficulty).toBe('arcade');
   });
 
-  it('Hardcore takes a heart (never the last one), so hits shed more, and slows Pickups; Arcade keeps the hearts', () => {
+  it('Hardcore takes 25 % hit resistance, so hits shed more, and slows Pickups; Arcade keeps it', () => {
     const casual = makeRun('casual');
-    expect(casual.bunny.stats.get('maxHealth')).toBe(3);
-    expect(makeRun('arcade').bunny.stats.get('maxHealth')).toBe(3);
+    expect(casual.bunny.stats.get('damageReduction')).toBe(0);
+    expect(makeRun('arcade').bunny.stats.get('damageReduction')).toBe(0);
     const lint = makeRun('hardcore');
-    expect(lint.bunny.stats.get('maxHealth')).toBe(2);
-    // Mass is health: the lost heart is lost hit resistance, so the same hit sheds more.
+    expect(lint.bunny.stats.get('damageReduction')).toBe(-0.25);
+    // Mass is health: the lost hit resistance makes the same hit shed 25 % more.
     expect(bunnyHitShare(lint.bunny, lint.bunny.radius)).toBeGreaterThan(bunnyHitShare(casual.bunny, casual.bunny.radius));
     expect(lint.bunny.stats.get('pickupLuck')).toBeCloseTo(DIFFICULTIES.hardcore.pickupRate);
-    expect(makeRun('hardcore', 'zap').bunny.stats.get('maxHealth')).toBe(1);
+    expect(makeRun('hardcore', 'zap').bunny.stats.get('damageReduction')).toBe(-0.5);
   });
 
   it('heals a heart (a share of the volume) on reaching a new area, except on Hardcore', () => {

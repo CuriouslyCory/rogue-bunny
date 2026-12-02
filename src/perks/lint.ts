@@ -2,7 +2,7 @@
  * Lint's Character Perks (drafted only by Lint). Numbers: CHARACTER_PERK_EFFECTS in
  * src/data/perks.ts; sizes and ranges in Bunny radii (r).
  *
- *   Well-Rounded   apply() raises Lint's `max` caps by stacks × wellRoundedCaps (speed, maxHealth,
+ *   Well-Rounded   apply() raises Lint's `max` caps by stacks × wellRoundedCaps (speed, damageReduction,
  *                  magnetRadius, knockbackResistance) with StatBlock.setCapBonus; no stat is granted.
  *                  The System re-syncs it from run.perkStacks each tick.
  *   Smother        a contactOverride (chained before any earlier one): a clogged non-boss Hazard up

@@ -24,10 +24,10 @@ const def = (data: PerkData, apply: (run: Run, stacks: number) => void, capStats
 const statPerk = (data: PerkData, key: StatKey, op: 'add' | 'mul', value: number): PerkDef => def(data, stat(data.id, key, op, value), [key]);
 
 export const PERK_DEFS: PerkDef[] = [
-  // Thick Fur also heals, so it stays on offer at the heart cap.
+  // Thick Fur also heals, so it stays on offer at the damage-reduction cap.
   def(PERKS.thick_fur, (run) => {
-    stat('thick_fur', 'maxHealth', 'add', FX.thickFurHealth)(run);
-    run.bunny.heal(FX.thickFurHealth * HIT.heartShare);
+    stat('thick_fur', 'damageReduction', 'add', FX.thickFurReduction)(run);
+    run.bunny.heal(HIT.heartShare);
   }),
   statPerk(PERKS.aerodynamic, 'speed', 'mul', FX.aerodynamicSpeed),
   statPerk(PERKS.sticky_fibers, 'absorbRatio', 'add', FX.stickyFibersRatio),

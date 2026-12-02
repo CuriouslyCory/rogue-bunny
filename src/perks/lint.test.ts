@@ -78,7 +78,7 @@ describe('Well-Rounded', () => {
     run.applyPerk('well_rounded');
     run.applyPerk('well_rounded');
     expect(s.cap('speed')!.max).toBeCloseTo(1.25 + 2 * FX.wellRoundedCaps.speed);
-    expect(s.cap('maxHealth')!.max).toBe(7 + 2 * FX.wellRoundedCaps.maxHealth);
+    expect(s.cap('damageReduction')!.max).toBeCloseTo(0.3 + 2 * FX.wellRoundedCaps.damageReduction);
     expect(s.cap('magnetRadius')!.max).toBeCloseTo(1 + 2 * FX.wellRoundedCaps.magnetRadius);
     expect(s.cap('knockbackResistance')!.max).toBeCloseTo(0.35 + 2 * FX.wellRoundedCaps.knockbackResistance);
     // Floors are untouched and no stat moved.
@@ -93,13 +93,13 @@ describe('Well-Rounded', () => {
     expect(s.get('speed')).toBe(1.25);
     expect(s.atCap('speed')).toBe(true);
     expect(draftablePerks(run).map((p) => p.id)).not.toContain('aerodynamic');
-    s.add({ stat: 'maxHealth', op: 'add', value: 10, source: 'test' });
-    expect(s.get('maxHealth')).toBe(7);
+    s.add({ stat: 'damageReduction', op: 'add', value: 0.6, source: 'test' });
+    expect(s.get('damageReduction')).toBeCloseTo(0.3);
     run.applyPerk('well_rounded');
     expect(s.atCap('speed')).toBe(false);
     expect(s.get('speed')).toBeCloseTo(1.331);
     expect(draftablePerks(run).map((p) => p.id)).toContain('aerodynamic');
-    expect(s.get('maxHealth')).toBe(8);
+    expect(s.get('damageReduction')).toBeCloseTo(0.3 + FX.wellRoundedCaps.damageReduction);
   });
 });
 
@@ -315,7 +315,7 @@ describe('Lint Perks install and Resume', () => {
     const back = createRun(new EventBus(), { seed: snap.seed, characterId: snap.characterId, difficulty: snap.difficulty, modifiers: snap.modifiers, loadout: snap.loadout, resume: snap });
     expect(back.perkStacks('well_rounded')).toBe(2);
     expect(back.bunny.stats.cap('speed')!.max).toBeCloseTo(1.25 + 2 * FX.wellRoundedCaps.speed);
-    expect(back.bunny.stats.cap('maxHealth')!.max).toBe(9);
+    expect(back.bunny.stats.cap('damageReduction')!.max).toBeCloseTo(0.3 + 2 * FX.wellRoundedCaps.damageReduction);
     const sys = getLintPerks(back)!;
     expect(sys).toBeDefined();
     // The clog tracker runs after Resume.

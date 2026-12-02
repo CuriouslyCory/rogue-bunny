@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { NO_INPUT } from '../core/input';
-import { getDifficulty } from '../data/difficulty';
+import { DIFFICULTIES, getDifficulty } from '../data/difficulty';
 import { DIRECTOR } from '../data/hazards';
 import { PICKUP_SPAWN } from '../data/pickups';
 import { PERK_EFFECTS } from '../data/perks';
@@ -203,7 +203,7 @@ describe('Run assembly', () => {
     expect(run.bunny.stats.modifiers().some((m) => m.source === 'upgrade:fast_feet')).toBe(true);
     expect(run.perkStacks('aerodynamic')).toBe(1);
     expect(run.difficulty).toBe(getDifficulty('hardcore'));
-    expect(run.bunny.stats.get('maxHealth')).toBe(base.bunny.stats.get('maxHealth') - 1);
+    expect(run.bunny.stats.get('damageReduction')).toBeCloseTo(base.bunny.stats.get('damageReduction') + DIFFICULTIES.hardcore.damageReduction);
     expect(run.area).toBe('neighborhood');
 
     const spawned: string[] = [];

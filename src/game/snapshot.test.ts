@@ -70,7 +70,7 @@ describe('Run snapshot', () => {
     expect(back.perkStacks('aerodynamic')).toBe(2);
     expect(back.perkStacks('thick_fur')).toBe(1);
     expect(back.bunny.stats.get('speed')).toBeCloseTo(run.bunny.stats.get('speed'));
-    expect(back.bunny.stats.get('maxHealth')).toBe(run.bunny.stats.get('maxHealth'));
+    expect(back.bunny.stats.get('damageReduction')).toBe(run.bunny.stats.get('damageReduction'));
     // Mass is health: the hurt Bunny keeps its size and can still heal back up to its largest size.
     expect(back.bunny.maxRadius * back.bunny.unit).toBeCloseTo(run.bunny.maxRadius * run.bunny.unit);
     expect(back.bunny.radius).toBeLessThan(back.bunny.maxRadius);

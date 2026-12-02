@@ -37,7 +37,7 @@ export const PERKS = {
  */
 export const CHARACTER_PERKS = {
   // Lint
-  well_rounded: { id: 'well_rounded', name: 'Well-Rounded', icon: '🧦', description: "Raises Lint's caps: speed +0.1, +1 toughness, magnet +0.25, knockback resistance +0.1", maxStacks: 3, character: 'lint' },
+  well_rounded: { id: 'well_rounded', name: 'Well-Rounded', icon: '🧦', description: "Raises Lint's caps: speed +0.1, damage reduction +5%, magnet +0.25, knockback resistance +0.1", maxStacks: 3, character: 'lint' },
   smother: { id: 'smother', name: 'Smother', icon: '🫧', description: 'Touch a clogged Hazard up to 1.1× your absorb limit to absorb it', unique: true, character: 'lint' },
   loose_threads: { id: 'loose_threads', name: 'Loose Threads', icon: '🪢', description: 'A Hazard drops 1 / 2 / 3 fibre pieces when its clog ends', maxStacks: 3, character: 'lint' },
   lint_trail: { id: 'lint_trail', name: 'Lint Trail', icon: '🌀', description: 'Dashing leaves a 2 s fluff streak that clogs the first Hazard to cross it', maxStacks: 3, character: 'lint' },
@@ -59,7 +59,7 @@ export const CHARACTER_PERKS = {
 /** Character Perk numbers. Ranges and sizes are in Bunny radii (r); per-stack arrays are indexed by stacks − 1. */
 export const CHARACTER_PERK_EFFECTS = {
   /** Well-Rounded: added to Lint's caps per stack (it grants none of these stats). */
-  wellRoundedCaps: { speed: 0.1, maxHealth: 1, magnetRadius: 0.25, knockbackResistance: 0.1 },
+  wellRoundedCaps: { speed: 0.1, damageReduction: 0.05, magnetRadius: 0.25, knockbackResistance: 0.1 },
   /** Smother: a clogged non-boss Hazard up to this × Lint's absorb limit is absorbed on touch. */
   smotherRatio: 1.1,
   /** Loose Threads: fibre pieces a Hazard drops when its clog ends, each this size (r), landing up to looseThreadsSpread r beyond its edge. */
@@ -109,7 +109,8 @@ export function perStack<T>(values: readonly T[], stacks: number): T | undefined
 }
 
 export const PERK_EFFECTS = {
-  thickFurHealth: 1,
+  /** Thick Fur: damage reduction per stack (interim; slice 10 makes it "hits shed 15 % less per stack"). */
+  thickFurReduction: 0.1,
   aerodynamicSpeed: 1.1,
   stickyFibersRatio: 0.05,
   staticFieldMagnet: 0.35,

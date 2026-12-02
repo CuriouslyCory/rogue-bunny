@@ -10,7 +10,7 @@
  *   readoutRange(run)          how far (world units) the pips and the preview reach
  *
  * The preview uses the same share as a real hit (`bunnyHitShare`: `hitShare` × hit resistance from
- * the Bunny's `maxHealth` stat, which the Character, the Difficulty and Upgrades set) at the
+ * the Bunny's `damageReduction` stat, which the Character, the Difficulty and Upgrades set) at the
  * Hazard's size and weight 1 (most attacks). It leaves out the combat damage filter
  * (src/perks/combat.ts): shields, dodge rolls, revives and Amass's guard are chances or charges a
  * hit may or may not use up, so the preview shows the hit as it lands without them.

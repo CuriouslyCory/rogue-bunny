@@ -56,18 +56,18 @@ describe('stat stacking: Character + Upgrades + Perks', () => {
     expect(s.startRadius).toBeCloseTo((1.2 + 0.1) * 1.3);
   });
 
-  it('Extra Heart + Thick Fur stack the maxHealth stat into hit resistance, and Thick Fur heals', () => {
+  it('Extra Heart + Thick Fur add damage reduction (hits shed less, up to the cap), and Thick Fur heals', () => {
     const plain = new Run(new EventBus(), { seed: 'hp', characterId: 'tumble' });
-    const run = new Run(new EventBus(), { seed: 'hp', characterId: 'tumble', modifiers: upgradeModifiers({ extra_heart: 2 }) });
+    const run = new Run(new EventBus(), { seed: 'hp', characterId: 'tumble', modifiers: upgradeModifiers({ extra_heart: 1 }) });
     const b = run.bunny;
-    expect(b.stats.get('maxHealth')).toBe(7);
+    expect(b.stats.get('damageReduction')).toBeCloseTo(0.35);
     const size = b.radius;
-    expect(bunnyHitShare(b, size)).toBeCloseTo(bunnyHitShare(plain.bunny, size) * Math.sqrt(5 / 7));
+    expect(bunnyHitShare(b, size)).toBeCloseTo(bunnyHitShare(plain.bunny, size) * (0.65 / 0.75));
     b.damage(0.2, 'test');
     const hurt = b.radius;
     run.applyPerk('thick_fur');
-    expect(b.stats.get('maxHealth')).toBe(8);
-    expect(bunnyHitShare(b, size)).toBeCloseTo(bunnyHitShare(plain.bunny, size) * Math.sqrt(5 / 8));
+    expect(b.stats.get('damageReduction')).toBeCloseTo(0.45);
+    expect(bunnyHitShare(b, size)).toBeCloseTo(bunnyHitShare(plain.bunny, size) * (0.55 / 0.75));
     expect(b.radius ** 3).toBeCloseTo(hurt ** 3 * 1.1);
   });
 

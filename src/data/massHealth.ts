@@ -19,14 +19,6 @@ export const HIT = {
   minShare: 0.04,
   maxShare: 0.4,
   /**
-   * Hit resistance from the inherited `maxHealth` stat (hearts): hits shed × (baseHearts /
-   * maxHealth) ^ resistanceExponent, so a Character, Upgrade, Perk or Difficulty that adds a heart
-   * makes hits shed less and one that removes a heart makes them shed more (about ±25 % per heart
-   * from the base 3). Slices 8 and 10 replace this with real hit resistance.
-   */
-  baseHearts: 3,
-  resistanceExponent: 0.5,
-  /**
    * Volume share one inherited "heart" of healing restores (Crumb Cake, Regrowth, the cheats'
    * heal), never past the largest size reached this Run.
    */

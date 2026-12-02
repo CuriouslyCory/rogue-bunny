@@ -58,7 +58,7 @@ describe('stat modifiers', () => {
 });
 
 describe('stat caps', () => {
-  const caps = { speed: { max: 1.05 }, dashCooldown: { min: 2.5 }, maxHealth: { max: 4 } };
+  const caps = { speed: { max: 1.05 }, dashCooldown: { min: 2.5 }, damageReduction: { max: 0.3 } };
 
   it('clamps base + Shop + Perks to the cap, then applies timed effects on top', () => {
     const s = computeStats(
@@ -82,7 +82,7 @@ describe('stat caps', () => {
   });
 
   it('caps a stat even without modifiers, and global limits still apply last', () => {
-    expect(computeStats({ ...BASE_BUNNY_STATS, maxHealth: 6 }, [], { caps }).maxHealth).toBe(4);
+    expect(computeStats({ ...BASE_BUNNY_STATS, damageReduction: 0.5 }, [], { caps }).damageReduction).toBe(0.3);
     const t = computeStats(BASE_BUNNY_STATS, [{ stat: 'speed', op: 'mul', value: 0.01, source: 'x', priority: TIMED_PRIORITY }], { caps });
     expect(t.speed).toBe(0.1);
   });
@@ -104,6 +104,6 @@ describe('stat caps', () => {
     b.add({ stat: 'dashCooldown', op: 'mul', value: 0.7, source: 'perk:quick_dash' });
     expect(b.atCap('dashCooldown')).toBe(true);
     expect(b.atCap('absorbRatio')).toBe(false);
-    expect(b.cap('maxHealth')).toEqual({ max: 4 });
+    expect(b.cap('damageReduction')).toEqual({ max: 0.3 });
   });
 });

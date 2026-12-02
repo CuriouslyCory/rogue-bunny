@@ -24,8 +24,8 @@ export interface DifficultyDef {
   graceSeconds: number;
   /** × attack wind-ups (telegraphs, warm-ups), turret cooldowns and boss summon intervals. */
   attackTiming: number;
-  /** Added to the Character's `maxHealth` stat, now hit resistance (negative: hits shed more; at least 1 remains). */
-  maxHealth: number;
+  /** Added to the Character's `damageReduction` stat (hit resistance; negative: hits shed more). */
+  damageReduction: number;
   /** × Pickup spawn rate (the pickupLuck stat). */
   pickupRate: number;
   /** Hearts' worth of mass (× HIT.heartShare of the volume) restored on reaching a new area. */
@@ -44,7 +44,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultyDef>> = {
     spawnInterval: 1,
     graceSeconds: 1,
     attackTiming: 1,
-    maxHealth: 0,
+    damageReduction: 0,
     pickupRate: 1,
     areaHeal: 1,
     fluff: 1,
@@ -58,7 +58,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultyDef>> = {
     spawnInterval: 0.8,
     graceSeconds: 0.6,
     attackTiming: 0.85,
-    maxHealth: 0,
+    damageReduction: 0,
     pickupRate: 1,
     areaHeal: 1,
     fluff: 2,
@@ -72,7 +72,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultyDef>> = {
     spawnInterval: 0.6,
     graceSeconds: 0.35,
     attackTiming: 0.7,
-    maxHealth: -1,
+    damageReduction: -0.25,
     pickupRate: 0.7,
     areaHeal: 0,
     fluff: 5,
@@ -87,7 +87,7 @@ export function getDifficulty(id: string | null | undefined): DifficultyDef {
 export function difficultyModifiers(d: DifficultyDef): StatModifier[] {
   const out: StatModifier[] = [];
   const source = `difficulty:${d.id}`;
-  if (d.maxHealth !== 0) out.push({ stat: 'maxHealth', op: 'add', value: d.maxHealth, source });
+  if (d.damageReduction !== 0) out.push({ stat: 'damageReduction', op: 'add', value: d.damageReduction, source });
   if (d.pickupRate !== 1) out.push({ stat: 'pickupLuck', op: 'mul', value: d.pickupRate, source });
   return out;
 }
