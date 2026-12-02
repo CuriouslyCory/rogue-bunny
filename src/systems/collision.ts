@@ -113,16 +113,23 @@ function debrisPenetration(house: HouseLayout, x: number, z: number, size: numbe
   return pen;
 }
 
+/** Debris too big (above radius × pushRatio) or locked for the Bunny to shove, unless it is cut off (`bunny.shoveDebris`). */
+export function debrisTooBigToPush(b: Bunny, d: Debris): boolean {
+  return d.size > b.radius * TUNING.push.ratio || debrisLocked(b, d);
+}
+
 /**
  * Almost-absorbable Obstacle Debris (size ≤ radius × pushRatio) gets shoved: it takes most of
  * the overlap and the Bunny is slowed rather than stopped. Reads as "nearly big enough" and
- * keeps the Bunny from being boxed in by clutter it can't absorb yet. Returns false (no push)
- * when the Debris is too big or would be shoved into a wall or furniture.
+ * keeps the Bunny from being boxed in by clutter it can't absorb yet. While such Debris cuts the
+ * Bunny off from the Room's main floor (`bunny.shoveDebris`, src/systems/pocket.ts) any Debris
+ * is shoved, whatever its size. Returns false (no push) when the Debris is too big or would be
+ * shoved into a wall or furniture.
  */
 export function pushDebris(run: Run, d: Debris, p: PushOut): boolean {
   const b = run.bunny;
   const c = TUNING.push;
-  if (d.size > b.radius * c.ratio || debrisLocked(b, d)) return false;
+  if (!b.shoveDebris && debrisTooBigToPush(b, d)) return false;
   const nx = d.x - p.x * c.share;
   const nz = d.z - p.z * c.share;
   // Template Debris (chairs at a table) may start touching furniture: allow any shove that
@@ -171,6 +178,7 @@ export const collisionSystem: System = {
         const p = circleVsCircle(b.x, b.z, b.radius, d.x, d.z, d.size * 0.85);
         if (!p) continue;
         if (pushDebris(run, d, p)) continue;
+        b.debrisBlocked = true;
         applyPush(b, p);
       }
     }

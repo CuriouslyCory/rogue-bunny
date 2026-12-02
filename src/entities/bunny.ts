@@ -47,6 +47,14 @@ export class Bunny {
    * contact, Debris and the Doors always use the real radius.
    */
   pocketRadius: number | null = null;
+  /**
+   * The squeeze rule for pockets, Debris side (src/systems/pocket.ts): set while Debris it can neither
+   * absorb nor push cuts the Bunny off from the Room's main floor. It can then shove any Debris it
+   * presses into, whatever its size (`pushDebris`), so it can get out.
+   */
+  shoveDebris = false;
+  /** Set by the collision System when the Bunny pressed into Debris it could not absorb or push; the pocket System reads and clears it. */
+  debrisBlocked = false;
   /** Largest radius this Run, in world units of the current Area (re-based with the radius). */
   maxRadius: number;
   /**
@@ -132,6 +140,7 @@ export class Bunny {
     this.rooted = 0;
     this.squeeze = 1;
     this.pocketRadius = null;
+    this.shoveDebris = this.debrisBlocked = false;
   }
 
   /** Radius the Bunny collides with against walls and furniture: the real radius, or less while cut off in a pocket (`pocketRadius`). */

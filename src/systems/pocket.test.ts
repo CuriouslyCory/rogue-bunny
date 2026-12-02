@@ -4,6 +4,9 @@ import { rect } from '../core/math';
 import { TUNING } from '../data/tuning';
 import { createRun } from '../game/assembly';
 import { Run } from '../game/run';
+import type { Debris } from '../entities/debris';
+import { canAbsorbDebris } from './absorb';
+import { PocketSystem } from './pocket';
 import { NO_MAIN_FLOOR, mainFloor } from './spawner';
 import type { HouseLayout, Obstacle } from '../world/types';
 
@@ -189,5 +192,121 @@ describe('the squeeze rule for pockets', () => {
     step(back, 4, { x: 280, z: 520 });
     expect(bb.z).toBeGreaterThan(430);
     expect(bb.pocketRadius).toBeNull();
+  });
+});
+
+/**
+ * The pocket Room with its front wall gone (a 160 cm mouth, x 200–360 at z 360) and a Debris disc
+ * too big to absorb or push (`size` 70, colliding at 59.5) across it, like a waste bin across the
+ * corner between two counters: a 25 cm Bunny inside cannot pass it on either side.
+ */
+function debrisPocketRun(): { run: Run; bin: Debris } {
+  const run = pocketRun();
+  run.house = { ...run.house, obstacles: run.house.obstacles.filter((o) => !o.id.startsWith('front')) };
+  const bin = run.debris.spawn(openType(run), 280, 380, run.rng.fork('bin'), { size: 70 })!;
+  return { run, bin };
+}
+
+/** A Debris type with no Tier lock. */
+function openType(run: Run): number {
+  return run.debris.types.findIndex((t) => !t.lockedUntilTier);
+}
+
+/** Steps the Run with the stick held towards `to`, removing every Debris but `keep` each tick. */
+function stepWith(run: Run, keep: Debris | readonly Debris[], seconds: number, to: { x: number; z: number }, every?: () => void): void {
+  const b = run.bunny;
+  run.input = {
+    sample: () => {
+      const l = Math.hypot(to.x - b.x, to.z - b.z) || 1;
+      return { moveX: (to.x - b.x) / l, moveZ: (to.z - b.z) / l, dash: false };
+    },
+  };
+  const others: Debris[] = [];
+  for (let i = 0; i < Math.round(seconds * 60); i++) {
+    others.length = 0;
+    run.debris.forEach((d) => {
+      if (Array.isArray(keep) ? !keep.includes(d) : d !== keep) others.push(d);
+    });
+    for (const d of others) run.debris.remove(d);
+    run.update(DT);
+    every?.();
+  }
+}
+
+describe('the squeeze rule for pockets: Debris closing a pocket', () => {
+  it('lets a Bunny cut off by Debris it can neither absorb nor push shove it aside and get out', () => {
+    const { run, bin } = debrisPocketRun();
+    const b = run.bunny;
+    b.setRadius(25);
+    b.teleport(280, 270);
+    expect(canAbsorbDebris(b, bin)).toBe(false);
+    expect(bin.size).toBeGreaterThan(b.radius * TUNING.push.ratio);
+    stepWith(run, bin, 0.5, { x: 280, z: 520 });
+    expect(b.shoveDebris).toBe(true);
+    // Straight out through the mouth, shoving the bin ahead until there is room to pass it: the
+    // Bunny is no longer cut off, so it stops shoving (the bin is too big to push again).
+    stepWith(run, bin, 3, { x: 280, z: 560 });
+    expect(b.z).toBeGreaterThan(355);
+    expect(bin.z).toBeGreaterThan(430);
+    expect(b.shoveDebris).toBe(false);
+    const parked = { x: bin.x, z: bin.z };
+    // Round it and out on to the main floor.
+    stepWith(run, bin, 3, { x: 60, z: 480 });
+    expect(b.x).toBeLessThan(120);
+    expect(b.z).toBeGreaterThan(400);
+    expect(b.shoveDebris).toBe(false);
+    expect(b.pocketRadius).toBeNull();
+    expect({ x: bin.x, z: bin.z }).toEqual(parked);
+  });
+
+  it('counts a Bunny standing inside the Debris\' blocked disc (no free start cell) as cut off', () => {
+    const { run, bin } = debrisPocketRun();
+    const b = run.bunny;
+    b.setRadius(25);
+    // Inside the pocket, its centre well within the bin's blocked disc (0.85 × 70 + 25 = 84.5 from the
+    // bin's centre): every main-floor cell under it is marked blocked, so the flood has no free start.
+    b.teleport(bin.x, bin.z - 50);
+    const sys = run.getSystem<PocketSystem>('pocket')!;
+    const reaches = (sys as unknown as { reachesPastDebris(r: Run, radius: number): boolean }).reachesPastDebris.bind(sys);
+    expect(reaches(run, b.radius)).toBe(false);
+  });
+
+  it('drops shove permission the moment a held radius takes over', () => {
+    const { run } = debrisPocketRun();
+    const b = run.bunny;
+    b.setRadius(25);
+    b.shoveDebris = true;
+    const sys = run.getSystem<PocketSystem>('pocket')!;
+    (sys as unknown as { hold(r: Run, radius: number): void }).hold(run, 20);
+    expect(b.pocketRadius).toBe(20);
+    expect(b.shoveDebris).toBe(false);
+  });
+
+  it('would leave the Bunny stuck without it', () => {
+    const { run, bin } = debrisPocketRun();
+    const b = run.bunny;
+    b.setRadius(25);
+    b.teleport(280, 270);
+    // Never let the pocket System see it pressing into the bin: the rule never takes hold.
+    const blind = () => (b.debrisBlocked = b.shoveDebris = false);
+    stepWith(run, bin, 3, { x: 280, z: 560 }, blind);
+    stepWith(run, bin, 3, { x: 60, z: 480 }, blind);
+    expect(b.z).toBeLessThan(360);
+    expect([bin.x, bin.z]).toEqual([280, 380]);
+  });
+
+  it('leaves Debris too big to push alone on open floor', () => {
+    const run = pocketRun();
+    const b = run.bunny;
+    const big = run.debris.spawn(openType(run), 150, 500, run.rng.fork('big'), { size: 70 })!;
+    b.setRadius(25);
+    b.teleport(50, 500);
+    let pressed = false;
+    stepWith(run, big, 3, { x: 250, z: 500 }, () => {
+      expect(b.shoveDebris).toBe(false);
+      pressed ||= Math.hypot(b.x - big.x, b.z - big.z) < big.size * 0.85 + b.radius + 1;
+    });
+    expect(pressed).toBe(true);
+    expect([big.x, big.z]).toEqual([150, 500]);
   });
 });

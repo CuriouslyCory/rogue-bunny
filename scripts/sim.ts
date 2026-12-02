@@ -1,8 +1,8 @@
 /**
  * Headless balance bot. Plays Runs like a competent player: it plans paths on a coarse
  * occupancy grid (walls, furniture it cannot roll under, Obstacle Debris), heads for the best
- * absorbable Debris it can see, sidesteps Hazard telegraphs, picks a random Perk from every draft
- * (Room rewards on a Floor, Tier-ups off one), takes the first Trinket a Stash offers, grabs Pickups it passes and fights the boss by dodging charges and ramming it
+ * absorbable Debris it can see, sidesteps Hazard telegraphs, picks Perks and Trinkets by the route
+ * policy's scores (scripts/routePolicy.ts), grabs Pickups it passes and fights the boss by dodging charges and ramming it
  * while stunned (against Sagittarius A* it leaves star clusters for the boss to choke on, and
  * against a Pulsar it backs out of reach of the lit beams; it steps off a Gamma-ray burst's locked
  * lane). Against the Expansion (no body: nothing to dodge or ram) it keeps eating the best Debris
@@ -10,24 +10,28 @@
  * 15 s, Big Rips and, per Character, the fight's length (spawn → collapse). Prints when each Tier
  * is reached, plus how the Run ended, and boss stuns by cause.
  *
- * House Runs play the seeded Floor (src/world/floorGraph.ts, plan in src/data/floor.ts). In every
- * Room but the Boss Room the bot eats (and in an Ambush dodges or breaks the waves) until the
- * doorway is open (the Room goal met and the Bunny big enough) and the Bunny is near its Doors'
- * maximum (or the doorway has been open a while), then goes through a Door that takes it without
- * walking to it or opening the Floor map: the first, left to right, into a Room type it has not
- * visited yet this Run, else the first (so a Run meets mixed Room types; slice 13 adds a route
- * policy); in the Boss Room it breaks the boss by Dashing into it while it is stunned (or outgrows
+ * House Runs play the seeded Floor (src/world/floorGraph.ts, plan in src/data/floor.ts) by the
+ * route policy (scripts/routePolicy.ts, see its header): in every Room but the Boss Room the bot
+ * eats (and in an Ambush dodges or breaks the waves) until the doorway is open (the Room goal met
+ * and the Bunny big enough) and the Bunny is near its Doors' maximum, or past it holding the Lint it
+ * banks for a Trader ahead (--bank=N Perks' worth, default BANK_PERKS; 0 never banks) or out of food,
+ * then goes through the Door the policy scores best (by fit and Room type against the Run's state)
+ * without walking to it or opening the Floor map; in the Boss Room it breaks the boss by Dashing into it while it is stunned (or outgrows
  * it), then leaves through the front door, which wins the Run; while its Dash is too small to hurt
  * the boss it feeds, preferring Tufts and scrap. It Dashes into Roombas' weak points
  * (rear and sides) once their hit pips (`healthDashes`, as the HUD shows them) are at most
- * CHASE_MAX_DASHES, and puts a stunned boss its Dash would hurt before any nearer target. The summary prints one line per Character: Floors
- * cleared and the clear rate against the Difficulty's band, deaths (with the map row and Room type
- * each happened in, also printed per Run), timeouts, the Bunny's radius ÷ the Room's Core when hits
- * landed (mean by map row), the map rows reached, the median
- * time per row, Room types visited and Ambush waves survived / broken, against the 8–12 minute House
- * target, and Lint earned, spent and left per Run. At a Lint Trader the bot buys the cheapest Perk it
- * can pay for with Lint, while any is affordable, and on leaving its Room with mass too while that
- * keeps the Bunny at the Doors' minimum (slice 13 adds a real policy). The sim exits non-zero when any Character's Floor Run times out (a stall)
+ * CHASE_MAX_DASHES, and puts a stunned boss its Dash would hurt before any nearer target. Every
+ * Floor Run prints a summary (with --quiet too): its end and time against the 8–12 minute House
+ * target, the map row and Room type of a death, the route (Room type and seconds per row), Lint
+ * earned (from surplus), spent and left with what it bought, and the Perks, Trinkets and set bonuses
+ * it took. The summary prints per Character: Floors cleared and the clear rate against the
+ * Difficulty's band, deaths (by Room type and map row), timeouts, the Bunny's radius ÷ the Room's
+ * Core when hits landed (mean by map row), the map rows reached, the median time per row, Room types
+ * entered and Ambush waves survived / broken, the median clear time against the target, Lint per Run
+ * and the share of it spent, Trader purchases by item and payment, time per Room by type, set
+ * bonuses reached and how many builds differ. At a Lint Trader the bot buys what the policy wants
+ * with Lint on entering its Room, and on leaving it one Perk or Trinket at a time with mass while that
+ * keeps the Bunny at the Doors' minimum, eating back up between purchases. The sim exits non-zero when any Character's Floor Run times out (a stall)
  * or its clear rate falls below the Difficulty's band (FLOOR_CLEAR_BANDS: Casual 80 %); deaths are
  * part of the design and do not fail it on their own (not with --no-hazards, which has no boss to clear).
  *
@@ -50,8 +54,8 @@
  * only); it lets go early when a vacuum cone is about to catch it (suction pulls harder while
  * channelling). Zap discharges at the nearest Hazard in range once the Static meter is full (2 Dashes of damage and a stun; a boss is only stunned). --no-ability plays without Abilities (for comparison).
  * The summary also counts boss fights and boss kills per Character. --boss plays only the house
- * boss fight: the Run starts just past the Robo-Vac's arrival size (fresh Bunny, four random
- * Perks) and stops when the Robo-Vac 9000 is beaten, so `wins` there is the boss win rate.
+ * boss fight: the Run starts just past the Robo-Vac's arrival size (fresh Bunny, with the rewards
+ * of the Rooms walked through on the way, picked by the route policy) and stops when the Robo-Vac 9000 is beaten, so `wins` there is the boss win rate.
  *
  * Boss parity gate (docs/design.md, "Bosses"; BOSS_PARITY in src/data/floor.ts): --parity
  * (`pnpm sim:parity`) plays, per Character and seed (s1 … s60 unless seeds are given), the House
@@ -84,7 +88,7 @@
  *                 [--radius=R]   start the Bunny at radius R in the start Area's units (unranked)
  *                 [--difficulty=casual|arcade|hardcore]
  *                 [--loadout=type:rarity,type:rarity | --loadout=max] [--validate]
- *                 [--parity] [--policy=break|grow]
+ *                 [--parity] [--policy=break|grow] [--bank=N]
  *   --seeds=N plays seeds s1 … sN when no seed is given (default: alpha … echo).
  */
 import { getAbilitySystem, type AmassAbility, type DecoyAbility, type DischargeAbility } from '../src/abilities';
@@ -102,6 +106,7 @@ import type { Debris } from '../src/entities/debris';
 import { createRun } from '../src/game/assembly';
 import type { Run } from '../src/game/run';
 import { itemKey } from '../src/game/trader';
+import { BANK_PERKS, nextPurchase, RoutePolicy } from './routePolicy';
 import type { Hazard } from '../src/hazards';
 import type { BossWinPath } from '../src/hazards/events';
 import { RoboVac9000 } from '../src/hazards/robovac';
@@ -215,11 +220,11 @@ const eatNear = opt('eat') === 'near';
 const sight = Number(opt('sight') ?? 1);
 /** Hazards hit as usual (knockback, shedding) but can't kill: measures pacing, not survival. */
 const god = args.includes('--god');
-/** Seconds the bot keeps eating in a Room after its doorway opens before going through anyway. */
-const FLOOR_LINGER = 45;
 /** The House Run's target length in minutes (docs/design.md, phase 1 plan), which the summary compares the median clear time to. */
 const HOUSE_TARGET_MIN = 8;
 const HOUSE_TARGET_MAX = 12;
+/** --bank=N: Perks' worth of Lint the route policy banks for a Trader ahead (default BANK_PERKS; 0 never banks). */
+const bankPerks = opt('bank') === undefined ? BANK_PERKS : Number(opt('bank'));
 const traceAt = opt('trace') === undefined ? undefined : Number(opt('trace'));
 const fixedPerks = opt('perks')?.split(',');
 const fixedTrinkets = opt('trinkets')?.split(',');
@@ -1122,7 +1127,7 @@ interface Validation {
 }
 const summary: Record<
   string,
-  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[]; kinds: Record<string, number>; deathKinds: Record<string, number>; deathRows: Record<string, number>; hitCore: Record<string, number[]>; waves: { survived: number; broken: number }; perks: number[]; trinkets: number[]; lintEarned: number[]; lintSpent: number[]; lintLeft: number[]; bought: number[]; boughtMass: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
+  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[]; kinds: Record<string, number>; deathKinds: Record<string, number>; deathRows: Record<string, number>; hitCore: Record<string, number[]>; waves: { survived: number; broken: number }; perks: number[]; trinkets: number[]; lintEarned: number[]; lintSpent: number[]; lintLeft: number[]; lintSurplus: number[]; bought: Record<string, number>; kindTimes: Record<string, number[]>; setBonuses: number[]; builds: string[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
 > = {};
 const BOSS_IDS = AREA_ORDER.map((a) => AREA_BOSSES[a].id);
 const modifiers = upgradeModifiers(upgrades);
@@ -1172,7 +1177,7 @@ for (const characterId of parityOnly ? [] : chars) {
     deaths: 0,
     n: 0,
     /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per row and in the Boss Room (clears), rows per Floor, Rooms entered by type, deaths by Room type and by map row ("row/rows"), the Bunny's radius ÷ the Room's Core when each hit landed (by map row), Ambush waves survived / broken, Perks picked per Run. */
-    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[], kinds: {} as Record<string, number>, deathKinds: {} as Record<string, number>, deathRows: {} as Record<string, number>, hitCore: {} as Record<string, number[]>, waves: { survived: 0, broken: 0 }, perks: [] as number[], trinkets: [] as number[], lintEarned: [] as number[], lintSpent: [] as number[], lintLeft: [] as number[], bought: [] as number[], boughtMass: [] as number[] },
+    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[], kinds: {} as Record<string, number>, deathKinds: {} as Record<string, number>, deathRows: {} as Record<string, number>, hitCore: {} as Record<string, number[]>, waves: { survived: 0, broken: 0 }, perks: [] as number[], trinkets: [] as number[], lintEarned: [] as number[], lintSpent: [] as number[], lintLeft: [] as number[], lintSurplus: [] as number[], bought: {} as Record<string, number>, kindTimes: {} as Record<string, number[]>, setBonuses: [] as number[], builds: [] as string[] },
     fights: {} as Record<string, number>,
     kills: {} as Record<string, number>,
     abilityUses: 0,
@@ -1212,18 +1217,30 @@ for (const characterId of parityOnly ? [] : chars) {
     let doorAt = -1;
     let maxRow = 0;
     const roomTimes: number[] = [];
+    /** Seconds in each Room entered, by Room type (the last Room's added at the end of the Run). */
+    const kindTimes: Array<[RoomKind, number]> = [];
     events.on('doorOpened', (e) => {
       doorAt = run.time;
       log.push(`${fmt(run.time)} ${e.roomId} door open r=${run.bunny.radius.toFixed(1)} goal ${Math.round((run.floor?.goalFraction ?? 0) * 100)}%`);
     });
     events.on('doorPassed', (e) => {
       roomTimes[run.floor?.graph.nodes[e.room]?.row ?? 0] = run.time - roomAt;
+      const kind = run.floor?.graph.nodes[e.room]?.room.kind;
+      if (kind) kindTimes.push([kind, run.time - roomAt]);
       log.push(`${fmt(run.time)} through ${e.roomId}'s door ${e.door + 1} r=${run.bunny.radius.toFixed(1)}${e.surplus > 0 ? ` (surplus ${Math.round(e.surplus)} → ${e.currency} Lint)` : ''}`);
     });
     let minLogged = false;
     /** Room types entered this Run, in order (the start Room first), for the route and the summary. */
     const route: RoomKind[] = onFloor ? [run.floor!.room.kind] : [];
-    let perksPicked = 0;
+    /** Perks taken this Run (drafts and the Trader), in order, Lint from Doors' surplus, set bonuses gained. */
+    const perksTaken: string[] = [];
+    events.on('perkApplied', (e) => perksTaken.push(e.perkId));
+    let lintSurplus = 0;
+    events.on('currencyChanged', (e) => {
+      if (e.source === 'surplus') lintSurplus += e.amount;
+    });
+    let setBonuses = 0;
+    events.on('setBonusGained', () => setBonuses++);
     events.on('roomEntered', (e) => {
       minLogged = false;
       roomAt = run.time;
@@ -1242,31 +1259,30 @@ for (const characterId of parityOnly ? [] : chars) {
     events.on('roomRewarded', (e) => log.push(`${fmt(run.time)} ${e.roomId} reward ${e.reward}${e.drafts ? ` (${e.drafts} Perk draft${e.drafts > 1 ? 's' : ''})` : ''}${e.trinketPicks ? ` (${e.trinketPicks} Trinket pick${e.trinketPicks > 1 ? 's' : ''})` : ''}${e.currency ? ` +${e.currency} Lint` : ''}`));
     events.on('trinketTaken', (e) => log.push(`${fmt(run.time)} trinket ${e.trinketId} (${e.source})`));
     events.on('setBonusGained', (e) => log.push(`${fmt(run.time)} set bonus ${e.tag}`));
-    // The Stash's Trinket pick (a simple policy until slice 13): the first offered.
+    // The route policy (scripts/routePolicy.ts): Doors, when to leave a Room, Perk and Trinket picks, the Lint Trader.
+    const policy = new RoutePolicy(run, bankPerks);
+    // The Stash's Trinket pick: the best-scoring Trinket offered.
     events.on('roomRewarded', () => {
-      while (run.trinketPick.active) if (!run.trinketPick.choose(run.trinketPick.offer.trinkets[0]!.id)) break;
-    });
-    // The Lint Trader (a simple policy until slice 13): buy the cheapest Perk it can pay for with
-    // Lint, again while any is affordable, on entering its Room; and on leaving it, with mass too,
-    // while paying keeps the Bunny at the Doors' minimum (the Room's Debris eaten pays out as Perks).
-    let bought = 0;
-    let boughtMass = 0;
-    const trade = (withMass: boolean) => {
-      for (;;) {
-        const f = run.floor;
-        const stall = f?.trader ?? [];
-        const perks = stall.map((o, k) => ({ o, k })).filter(({ o }) => !o.sold && o.item.kind === 'perk').sort((a, b) => a.o.price - b.o.price);
-        const lint = perks.find(({ o }) => o.price <= run.currency);
-        const mass = withMass && f ? perks.find(({ o }) => o.mass && run.radiusAfterMass(o.price) >= f.window.min) : undefined;
-        const r = lint ? run.buy(lint.k) : mass ? run.buy(mass.k, 'mass') : null;
-        if (!r?.ok) break;
-        bought++;
-        if (!lint) boughtMass++;
-        log.push(`${fmt(run.time)} bought ${itemKey(r.offer.item)} for ${r.offer.price} Lint${lint ? '' : ' in mass'} (${run.currency} left, r=${run.bunny.radius.toFixed(1)})`);
+      while (run.trinketPick.active) {
+        const id = policy.pickTrinket();
+        if (!id || !run.trinketPick.choose(id)) break;
       }
+    });
+    // The Lint Trader: buy what the policy wants with Lint on entering its Room (and, with mass, on
+    // leaving it: see the Room loop below). `bought` counts purchases by item kind and payment.
+    const bought: Record<string, number> = {};
+    /** Buys the policy's next item; false when it wants nothing more (or can't pay). */
+    const buyOne = (withMass: boolean) => {
+      const want = nextPurchase(run, withMass);
+      const r = want ? run.buy(want.index, want.pay) : null;
+      if (!want || !r?.ok) return false;
+      const key = `${r.offer.item.kind}${want.pay === 'mass' ? ' (mass)' : ''}`;
+      bought[key] = (bought[key] ?? 0) + 1;
+      log.push(`${fmt(run.time)} bought ${itemKey(r.offer.item)} for ${r.offer.price} Lint${want.pay === 'mass' ? ' in mass' : ''} (${run.currency} left, r=${run.bunny.radius.toFixed(1)})`);
+      return true;
     };
     events.on('roomRewarded', (e) => {
-      if (e.reward === 'shop') trade(false);
+      if (e.reward === 'shop') while (buyOne(false));
     });
     events.on('ambushWave', (e) => log.push(`${fmt(run.time)} ambush wave ${e.wave + 1}/${e.waves} (${e.seconds} s) r=${run.bunny.radius.toFixed(1)}`));
     events.on('ambushWaveEnded', (e) => {
@@ -1314,22 +1330,19 @@ for (const characterId of parityOnly ? [] : chars) {
       });
       enterBossRoom(run);
     }
-    const perkRng = new Rng(`${seed}:perks`);
     let hits = 0;
     if (withHazards) {
       if (god) {
         // Mass is health: a hit that would end the Run lands nothing.
         run.bunny.damageFilters.push((share) => (run.bunny.wouldDie(share) ? 0 : share));
       }
-      // Picks immediately (the Run is never paused), at random: every draft queued, by a Room reward
+      // Picks immediately (the Run is never paused), the policy's best: every draft queued, by a Room reward
       // on a Floor (roomRewarded) or a Tier-up off one.
       const pickPerks = () => {
         while (run.perkDraft.active) {
-          const { perks } = run.perkDraft.offer;
-          const pick = perks[Math.floor(perkRng.next() * perks.length)];
-          if (!pick || !run.perkDraft.choose(pick.id)) break;
-          perksPicked++;
-          log.push(`${fmt(run.time)} T${run.tier} perk ${pick.id}`);
+          const pick = policy.pickPerk();
+          if (!pick || !run.perkDraft.choose(pick)) break;
+          log.push(`${fmt(run.time)} T${run.tier} perk ${pick}`);
         }
       };
       events.on('tierUp', pickPerks);
@@ -1384,19 +1397,30 @@ for (const characterId of parityOnly ? [] : chars) {
         else if (run.area === leaveArea) run.enterNextArea();
         leaveArea = null;
       }
-      // A Room: once the Bunny is near the Doors' maximum (into the Boss Room, which has none: the
-      // window width over the minimum) or the doorway has been open a while, go through a Door
-      // that takes the Bunny: the first into a Room type not visited yet this Run, else the first.
+      // A Room: once the route policy is done with it (near the Doors' maximum, or past it with the
+      // Lint it banked for a Trader ahead; in a Trader's Room, nothing more it wants to buy with
+      // mass), go through the Door the policy scores best (scripts/routePolicy.ts).
       const f = run.floor;
+      policy.observe();
       if (f && !f.isBossRoom && !minLogged && run.bunny.realRadius >= f.window.min) {
         minLogged = true;
         log.push(`${fmt(run.time)} big enough for ${f.room.id}'s doors r=${run.bunny.radius.toFixed(1)} goal ${Math.round(f.goalFraction * 100)}%`);
       }
-      if (f && !f.isBossRoom && f.doorOpen && !run.ended && (run.bunny.realRadius >= f.goalRadius * 0.92 || run.time - doorAt > FLOOR_LINGER)) {
-        if (f.trader) trade(true);
-        const takes = f.doors.map((_, k) => k).filter((k) => f.canTake(k, run.bunny.realRadius));
-        const fresh = takes.find((k) => !route.includes(f.graph.nodes[f.doors[k]!.to]!.room.kind));
-        run.passDoor(fresh ?? takes[0]);
+      if (f && policy.wantsToLeave(doorAt < 0 ? 0 : run.time - doorAt)) {
+        // At the Trader: Lint first, then one item in mass (eat back up before the next).
+        let boughtNow = false;
+        if (f.trader) {
+          while (buyOne(false)) boughtNow = true;
+          if (buyOne(true)) boughtNow = true;
+        }
+        if (boughtNow) policy.ate();
+        else {
+          const door = policy.chooseDoor(route);
+          if (door >= 0) {
+            log.push(`${fmt(run.time)} doors ${policy.doorScores(route).map((v, k) => `${k + 1}:${f.graph.nodes[f.doors[k]!.to]!.room.kind} ${Number.isFinite(v) ? v.toFixed(2) : '-'}`).join(', ')} → ${door + 1}`);
+            run.passDoor(door);
+          }
+        }
       }
       if (traceAt !== undefined && run.time > traceAt && run.time < traceAt + 6 && i % 15 === 0) {
         const b = run.bunny;
@@ -1426,6 +1450,7 @@ for (const characterId of parityOnly ? [] : chars) {
     if (run.endReason === 'died') sum.deaths++;
     // The map row a death happened in ("row/rows"; the last row is the Boss Room's): the design's check that deaths come late in the Floor.
     const deathRow = run.endReason === 'died' && run.floor ? `${run.floor.row + 1}/${run.floor.rowCount}` : undefined;
+    let floorLine = '';
     if (onFloor && !bossOnly) {
       const fl = sum.floor;
       fl.runs++;
@@ -1437,21 +1462,40 @@ for (const characterId of parityOnly ? [] : chars) {
         if (deathRow) fl.deathRows[deathRow] = (fl.deathRows[deathRow] ?? 0) + 1;
       } else fl.timeout++;
       for (const k of route) fl.kinds[k] = (fl.kinds[k] ?? 0) + 1;
-      fl.perks.push(perksPicked);
+      fl.perks.push(perksTaken.length);
       fl.trinkets.push(run.trinkets.length);
       fl.lintEarned.push(run.currencyEarned);
       fl.lintSpent.push(run.currencySpent);
       fl.lintLeft.push(run.currency);
-      fl.bought.push(bought);
-      fl.boughtMass.push(boughtMass);
-      log.unshift(`route ${route.join(' > ')} · ${perksPicked} Perks · Trinkets ${run.trinkets.join(', ') || 'none'} · Lint earned ${run.currencyEarned}, spent ${run.currencySpent} (${bought} bought, ${boughtMass} with mass), left ${run.currency}`);
+      fl.lintSurplus.push(lintSurplus);
+      for (const [k, n] of Object.entries(bought)) fl.bought[k] = (fl.bought[k] ?? 0) + n;
+      fl.setBonuses.push(setBonuses);
+      // The build: every Perk held, starting Perks (`--perks=`) included; perksTaken counts only drafts and the Trader.
+      const perksHeld = run.getStats().perks;
+      fl.builds.push([[...perksHeld].sort().join(','), [...run.trinkets].sort().join(',')].join(' | '));
       for (let k = 0; k <= maxRow; k++) fl.reached[k] = (fl.reached[k] ?? 0) + 1;
-      if (run.endReason === 'victory' && run.floor) fl.bossTimes.push(run.time - roomAt);
+      // The Room the Run ended in (the Boss Room on a clear; where it died or timed out otherwise).
+      if (run.floor) {
+        if (run.endReason === 'victory') fl.bossTimes.push(run.time - roomAt);
+        kindTimes.push([run.floor.room.kind, run.time - roomAt]);
+      }
+      for (const [k, t] of kindTimes) (fl.kindTimes[k] ??= []).push(t);
       fl.rows.push(run.floor?.rowCount ?? 0);
       roomTimes.forEach((t, k) => (fl.roomTimes[k] ??= []).push(t));
+      // The per-Run summary (printed with --quiet too): route by map row, Lint, build, where a death happened, time against the target.
+      const vsTarget = run.time < HOUSE_TARGET_MIN * 60 ? `${fmt(HOUSE_TARGET_MIN * 60 - run.time)} under` : run.time > HOUSE_TARGET_MAX * 60 ? `${fmt(run.time - HOUSE_TARGET_MAX * 60)} over` : 'within';
+      const buys = Object.entries(bought).map(([k, n]) => `${n} ${k}`).join(', ');
+      const perkList = [...new Set(perksHeld)].map((id) => { const n = perksHeld.filter((x) => x === id).length; return n > 1 ? `${id}×${n}` : id; }).join(', ');
+      floorLine = [
+        `${characterId} seed=${seed} ${run.endReason ?? 'timeout'} at ${fmt(run.time)} (${vsTarget} the ${HOUSE_TARGET_MIN}–${HOUSE_TARGET_MAX} min target)${deathRow ? `, died in row ${deathRow} (${route[route.length - 1]})` : ''}`,
+        `    route ${route.map((k, i) => `${i + 1}:${k}${kindTimes[i] ? ` ${fmt(kindTimes[i]![1])}` : ''}`).join(' > ')}`,
+        `    Lint earned ${run.currencyEarned} (${lintSurplus} surplus), spent ${run.currencySpent}, left ${run.currency}${buys ? ` · bought ${buys}` : ''}`,
+        `    Perks ${perkList || 'none'} · Trinkets ${run.trinkets.join(', ') || 'none'}${setBonuses ? ` · ${setBonuses} set bonus${setBonuses > 1 ? 'es' : ''}` : ''}`,
+      ].join('\n');
     }
     for (const a of run.getStats().areas ?? []) if (a.cleared) (sum.acts[a.area] ??= []).push(a.timeSec);
     if (validate) validateRun(run, sum.v, `${characterId} seed=${seed}`);
+    if (floorLine) console.log(floorLine);
     if (quiet) continue;
     const tiers = TIERS.map((t) => `${t.name} ${fmt(run.tierTimes[t.index])}`).join(' | ');
     console.log(
@@ -1492,9 +1536,16 @@ for (const [id, s] of Object.entries(summary)) {
     const target = med(fl.cleared);
     const vs = target === undefined ? '' : target < HOUSE_TARGET_MIN * 60 ? 'under' : target > HOUSE_TARGET_MAX * 60 ? 'over' : 'within';
     const kinds = (['feeding', 'ambush', 'trader', 'stash', 'boss'] as const).map((k) => `${k} ${fl.kinds[k] ?? 0}`).join(', ');
-    console.log(`          Rooms entered: ${kinds} · Ambush waves survived ${fl.waves.survived}, broken ${fl.waves.broken} · Perks per Run (median) ${med(fl.perks) ?? 0} · Trinkets per Run (median) ${med(fl.trinkets) ?? 0}${vs ? ` · clear time ${fmt(target)} ${vs} the ${HOUSE_TARGET_MIN}–${HOUSE_TARGET_MAX} min House target` : ''}`);
+    console.log(`          Rooms entered: ${kinds} · Ambush waves survived ${fl.waves.survived}, broken ${fl.waves.broken} · Perks per Run (drafts and the Trader, median) ${med(fl.perks) ?? 0} · Trinkets per Run (median) ${med(fl.trinkets) ?? 0}${vs ? ` · clear time ${fmt(target)} ${vs} the ${HOUSE_TARGET_MIN}–${HOUSE_TARGET_MAX} min House target` : ''}`);
     const range = (xs: number[]) => `${Math.min(...xs)}–${med(xs)}–${Math.max(...xs)}`;
-    console.log(`          Lint per Run (min–median–max): earned ${range(fl.lintEarned)}, spent ${range(fl.lintSpent)}, left ${range(fl.lintLeft)} · Trader Perks bought ${range(fl.bought)} (with mass ${range(fl.boughtMass)})`);
+    const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    const spentShare = total(fl.lintEarned) > 0 ? `${Math.round((total(fl.lintSpent) / total(fl.lintEarned)) * 100)}%` : 'n/a';
+    const buys = Object.entries(fl.bought).sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => `${k} ${n}`).join(', ');
+    console.log(`          Lint per Run (min–median–max): earned ${range(fl.lintEarned)} (surplus ${range(fl.lintSurplus)}), spent ${range(fl.lintSpent)}, left ${range(fl.lintLeft)} · spent share ${spentShare} · Trader buys (all Runs) ${buys || 'none'}`);
+    const kindTime = (['feeding', 'ambush', 'trader', 'stash', 'boss'] as const).filter((k) => fl.kindTimes[k]).map((k) => `${k} ${fmt(med(fl.kindTimes[k]!))} (×${fl.kindTimes[k]!.length}, total ${fmt(total(fl.kindTimes[k]!) / fl.runs)}/Run)`).join(', ');
+    console.log(`          time per Room by type (median, Rooms; mean total per Run): ${kindTime}`);
+    const withSet = fl.setBonuses.filter((n) => n > 0).length;
+    console.log(`          set bonuses reached: ${withSet}/${fl.runs} Runs (${total(fl.setBonuses)} in all) · distinct builds (Perks + Trinkets) ${new Set(fl.builds).size}/${fl.runs}`);
   }
   const bosses = BOSS_IDS.filter((b) => s.fights[b]);
   const acts = AREA_ORDER.filter((a) => s.acts[a]?.length).map((a) => `${a} ${fmt(med(s.acts[a]!))}(${s.acts[a]!.length})`);
@@ -1540,7 +1591,7 @@ interface BossFight {
 
 /**
  * The boss parity check's fight: a House Run straight into the Boss Room (`enterBossRoom`, as
- * --boss), Perk drafts picked at random and the first Trinket offered (as the Floor Runs), the bot
+ * --boss), Perk drafts picked at random and the first Trinket offered (kept so the gate stays calibrated: Floor Runs pick by the route policy since slice 13), the bot
  * fighting by `policy` until the boss falls, the Bunny dies or BOSS_PARITY.fightSeconds pass after
  * the boss arrives. Both policies start from the same state for a seed (the Run, the Room and the
  * Perk draws are seeded alike). Each path is kept pure: in a break-only fight the boss cannot be
