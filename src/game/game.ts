@@ -28,7 +28,7 @@ import { installHorizon, installLimb, showHorizon } from '../fx/horizon';
 import { GalaxySky } from '../fx/galaxy';
 import { installCmb, showCmb, UniverseSky } from '../fx/universe';
 import { SolarSky, VICTORY_HOLD_SECONDS } from '../fx/solar';
-import { EventBus } from '../core/events';
+import { EventBus, type GameEvents } from '../core/events';
 import { CompositeInput, KeyboardInput, PointerSteerInput } from '../core/input';
 import { FixedLoop } from '../core/loop';
 import { randomSeed } from '../core/rng';
@@ -118,6 +118,12 @@ export class Game {
   ending: { render(renderer: WebGLRenderer): void } | null = null;
   /** Default config for the next Run (character select / shop write here). */
   nextRunConfig: Partial<RunConfig> = {};
+  /**
+   * The screen a finished Run goes to (params: the `runEnded` payload): 'results', unless the
+   * roguelike layer has something to show first (the Fusing screen, src/meta/install.ts). It may
+   * run inside Game's own `runEnded` listener, before later listeners, so it decides from the payload.
+   */
+  resultsScreen: (e: GameEvents['runEnded']) => string = () => 'results';
   /**
    * Screen a new Run opens on instead of `playing` (null: `playing`). The story claims a first
    * Run for the diegetic intro (src/story/install.ts).
@@ -241,12 +247,12 @@ export class Game {
           // Checked every 0.25 s at most, so results follow soon after the player dismisses the banner.
           const left = this.hud.bannerLeft;
           if (left > 0.1 || this.hud.bannerBusy) this.resultsTimer = window.setTimeout(show, Math.min(Math.max(left, 0.1), 0.25) * 1000);
-          else this.go('results', e);
+          else this.go(this.resultsScreen(e), e);
         };
         this.resultsTimer = window.setTimeout(show, VICTORY_HOLD_SECONDS * 1000);
         return;
       }
-      this.go('results', e);
+      this.go(this.resultsScreen(e), e);
     });
     this.events.on('areaEntered', () => {
       const run = this.run;

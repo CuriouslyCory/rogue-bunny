@@ -185,3 +185,37 @@ export function stitchPlan(a: StitchInput, b: StitchInput): StitchPlan {
   if (sameKeepsake(result, ability.ref)) return { ok: false, reason: 'same' };
   return { ok: true, result, owner: ability.characterId, key: abilityRecipeKey(ability.characterId, tag), cost: stitchCost(rarity) };
 }
+
+// --- The browser's Fusing step ---
+
+/**
+ * Which finished Run still has a Fusing offer to show (the browser holds one, `fusingSession()`).
+ * Only ranked Runs fuse (as only they drop Keepsakes: not `?debug`, `?area=` or after the cheat
+ * code); `ranked` is set on runStarted and cleared on cheatsUnlocked. Each Run is fused once; the
+ * offer lives in memory, so reloading before the Fusing screen closes forfeits it.
+ */
+export class FusingSession {
+  ranked = false;
+  private offer: FusingOffer | null = null;
+  private readonly done = new Set<string>();
+
+  /** The offer for a finished Run not fused yet, or null (unranked, no Trinkets, or already fused). */
+  offerFor(e: { runKey: string; reason: RunEndReason; stats: Pick<RunStats, 'areas' | 'floor' | 'trinkets'> }): FusingOffer | null {
+    if (this.done.has(e.runKey)) return null;
+    if (this.offer?.runKey !== e.runKey) this.offer = this.ranked ? fusingOffer(e) : null;
+    return this.offer;
+  }
+
+  /** The Run's Fusing is over (fused, or nothing to fuse): it is never offered again. */
+  complete(runKey: string): void {
+    this.done.add(runKey);
+    if (this.offer?.runKey === runKey) this.offer = null;
+  }
+}
+
+let session: FusingSession | null = null;
+
+export function fusingSession(): FusingSession {
+  session ??= new FusingSession();
+  return session;
+}

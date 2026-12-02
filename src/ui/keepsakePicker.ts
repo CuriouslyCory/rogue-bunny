@@ -9,7 +9,7 @@
  * Keys: ↑/↓ move between rows, Enter tucks one in, 1–5 pick a type (0 for all), T switches the
  * sort, Esc cancels.
  */
-import { BOSS_DROP_TABLES, describeKeepsake, getKeepsakeType, getRarity, keepsakeLabel, keepsakeTypesFor, MAX_RARITY, type KeepsakeRef, type KeepsakeTypeId } from '../data/keepsakes';
+import { BOSS_DROP_TABLES, copyRef, describeKeepsake, getKeepsakeType, getRarity, keepsakeLabel, keepsakeTypesFor, MAX_RARITY, type KeepsakeRef, type KeepsakeTypeId } from '../data/keepsakes';
 import type { CharacterDef } from '../data/characters';
 import { COMPACT_QUERY, handleMenuKeys, isCompact, segmented } from './components';
 import { rarityPip } from './keepsakeUi';
@@ -241,7 +241,7 @@ export function createKeepsakePicker(): KeepsakePicker {
         h('span', { className: 'ks-pk-txt' }, h('span', { className: 'ks-pk-nm' }, h('span', { textContent: t?.name ?? r.type }), badge), h('span', { className: 'ks-pk-ds', textContent: desc })),
         meta,
       );
-    b.onclick = () => pick({ type: r.type, rarity: r.rarity });
+    b.onclick = () => pick(copyRef(r));
     return b;
   };
 
@@ -292,7 +292,7 @@ export function createKeepsakePicker(): KeepsakePicker {
         'div',
         { className: 'ks-pk-none-text' },
         h('h3', { textContent: `${c.name} has no Keepsakes yet.` }),
-        h('p', { textContent: `Bosses leave them tangled in the fur of the Bunny that absorbs them. ${how}` }),
+        h('p', { textContent: `Bosses leave them tangled in the fur of the Bunny that absorbs them. ${how} Fusing a Run's Trinkets makes Keepsakes any Bunny can tuck in.` }),
       ),
       ...(first ? [h('div', { className: 'ks-pk-ghost' }, h('span', { className: 'ks-pk-ghost-icon', textContent: first.icon }), h('span', { textContent: `${keepsakeLabel({ type: first.id, rarity: 1 })} would go here` }))] : []),
     );
