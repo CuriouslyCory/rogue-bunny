@@ -250,8 +250,10 @@ export const HOUSE_FLOOR: FloorPlan = {
       { scatterPerM2: 16, hazards: { budget: [1, 2], interval: [12, 10], types: { roomba: { weight: 1, max: 1 }, lint_roller: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 } } }, graceSeconds: 10 },
       // Middle rows: Roombas and Mops become breakable; the Broom joins.
       { scatterPerM2: 16, hazards: { budget: [2, 2], interval: [10, 8], types: { roomba: { weight: 2, max: 1 }, mop: { weight: 1, max: 1 }, lint_roller: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 }, broom: { weight: 1, max: 1 } } }, graceSeconds: 8 },
-      // The row before the Boss Room: the big ones, the Broom and the Upright Vacuum, to hunt.
-      { scatterPerM2: 16, hazards: { budget: [2, 3], interval: [10, 8], types: { roomba: { weight: 1, max: 1 }, mop: { weight: 1, max: 1 }, broom: { weight: 1, max: 1 }, upright_vacuum: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 } } }, graceSeconds: 8 },
+      // The row before the Boss Room (from 8 cm on a short Floor): Roombas and Mops to hunt, the
+      // Broom to break once the Bunny passes about 14 cm. The Upright Vacuum (30 cm, its 170 cm
+      // cone filling a Room) comes only in an Ambush wave here, and roams the Boss Room.
+      { scatterPerM2: 16, hazards: { budget: [2, 3], interval: [10, 8], types: { roomba: { weight: 2, max: 1 }, mop: { weight: 1, max: 1 }, broom: { weight: 1, max: 1 }, lint_roller: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 } } }, graceSeconds: 8 },
     ],
     // "Same size, one Dash" (docs/design.md, "Reading it at a glance"): a Micro Roomba the Bunny's
     // size comes first, then the Roomba to keep away from.
@@ -275,7 +277,8 @@ export const HOUSE_FLOOR: FloorPlan = {
     // Core (0.6 × 22 cm) can grow back to where its Dash hurts the Robo-Vac 9000 (from about 28.6 cm,
     // `dashReachRadius`), with some to spare: otherwise a small Bunny could neither hurt it nor die.
     debris: { tiers: [3, 5], initialScatter: 1400, startCluster: 150, startClusterRadius: 250, reach: { from: 22, to: 31, fromCore: true } },
-    hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 } } },
+    // Besides the boss and its minis: a Roomba or an Upright Vacuum, both breakable from the Doors' 22 cm.
+    hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 }, upright_vacuum: { weight: 1, max: 1 } } },
     graceSeconds: 8,
   },
 };

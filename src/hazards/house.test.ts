@@ -304,7 +304,8 @@ describe('size has costs', () => {
 
   it('a bigger Bunny accelerates and turns more slowly', () => {
     expect(agilityFor(SIZE_COSTS.agility.fullRadius)).toBe(1);
-    expect(agilityFor(35)).toBeLessThan(0.6);
+    expect(agilityFor(10)).toBeLessThan(1);
+    expect(agilityFor(35)).toBeLessThan(agilityFor(10));
     expect(agilityFor(1e6)).toBe(SIZE_COSTS.agility.min);
     const run = make('agility');
     const b = run.bunny;
@@ -322,7 +323,7 @@ describe('size has costs', () => {
     };
     const small = feel(2);
     const big = feel(35);
-    expect(big.accel).toBeGreaterThan(small.accel * 1.5);
+    expect(big.accel).toBeGreaterThan(small.accel * 1.2);
     expect(big.turn).toBeLessThan(small.turn);
   });
 });
@@ -331,10 +332,11 @@ describe('the House Floor brings its Hazards in by row', () => {
   it('later rows have the bigger Hazards; every House Hazard appears', () => {
     const stages = HOUSE_FLOOR.feeding.stages.map((s) => Object.keys(s.hazards.types));
     const all = new Set(stages.flat());
-    for (const id of ['roomba', 'lint_roller', 'broom', 'spray_bottle', 'mop', 'upright_vacuum']) expect(all, id).toContain(id);
-    expect(stages[0]).not.toContain('upright_vacuum');
-    expect(stages.at(-1)).toContain('upright_vacuum');
+    for (const id of ['roomba', 'lint_roller', 'broom', 'spray_bottle', 'mop']) expect(all, id).toContain(id);
+    expect(stages[0]).not.toContain('broom');
     expect(stages.at(-1)).toContain('broom');
+    // The Upright Vacuum roams the Boss Room and comes in a late Ambush wave.
+    expect(Object.keys(HOUSE_FLOOR.boss.hazards.types)).toContain('upright_vacuum');
     const waves = HOUSE_FLOOR.ambush.stages.flatMap((s) => s.waves.flatMap((w) => Object.keys(w.hazards)));
     expect(new Set(waves).size).toBeGreaterThan(3);
   });

@@ -10,8 +10,9 @@
 export const HIT = {
   /**
    * Share of the Bunny's volume a hit sheds at equal size (scaled by Hazard size / Bunny radius).
-   * Kept at 12 % (4–40 %) with the per-Room Core; if deaths stay rare once slice 7 lands, 16 %
-   * (6–40 %) is the next value to try.
+   * Kept at 12 % (4–40 %) with the per-Room Core. With every House Hazard in the rows (slice 7),
+   * 16 % (6–40 %) only added Boss Room deaths in `pnpm sim`: a Bunny hit in a middle row is still
+   * 3–4 × its Core's radius, so the Core's margin, not the share, is what keeps those rows safe.
    */
   share: 0.12,
   /** The share never goes below / above these (before hit resistance). */
@@ -137,9 +138,11 @@ export const SIZE_COSTS = {
   /**
    * Acceleration (and so turning, which runs through the same velocity blend) × (fullRadius /
    * radius) ^ exponent, kept between `min` and 1: full agility up to `fullRadius` (world units:
-   * cm in the House), then falling as the Bunny grows (about 0.54 at 35 cm).
+   * cm in the House), then falling as the Bunny grows (about 0.8 at 19 cm, 0.75 at 35 cm). Kept
+   * mild: at about 0.6 a Bunny steering at full input circles small Debris instead of reaching it
+   * (its turning circle passes its reach), which stalled `pnpm sim` runs.
    */
-  agility: { fullRadius: 3, exponent: 0.25, min: 0.5 },
+  agility: { fullRadius: 3, exponent: 0.12, min: 0.7 },
 };
 
 /** Reading the fight (docs/design.md, "Reading it at a glance"): which Hazards the HUD marks, and when. */

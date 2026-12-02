@@ -126,7 +126,7 @@ export abstract class BaseHazard implements Hazard {
   makeElite(): boolean {
     const cfg = this.healthTuning;
     if (!cfg || !this.health || this.def.boss || this.health.damage > 0) return this.elite;
-    this.healthTuning = rankedHealth(cfg.weakArcs, "elite");
+    this.healthTuning = rankedHealth(cfg.weakArcs, 'elite');
     this.health = new HazardHealth(this.health.size, { ...this.health.opts, toughness: this.healthTuning.toughness, scrapPieces: this.healthTuning.scrapPieces });
     this.elite = true;
     return true;
