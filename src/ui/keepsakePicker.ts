@@ -13,7 +13,7 @@ import { BOSS_DROP_TABLES, copyRef, describeKeepsake, getKeepsakeType, getRarity
 import type { CharacterDef } from '../data/characters';
 import { COMPACT_QUERY, handleMenuKeys, isCompact, segmented } from './components';
 import { rarityPip } from './keepsakeUi';
-import { pickerModel, rarityList, type PickerFilter, type PickerGroup, type PickerModel, type PickerRow, type PickerSort } from './keepsakePickerModel';
+import { pickerModel, pickerTypeOrder, rarityList, typeKeys, type PickerFilter, type PickerGroup, type PickerModel, type PickerRow, type PickerSort } from './keepsakePickerModel';
 import { h } from './screens';
 import './keepsakePicker.css';
 
@@ -227,7 +227,7 @@ export function createKeepsakePicker(): KeepsakePicker {
     const t = getKeepsakeType(r.type);
     const g = getRarity(r.rarity);
     const desc = describeKeepsake(r);
-    const b = keyed(h('button', { className: `ks-pk-row${byType ? ' by-type' : ''}${r.selected ? ' sel' : ''}`, type: 'button' }), `row:${r.type}:${r.rarity}`);
+    const b = keyed(h('button', { className: `ks-pk-row${byType ? ' by-type' : ''}${r.selected ? ' sel' : ''}`, type: 'button' }), `row:${r.type}:${r.rarity}:${r.tag ?? ''}`);
     b.style.setProperty('--rarity', g.color);
     b.disabled = r.disabled;
     b.setAttribute('aria-pressed', String(r.selected));
@@ -312,7 +312,7 @@ export function createKeepsakePicker(): KeepsakePicker {
       ];
     }
     if (mode === 'wide') {
-      const keys = `↑/↓ move · Enter tuck in · 1–${m.types.length - 1} type · T sort · Esc cancel`;
+      const keys = `↑/↓ move · Enter tuck in · ${typeKeys(m.types.length - 1)} type · T sort · Esc cancel`;
       return [
         h('div', { className: 'ks-pk-head' }, titles(o, mode), ...emptyButton(o, mode), closeButton()),
         h(
@@ -412,11 +412,12 @@ export function createKeepsakePicker(): KeepsakePicker {
       if (e.repeat || opts.entries.length === 0) return false;
       const digit = /^Digit(\d)$/.exec(e.code);
       if (digit) {
-        const types = keepsakeTypesFor(opts.character.id);
+        // The listed types (the model's order): the Ability Keepsakes, then the shared ones held.
+        const types = pickerTypeOrder(opts.character.id, opts.entries);
         const n = Number(digit[1]);
         if (n === 0) setType(null);
         else if (n <= types.length) {
-          const t = types[n - 1]!.id;
+          const t = types[n - 1]!;
           if (opts.entries.some((x) => x.type === t)) setType(filter.type === t ? null : t);
         }
         return true;

@@ -81,6 +81,14 @@ export const PROGRESS_BOUNDS = {
   bossesBeaten: 32,
 } as const;
 
+/**
+ * Largest progress upload `api/progress.ts` reads: the biggest body `validateProgress` accepts (every
+ * Hoard cell of every Character, tagged or not, and every shared cell at 99, and each list at its
+ * bound with the longest ids, about 60 KB; `progress.test.ts` builds it) fits, with headroom. With
+ * the game's real ids a full collection is about 35 KB, under the 64 KB a `keepalive` upload may carry.
+ */
+export const MAX_PROGRESS_BYTES = 98_304;
+
 const UPGRADE_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const BOSS_ID = UPGRADE_ID;
 export const UNLOCK_ID = UPGRADE_ID;

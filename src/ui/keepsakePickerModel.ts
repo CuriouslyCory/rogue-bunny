@@ -106,12 +106,25 @@ export function pickerRow(e: KeepsakeRef & { count: number }, slots: ReadonlyArr
   return { type: e.type, rarity: e.rarity, ...(e.tag ? { tag: e.tag } : {}), count: e.count, left, selected, disabled: !selected && left < 1, slotNote };
 }
 
-export function pickerModel(input: PickerInput): PickerModel {
-  const { entries, filter } = input;
-  // The Character's Ability Keepsakes, then the shared Keepsakes the player holds.
-  const order = loadoutTypesFor(input.characterId)
+/**
+ * The types the picker lists, in order: the Character's Ability Keepsakes, then the shared Keepsakes
+ * the player holds. Number keys pick them (1 the first; `typeKeys`).
+ */
+export function pickerTypeOrder(characterId: string, entries: ReadonlyArray<KeepsakeRef>): KeepsakeTypeId[] {
+  return loadoutTypesFor(characterId)
     .filter((t) => t.characterId !== null || entries.some((e) => e.type === t.id))
     .map((t) => t.id);
+}
+
+/** The number keys that pick one of `types` types: "1–6", "1" for one, at most 9. */
+export function typeKeys(types: number): string {
+  const n = Math.min(types, 9);
+  return n <= 1 ? '1' : `1–${n}`;
+}
+
+export function pickerModel(input: PickerInput): PickerModel {
+  const { entries, filter } = input;
+  const order = pickerTypeOrder(input.characterId, entries);
   const typeIndex = (t: KeepsakeTypeId) => order.indexOf(t);
   const ofType = entries.filter((e) => filter.type === null || e.type === filter.type);
   const shown = ofType.filter((e) => filter.rarities.length === 0 || filter.rarities.includes(e.rarity));

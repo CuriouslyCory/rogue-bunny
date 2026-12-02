@@ -3,7 +3,9 @@ import { UNLOCKS } from '../data/unlocks';
 import { UPGRADES } from '../data/upgrades';
 import { defaultSave } from '../meta/save';
 import { BOUNDS as LEADERBOARD_BOUNDS } from './leaderboard';
-import { compareProgress, isEmptyProgress, mergeUniverses, PROGRESS_BOUNDS, sameProgress, validateProgress, type Progress } from './progress';
+import { KEEPSAKE_RARITY_IDS, KEEPSAKE_STACK_MAX, KEEPSAKE_TAG_IDS, SHARED_KEEPSAKE_IDS, SHARED_KEEPSAKE_TYPES } from './keepsakes';
+import { compareProgress, isEmptyProgress, MAX_PROGRESS_BYTES, mergeUniverses, PROGRESS_BOUNDS, sameProgress, validateProgress, type Progress } from './progress';
+import { CREDITED_RUNS_MAX, MAX_RUN_KEY_LENGTH } from './runCredit';
 
 const p = (over: Partial<Progress> = {}, stats: Partial<Progress['stats']> = {}): Progress => ({
   fluff: 50,
@@ -196,5 +198,45 @@ describe('loadouts (remembered Loadouts)', () => {
     expect(sameProgress(p({ creditedRuns: ['k1'] }), p({ creditedRuns: ['k2'] }))).toBe(false);
     expect(sameProgress(p({ creditedRuns: ['k1'] }), p())).toBe(true);
     expect(compareProgress(p({ creditedRuns: ['k1'] }), p())).toBe(0);
+  });
+});
+
+describe('MAX_PROGRESS_BYTES (api/progress.ts)', () => {
+  it('fits the largest body validateProgress accepts: every Hoard cell, tagged or not, every shared cell and each list at its bound', () => {
+    /** `n` distinct ids of `len` characters. */
+    const ids = (n: number, len: number, alphabet = 'abcdefghijklmnopqrstuvwxyz') =>
+      Array.from({ length: n }, (_, i) => `${alphabet[i % alphabet.length]}${String(i).padStart(len - 1, '0')}`);
+    const full = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, KEEPSAKE_STACK_MAX]));
+    const characters = Object.fromEntries(
+      Object.entries(SHARED_KEEPSAKE_TYPES).map(([id, types]) => [
+        id,
+        {
+          hoard: full(types.flatMap((t) => ['', ...KEEPSAKE_TAG_IDS.map((tag) => `+${tag}`)].flatMap((tag) => KEEPSAKE_RARITY_IDS.map((r) => `${t}${tag}:${r}`)))),
+          bossesBeaten: ids(PROGRESS_BOUNDS.bossesBeaten, 40),
+        },
+      ]),
+    );
+    const longest = KEEPSAKE_TAG_IDS.reduce((a, b) => (b.length > a.length ? b : a));
+    const body = {
+      fluff: PROGRESS_BOUNDS.fluff,
+      upgrades: Object.fromEntries(ids(PROGRESS_BOUNDS.upgradeCount, 40).map((u) => [u, PROGRESS_BOUNDS.upgradeLevel])),
+      unlocks: ids(PROGRESS_BOUNDS.unlockCount, 40),
+      characters,
+      sharedHoard: full(SHARED_KEEPSAKE_IDS.flatMap((t) => KEEPSAKE_RARITY_IDS.map((r) => `${t}:${r}`))),
+      recipes: ids(PROGRESS_BOUNDS.recipeCount, 64),
+      loadouts: Object.fromEntries(Object.entries(SHARED_KEEPSAKE_TYPES).map(([id, types]) => [id, [types[0], types[1]].map((type) => ({ type, rarity: 5, tag: longest }))])),
+      stats: { runs: PROGRESS_BOUNDS.count, wins: PROGRESS_BOUNDS.count, bestRadius: PROGRESS_BOUNDS.bestRadius, bestTier: PROGRESS_BOUNDS.bestTier, totalFluffEarned: PROGRESS_BOUNDS.count * 100, keepsakesEarned: PROGRESS_BOUNDS.count },
+      universes: PROGRESS_BOUNDS.count,
+      creditedRuns: ids(CREDITED_RUNS_MAX, MAX_RUN_KEY_LENGTH),
+    };
+    const v = validateProgress(body);
+    expect(v.ok).toBe(true);
+    if (!v.ok) return;
+    // Nothing was dropped: the body is as big as the validator lets it be.
+    expect(Object.keys(v.value.characters.lint!.hoard)).toHaveLength(SHARED_KEEPSAKE_TYPES.lint!.length * (KEEPSAKE_TAG_IDS.length + 1) * KEEPSAKE_RARITY_IDS.length);
+    expect(v.value.recipes).toHaveLength(PROGRESS_BOUNDS.recipeCount);
+    const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
+    expect(bytes).toBeGreaterThan(16_384); // the old limit refused it
+    expect(bytes).toBeLessThanOrEqual(MAX_PROGRESS_BYTES);
   });
 });

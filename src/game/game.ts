@@ -125,6 +125,11 @@ export class Game {
    */
   resultsScreen: (e: GameEvents['runEnded']) => string = () => 'results';
   /**
+   * The Run (its runKey) quit to the title from pause while the screen `resultsScreen` chose (Fusing)
+   * is up: the title follows that screen instead of the results (`continueAfterRun`).
+   */
+  private titleAfterRun: string | null = null;
+  /**
    * Screen a new Run opens on instead of `playing` (null: `playing`). The story claims a first
    * Run for the diegetic intro (src/story/install.ts).
    */
@@ -379,13 +384,28 @@ export class Game {
     if (!run || run.ended || this.handoff.busy) return Promise.resolve(false);
     return this.handoff.takeBack().then((ok) => {
       if (!ok || this.run !== run || run.ended) return false;
-      run.end('quit'); // emits runEnded so meta progress still records the Run
+      run.end('quit'); // emits runEnded so meta progress still records the Run (→ `resultsScreen`)
       if (toTitle) {
-        this.disposeRun();
-        this.go('title');
+        // A screen shown before the results (Fusing) stays up; the title follows it (`continueAfterRun`).
+        if (this.screens.current?.id !== 'results') this.titleAfterRun = run.runKey;
+        else {
+          this.disposeRun();
+          this.go('title');
+        }
       }
       return true;
     });
+  }
+
+  /**
+   * Called by a screen `resultsScreen` showed first (Fusing) when it is done: the results, or the
+   * title when the Run was quit to the title from pause (`endRun(true)`).
+   */
+  continueAfterRun(e: GameEvents['runEnded']): void {
+    if (this.titleAfterRun !== null && this.titleAfterRun === e.runKey) {
+      this.disposeRun();
+      this.go('title');
+    } else this.go('results', e);
   }
 
   /** True while there is a Run in progress that Save & quit can keep. */
@@ -467,6 +487,7 @@ export class Game {
   disposeRun(): void {
     // A Run stored on pause stays in the slot, as Save & quit leaves it.
     this.handoff.forget();
+    this.titleAfterRun = null;
     if (this.resultsTimer !== null) window.clearTimeout(this.resultsTimer);
     this.resultsTimer = null;
     this.solarSky.attach(null);

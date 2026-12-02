@@ -24,13 +24,10 @@
  * without it (a bundle from before the ledger) keeps the stored one, and a row without one leaves
  * it out of the response.
  */
-import { validateProgress, type Progress } from '../src/shared/progress.js';
+import { MAX_PROGRESS_BYTES, validateProgress, type Progress } from '../src/shared/progress.js';
 import { sessionUser } from '../server/auth.js';
 import { ensureSchema, query } from '../server/db.js';
 import { errorResponse, HttpError, json, readJson } from '../server/http.js';
-
-/** Up to 3 Characters × 50 Hoard cells fit in about 4 KB; the rest is headroom. */
-const MAX_BODY_BYTES = 16_384;
 
 const COLUMNS = 'fluff, upgrades, unlocks, stats, characters, shared_hoard, recipes, loadouts, universes, credited_runs, updated_at';
 
@@ -81,7 +78,7 @@ async function get(request: Request): Promise<Response> {
 async function put(request: Request): Promise<Response> {
   await ensureSchema();
   const userId = await requireUser(request);
-  const body = await readJson(request, MAX_BODY_BYTES);
+  const body = await readJson(request, MAX_PROGRESS_BYTES);
   const v = validateProgress(body);
   if (!v.ok) throw new HttpError(400, 'invalid', v.message, { field: v.field });
   const p = v.value;

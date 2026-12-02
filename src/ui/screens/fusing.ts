@@ -4,7 +4,8 @@
  * the Run's Trinkets, one pair per Keepsake earned (1 for finishing, 1 more for beating the boss); with
  * too few left for a pair the last one fuses alone, one rarity lower. Each planned pair shows what it
  * makes (and whether the recipe is new). Fuse credits them to the shared Hoard; leftovers are lost.
- * Rules: src/meta/fusing.ts. Params: the `runEnded` payload, passed on to the results.
+ * Rules: src/meta/fusing.ts. Params: the `runEnded` payload, passed on to the results (or the title,
+ * when the Run was quit to the title from pause: `Game.continueAfterRun`).
  *
  * Keys: 1–9 pick a Trinket, Backspace undoes the last pick, Enter fuses (then continues).
  */
@@ -57,7 +58,7 @@ export function registerFusingScreen(): void {
       const finish = () => {
         if (!ended) return;
         fusingSession().complete(ended.runKey);
-        game.go('results', ended);
+        game.continueAfterRun(ended);
       };
 
       /** What group `i` makes: a pair, the lone Trinket (the group after the pairs), or nothing yet (half a pair). */
@@ -79,6 +80,9 @@ export function registerFusingScreen(): void {
           : `This Run earned ${earned} Keepsake${earned === 1 ? '' : 's'}. Pick two Trinkets to fuse into each one; Trinkets left over are lost.` +
             (made < earned ? ' Too few Trinkets for every Keepsake earned.' : '');
         bonus.textContent = offer.bonus > 0 ? `${offer.bossBeaten ? 'Boss beaten' : 'Reached the Boss Room'}: +${offer.bonus} rarity.` : '';
+        // The buttons are rebuilt: the focused Trinket's replacement takes the focus back.
+        const active = document.activeElement;
+        const focusedId = active instanceof HTMLElement && trinkets.contains(active) ? active.dataset.id : undefined;
         trinkets.replaceChildren(
           ...offer.trinkets.map((t, i) => {
             const at = picks.indexOf(t.id);
@@ -90,12 +94,14 @@ export function registerFusingScreen(): void {
               h('span', { className: 'fuse-name', textContent: t.name }),
               ...(at >= 0 ? [h('span', { className: 'fuse-slot', textContent: `Keepsake ${Math.floor(at / 2) + 1}` })] : []),
             );
+            b.dataset.id = t.id;
             b.setAttribute('aria-pressed', String(at >= 0));
             b.disabled = !!fused || (at < 0 && picks.length >= slots.pairs * 2);
             b.onclick = () => toggle(t.id);
             return b;
           }),
         );
+        if (focusedId) [...trinkets.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.dataset.id === focusedId)?.focus({ preventScroll: true });
         const results = fused ?? groups.map((g, i) => preview(g, i)).filter((f): f is Fused => f !== null);
         plan.replaceChildren(
           ...results.map((f) => {
@@ -163,7 +169,7 @@ export function registerFusingScreen(): void {
           fused = null;
           status.textContent = '';
           if (!offer) {
-            if (ended) game.go('results', ended);
+            if (ended) game.continueAfterRun(ended);
             return;
           }
           render();

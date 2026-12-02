@@ -262,11 +262,15 @@ export function registerUnderTheCouchScreen(): void {
       const renderShared = () => {
         detail.hidden = true;
         const owned = sharedHoardEntries(meta.sharedHoard);
+        // The Stitching selects are rebuilt: a focused one's replacement takes the focus back.
+        const active = document.activeElement;
+        const focused = active instanceof HTMLSelectElement && body.contains(active) ? active.getAttribute('aria-label') : null;
         body.replaceChildren(
           h('div', { className: 'utc-shared-list' }, ...(owned.length ? owned.map((e) => listItem(e)) : [h('p', { className: 'utc-empty', textContent: 'None yet. Fuse a Run’s Trinkets at its end to make some.' })])),
           ...stitchSection(),
           ...bookSection(),
         );
+        if (focused) [...body.querySelectorAll('select')].find((x) => x.getAttribute('aria-label') === focused)?.focus({ preventScroll: true });
       };
 
       const renderGrid = () => {
@@ -411,6 +415,8 @@ export function registerUnderTheCouchScreen(): void {
           active = false;
         },
         onKey(e) {
+          // A focused Stitching select keeps its own keys (arrows, typing to jump); Esc still goes back.
+          if (document.activeElement instanceof HTMLSelectElement && e.code !== 'Escape') return false;
           if (e.repeat && !e.code.startsWith('Arrow')) return false;
           const n = /^Digit([1-9])$/.exec(e.code);
           if (n && Number(n[1]) <= SHARED_TAB + 1) {
