@@ -47,7 +47,7 @@ const ROOM_INTRO: Record<RoomKind, string> = {
   feeding: 'Eat up',
   ambush: 'Ambush! Survive or break 3 waves',
   trader: 'Trade Lint or mass at the stall (B)',
-  stash: 'A stash · pick a Perk',
+  stash: 'A stash · pick a Trinket',
   boss: '',
 };
 

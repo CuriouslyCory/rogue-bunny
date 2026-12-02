@@ -8,9 +8,9 @@ import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry
 import type { Run } from '../game/run';
 
 /** Size of a Trinket's mesh, in Bunny radii. */
-const SIZE = 0.32;
-/** How far from the centre it sits (just under the fur's tips, so it pokes out). */
-const DEPTH = 0.98;
+const SIZE = 0.4;
+/** How far from the centre it sits: about where the fur begins, so most of it pokes out of the fur. */
+const DEPTH = 1.02;
 
 interface Part {
   readonly geo: () => BufferGeometry;
