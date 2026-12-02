@@ -97,7 +97,7 @@ A Hazard on a Floor is always too big for the Bunny to absorb at any size the Fl
 - **Health is mass.** A Hazard's health is its mass times its **toughness**: 1 for ordinary Hazards, 2 for Elites, 3 for bosses.
 - **Damage is the Bunny's mass.** A Dash into a weak point deals damage equal to the Bunny's mass, times any Perk, Trinket or Keepsake modifiers. Without a modifier that says otherwise, only a Dash deals damage; rolling into a Hazard does nothing to it.
 - **The rule of thumb is "same size, one Dash"** for an ordinary Hazard, two for an Elite, three for a boss. A Hazard with twice the Bunny's mass takes twice the Dashes. Mass goes with the cube of size, so a Hazard that looks a little bigger takes noticeably more: at 80 % of its size the Bunny needs 2 Dashes, at 60 % about 5.
-- **Too small to hurt.** A Dash that would need more than 6 hits to break a Hazard deals no damage: the Bunny bounces off. At toughness 1 the Bunny starts hurting a Hazard at about 55 % of its size, at toughness 2 at about 70 %, at toughness 3 at about 80 %.
+- **Too small to hurt.** A Dash that would need more than 6 hits to break a Hazard deals no damage: the Bunny bounces off. At toughness 1 the Bunny starts hurting a Hazard at about 55 % of its size, at toughness 2 at about 70 %, at toughness 4 (the boss) at about 87 %.
 - **Damage sticks.** Hazards do not heal, so damaging one and coming back later works.
 - **Damage runs the other way too.** A hit from a Hazard sheds 12 % of the Bunny's volume at equal size, scaled by the Hazard's size over the Bunny's: twice the Bunny's size, twice the loss. The share stays between 4 % and 40 %. A Hazard's toughness does not change the damage it deals; it only changes its health.
 - **Scrap is the reward.** A Broken Hazard drops a fixed amount of scrap for its type: 30 % of its mass, in 8 pieces (12 for an Elite, 16 for a boss). Scrap, like Tufts, can be absorbed at any size, so a Bunny that wins against a much bigger Hazard always collects the reward. It counts toward the window as usual, so scrap past a Door's maximum becomes Lint.
@@ -137,7 +137,7 @@ Stun sources: a charging Hazard that crashes into furniture or a wall (inherited
 Abilities deal damage in the same unit as a Dash, so they follow the same rule:
 
 - **Amass** (Tumble) swallows any non-boss Hazard down to its last pip, collecting its scrap at once, and stuns the others it pulls in.
-- **Discharge** (Zap) deals 2 Dashes' worth of damage to its target and stuns it.
+- **Discharge** (Zap) deals 2 Dashes' worth of damage to its target and stuns it. A boss is only stunned (set by the boss parity check: with the damage, Zap broke the House boss about twice as fast as it outgrew it).
 - **Smother** (a Lint Perk) makes touching a clogged Hazard count as a Dash.
 
 ### Smart-home Hazards
@@ -146,12 +146,12 @@ Every House Hazard is a device a near-future house could run. No weapons: anythi
 
 ### Bosses
 
-A boss follows the same health rule at toughness 3: three Dashes into its weak point at equal size, more while the Bunny is smaller, nothing until the Bunny is about 80 % of its size. This replaces the inherited fixed 3 hits. It has two win paths:
+A boss follows the same health rule at toughness 4: four Dashes into its weak point at equal size, more while the Bunny is smaller, nothing until the Bunny is about 87 % of its size. This replaces the inherited fixed 3 hits. The House boss's size (its mass and absorb size) is 30 cm, smaller than its body, so it can be outgrown from about 43 cm; with toughness 4 its health is what toughness 3 gave it at 36 cm. It has two win paths:
 
 - **Break it**: run its health out.
 - **Outgrow it**: absorb it at its absorb size, possible because the Boss Room has no maximum.
 
-The paths overlap, because every bit of growth also makes each Dash hit harder, so most fights will mix them. The pure versions should be about equally hard: `pnpm sim` runs each Character with a break-only and a grow-only policy, and the average fight time and win rate of one must stay within 10–20 % of the other's. Toughness and the Boss Room's Debris are the levers.
+The paths overlap, because every bit of growth also makes each Dash hit harder, so most fights will mix them. The pure versions should be about equally hard: `pnpm sim --parity` runs each Character with a break-only and a grow-only policy, and the average fight time and win rate of one must stay within 20 % of the other's (`BOSS_PARITY`). Toughness, the boss's absorb size and the Boss Room's Debris are the levers.
 
 The House boss is HOMEBASE fighting through the Robo-Vac 9000; breaking or absorbing it unplugs the hub.
 

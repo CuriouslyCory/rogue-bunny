@@ -56,8 +56,11 @@ export const TUFTS = {
 
 /** Hazard health: mass × toughness, broken by Dashes into the weak point. */
 export const HAZARD_HEALTH = {
-  /** Toughness (health = mass × toughness): ordinary Hazards, Elites, bosses. */
-  toughness: { normal: 1, elite: 2, boss: 3 },
+  /**
+   * Toughness (health = mass × toughness): ordinary Hazards, Elites, bosses. The boss's was 3; slice
+   * 12's parity check (`pnpm sim --parity`) moved it to 4 with a smaller absorb size (ROBOVAC_9000).
+   */
+  toughness: { normal: 1, elite: 2, boss: 4 },
   /** A Dash that would need more than this many hits to break a fresh Hazard deals nothing. */
   maxHits: 6,
   /** Scrap a Broken Hazard drops: this share of its mass, re-absorbable at any size. */

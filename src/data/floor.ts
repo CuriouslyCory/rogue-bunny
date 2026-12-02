@@ -217,6 +217,18 @@ export interface FloorPlan {
  */
 export const FLOOR_CLEAR_BANDS: Readonly<Record<DifficultyId, number>> = { casual: 0.8, arcade: 0.65, hardcore: 0.5 };
 
+/**
+ * `pnpm sim --parity`, the boss parity check (docs/design.md, "Bosses": the pure break and outgrow
+ * paths stay about equally hard). Per Character, a break-only and a grow-only bot each fight the
+ * House boss from the Boss Room's usual arrival size, once per seed (`seeds`: s1 … sN unless the
+ * command names its own); a fight still going after `fightSeconds` is a loss. The two policies'
+ * average fight time (over wins) and win rate must each be within `band` of the other's: the
+ * smaller at least (1 − band) × the larger, or the sim exits non-zero. Starting values: the band is
+ * the loose end of the design's 10–20 % while the bot is the only player, and fewer than about 20
+ * seeds swing by more than the band between nearly identical tunings.
+ */
+export const BOSS_PARITY = { band: 0.2, fightSeconds: 300, seeds: 20 } as const;
+
 /** The House: 7–9 Rooms in 4–5 rows from the House's room templates, the whole House as the Boss Room. */
 export const HOUSE_FLOOR: FloorPlan = {
   id: 'house',
@@ -280,11 +292,13 @@ export const HOUSE_FLOOR: FloorPlan = {
   boss: {
     name: 'The House',
     // The whole House, for a Bunny that arrives from 22 cm. Stocked so a Bunny shrunk to the Room's
-    // Core (0.6 × 22 cm) can grow back to where its Dash hurts the Robo-Vac 9000 (from about 28.6 cm,
+    // Core (0.6 × 22 cm) can grow back to where its Dash hurts the Robo-Vac 9000 (from about 26 cm,
     // `dashReachRadius`), with some to spare: otherwise a small Bunny could neither hurt it nor die.
-    debris: { tiers: [3, 5], initialScatter: 1400, startCluster: 150, startClusterRadius: 250, reach: { from: 22, to: 31, fromCore: true } },
-    // Besides the boss and its minis: a Roomba or an Upright Vacuum, both breakable from the Doors' 22 cm.
-    hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 }, upright_vacuum: { weight: 1, max: 1 } } },
+    // The scatter is the boss parity lever on the outgrow side (BOSS_PARITY): 1400 → 1000 in slice 12.
+    debris: { tiers: [3, 5], initialScatter: 1000, startCluster: 150, startClusterRadius: 250, reach: { from: 22, to: 31, fromCore: true } },
+    // Besides the boss and its minis: a Roomba, breakable from the Doors' 22 cm. The Upright Vacuum
+    // left in slice 12: its cone landed most of the hits on a Bunny growing the boss out.
+    hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 } } },
     graceSeconds: 8,
   },
 };

@@ -335,9 +335,9 @@ describe('the House Floor brings its Hazards in by row', () => {
     for (const id of ['roomba', 'lint_roller', 'broom', 'spray_bottle', 'mop']) expect(all, id).toContain(id);
     expect(stages[0]).not.toContain('broom');
     expect(stages.at(-1)).toContain('broom');
-    // The Upright Vacuum roams the Boss Room and comes in a late Ambush wave.
-    expect(Object.keys(HOUSE_FLOOR.boss.hazards.types)).toContain('upright_vacuum');
+    // The Upright Vacuum comes in a late Ambush wave (it left the Boss Room in slice 12: see HOUSE_FLOOR.boss).
     const waves = HOUSE_FLOOR.ambush.stages.flatMap((s) => s.waves.flatMap((w) => Object.keys(w.hazards)));
+    expect(waves).toContain('upright_vacuum');
     expect(new Set(waves).size).toBeGreaterThan(3);
   });
 });

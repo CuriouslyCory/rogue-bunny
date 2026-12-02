@@ -207,10 +207,13 @@ export class DischargeAbility implements AbilityController {
         run.hazards.status.stun(h, p.bossStun, 'discharge');
         run.hazards.status.ground(h, p.groundedFor);
       } else run.hazards.status.stun(h, p.stun, 'discharge');
-      const hit = run.hazards.damageHazard(h, p.dashes, 'discharge');
-      damage = hit.damage;
-      broken = hit.broken;
-      scrap.push(...hit.scrap);
+      const dashes = isBoss(h) ? p.bossDashes : p.dashes;
+      if (dashes > 0) {
+        const hit = run.hazards.damageHazard(h, dashes, 'discharge');
+        damage = hit.damage;
+        broken = hit.broken;
+        scrap.push(...hit.scrap);
+      }
     }
     run.events.emit('hazardShorted', { hazardId: h.id, defId: h.def.id, boss: !!h.def.boss, x: h.x, z: h.z, fromX, fromZ, damage, broken });
   }

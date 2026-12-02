@@ -291,11 +291,12 @@ describe('the Floor', () => {
     expect(h.health!.damage).toBe(0);
   });
 
-  it('the boss takes three Dashes at equal size; its defeat opens the front door and going through wins the Run', () => {
+  it('the boss takes its toughness in Dashes at equal size; its defeat opens the front door and going through wins the Run', () => {
     const run = make();
     run.enterRoom(run.floor!.roomCount - 1);
     const boss = faceOff(run, 'robovac_9000', ROBOVAC_9000.size, 'front');
-    expect(boss.health!.max).toBeCloseTo(hazardMaxHealth(ROBOVAC_9000.size, 3));
+    const T = HAZARD_HEALTH.toughness.boss;
+    expect(boss.health!.max).toBeCloseTo(hazardMaxHealth(ROBOVAC_9000.size, T));
     const ended: string[] = [];
     run.events.on('runEnded', (e) => ended.push(e.reason));
     let doorOpened = false;
@@ -303,12 +304,12 @@ describe('the Floor', () => {
     const unplugged: string[] = [];
     run.events.on('bossDefeated', (e) => unplugged.push(`defeated:${e.how}`));
     run.events.on('hubUnplugged', (e) => unplugged.push(`hub:${e.how}`));
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 1; i <= T; i++) {
       // Stunned: its whole body is a weak point.
       run.hazards.status.stun(boss, 5, 'wall');
       run.bunny.teleport(boss.x, boss.z + (ROBOVAC_9000.contactRadius + ROBOVAC_9000.size) * 0.95);
       dashInto(run);
-      expect(boss.dead).toBe(i === 3);
+      expect(boss.dead).toBe(i === T);
     }
     // Breaking HOMEBASE's body unplugs the hub.
     expect(unplugged).toEqual(['defeated:broken', 'hub:broken']);

@@ -568,7 +568,7 @@ describe('Zap · Discharge', () => {
     expect(h.stunnedFor).toBeGreaterThan(DISCHARGE.stun - 0.1);
   });
 
-  it('deals a boss 2 Dashes of damage and stuns it (no Hit landed), then Grounds it for 10 s', () => {
+  it('deals a boss its bossDashes of damage and stuns it (no Hit landed), then Grounds it for 10 s', () => {
     const { run, input, sys, events } = setup('zap');
     const ctl = sys.controller as DischargeAbility;
     const b = run.bunny;
@@ -584,7 +584,7 @@ describe('Zap · Discharge', () => {
     expect(boss.stunCause).toBe('discharge');
     expect(boss.size).toBe(size0);
     expect(hits).toHaveLength(0);
-    expect(boss.health!.damage).toBeCloseTo(DISCHARGE.dashes * 30 ** 3);
+    expect(boss.health!.damage).toBeCloseTo(DISCHARGE.bossDashes * 30 ** 3);
     // Still stunned: the damage does not cut the stun short as a Dash's Hit does.
     expect(boss.stunnedFor).toBeGreaterThan(DISCHARGE.bossStun - 0.1);
     expect(boss.groundedFor).toBeGreaterThan(DISCHARGE.groundedFor - 0.1);

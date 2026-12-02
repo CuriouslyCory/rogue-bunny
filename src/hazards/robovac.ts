@@ -498,7 +498,7 @@ export class RoboVac9000 extends BaseHazard {
     const knock = this.state === 'charge' ? 1.5 : 1;
     // Mass is health: the hit itself sheds (hitBunny). Hearts no longer end a pin against a wall,
     // so after a landed hit the boss backs off for a moment (as the Roomba does).
-    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && this.health) this.recoilFor = HAZARD_RECOIL;
+    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && this.health) this.recoilFor = c.hitRecoil ?? HAZARD_RECOIL;
     separateFromBunny(run, this, radius, c.height);
   }
 
