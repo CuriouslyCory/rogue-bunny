@@ -527,6 +527,17 @@ describe('Zap · Discharge', () => {
     expect(ctl.charge).toBe(0);
   });
 
+  it('still targets an outgrown Hazard with health, which can only be Broken, not absorbed', () => {
+    const { run, sys } = setup('zap');
+    const ctl = sys.controller as DischargeAbility;
+    const b = run.bunny;
+    const h = run.hazards.spawn('roomba', b.x - 200, b.z);
+    b.setRadius(h.size * 3);
+    h.x = b.x - b.radius - h.size - 5;
+    expect(h.health && !h.health.opts.absorbable).toBe(true);
+    expect(ctl.canTarget(h)).toBe(true);
+  });
+
   it('breaks a Hazard with 2 pips or fewer left: its usual scrap drops', () => {
     const { run, input, sys, events } = setup('zap');
     const ctl = sys.controller as DischargeAbility;

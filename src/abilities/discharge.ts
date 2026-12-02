@@ -126,7 +126,10 @@ export class DischargeAbility implements AbilityController {
 
   /** Can this Hazard be shorted out right now? */
   canTarget(h: Hazard): boolean {
-    if (h.dead || h.intangible || bunnyCanAbsorb(this.system.run, h.size)) return false;
+    // A Hazard the Bunny could absorb is left alone, but one with health can't be absorbed (only
+    // Broken, unless its health says `absorbable`), so an outgrown Roomba stays a target.
+    const absorbable = (!h.health || h.health.opts.absorbable) && bunnyCanAbsorb(this.system.run, h.size);
+    if (h.dead || h.intangible || absorbable) return false;
     if (isBoss(h)) return !isGrounded(h) && this.system.run.hazards.status.canStun(h, 'discharge');
     return true;
   }
