@@ -59,6 +59,36 @@ export const NO_MAIN_FLOOR = (_x: number, _z: number, _reach: number): boolean =
  * `pnpm sim`'s bot (Debris in pockets it could grow too big to leave).
  */
 export function mainFloor(layout: HouseLayout, size: number, under = size): ((x: number, z: number, reach: number) => boolean) | null {
+  const grid = floorGrid(layout, size, under);
+  if (!grid) return null;
+  if (grid.best < 0) return NO_MAIN_FLOOR;
+  return (x, z, reach) => {
+    let hit = false;
+    grid.cellsNear(x, z, reach, (k) => {
+      if (grid.comp[k] === grid.best) hit = true;
+    });
+    return hit;
+  };
+}
+
+/** `mainFloor`'s grid: cell `k = j * cols + i` lies in component `comp[k]` (-1: not floor); `best` is the largest. */
+export interface FloorGrid {
+  /** The grid's corner (the layout's bounds) and cell size: cell (i, j) is centred on minX + (i + 0.5) × cell, minZ + (j + 0.5) × cell. */
+  readonly minX: number;
+  readonly minZ: number;
+  readonly cell: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly comp: Int32Array;
+  /** The main floor's component (-1: none) and its cell count. */
+  readonly best: number;
+  readonly bestSize: number;
+  /** Calls `fn` with every cell within `reach` of (x, z) (a box; x taken in the canonical strip). */
+  cellsNear(x: number, z: number, reach: number, fn: (k: number) => void): void;
+}
+
+/** The grid behind `mainFloor` (null when it would be too fine). */
+export function floorGrid(layout: HouseLayout, size: number, under = size): FloorGrid | null {
   const b = layout.bounds;
   const cell = Math.max(size * 0.5, 2);
   const cols = Math.ceil((b.maxX - b.minX) / cell);
@@ -91,15 +121,23 @@ export function mainFloor(layout: HouseLayout, size: number, under = size): ((x:
     }
     if (n > bestSize) [best, bestSize] = [s, n];
   }
-  if (best < 0) return NO_MAIN_FLOOR;
-  return (x, z, reach) => {
-    x = canonicalX(layout, x);
-    const i0 = Math.max(0, Math.floor((x - reach - b.minX) / cell));
-    const i1 = Math.min(cols - 1, Math.floor((x + reach - b.minX) / cell));
-    const j0 = Math.max(0, Math.floor((z - reach - b.minZ) / cell));
-    const j1 = Math.min(rows - 1, Math.floor((z + reach - b.minZ) / cell));
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (comp[j * cols + i] === best) return true;
-    return false;
+  return {
+    minX: b.minX,
+    minZ: b.minZ,
+    cell,
+    cols,
+    rows,
+    comp,
+    best,
+    bestSize,
+    cellsNear(x, z, reach, fn) {
+      x = canonicalX(layout, x);
+      const i0 = Math.max(0, Math.floor((x - reach - b.minX) / cell));
+      const i1 = Math.min(cols - 1, Math.floor((x + reach - b.minX) / cell));
+      const j0 = Math.max(0, Math.floor((z - reach - b.minZ) / cell));
+      const j1 = Math.min(rows - 1, Math.floor((z + reach - b.minZ) / cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * cols + i);
+    },
   };
 }
 

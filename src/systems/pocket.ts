@@ -16,18 +16,31 @@
  *     full-size Bunny reaches the main floor. A size that fits on no floor at all never reaches it.
  *   - The held radius is saved with the Run (`RunSnapshot.bunny.pocketRadius`) and held again on resume.
  * Mass, absorbing, Hazard contact, Debris, the Doors and their fit windows keep the real radius.
- * The check is a grid flood (`mainFloor`), so it runs only on those triggers, never every tick.
+ *
+ * Debris can close a pocket too (a waste bin across the corner between two counters), and growth
+ * does not get a Bunny out of that: Debris it can neither absorb nor push stays put. So while the
+ * Bunny presses into such Debris (the collision System sets `bunny.debrisBlocked`), at most every
+ * `recheck` s, it checks the same grid again with that Debris as an obstacle: Debris above the
+ * push ratio (`debrisTooBigToPush`) blocks the cells a Bunny's centre cannot reach past it. If the
+ * Bunny then reaches no more than half the main floor's open cells, it is cut off:
+ * `bunny.shoveDebris` lets it shove any Debris it presses into, whatever its size (`pushDebris`,
+ * still never into furniture), until a recheck every `recheck` s finds it connected again.
+ * A Bunny held in a furniture pocket (above) does not shove. Shoving rather than absorbing keeps
+ * the Bunny's growth unchanged: it gets out, it does not gain a big meal for being stuck.
+ *
+ * The checks are grid floods (`floorGrid`), so they run only on those triggers, never every tick.
  */
 import { TIMED_PRIORITY } from '../entities/stats';
 import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
 import { SYSTEM_ORDER, type System } from '../game/system';
 import type { HouseLayout } from '../world/types';
-import { mainFloor } from './spawner';
+import { canonicalX } from '../world/wrap';
+import { canAbsorbDebris } from './absorb';
+import { debrisTooBigToPush } from './collision';
+import { floorGrid, type FloorGrid } from './spawner';
 
 export const POCKET_SOURCE = 'pocket:squeeze';
-
-type FloorTest = ReturnType<typeof mainFloor>;
 
 export class PocketSystem implements System {
   readonly id = 'pocket';
@@ -40,14 +53,20 @@ export class PocketSystem implements System {
   private recheckIn = 0;
   private flung = false;
   private slowed = false;
+  /** Seconds until the Debris check may run again. */
+  private debrisCheckIn = 0;
   /** The last two grids, by layout and size (a recheck while cut off reuses them). */
-  private readonly cache: Array<{ layout: HouseLayout; size: number; under: number; test: FloorTest }> = [];
+  private readonly cache: Array<{ layout: HouseLayout; size: number; under: number; grid: FloorGrid | null }> = [];
+  /** Per-cell marks for the Debris check (1: blocked by Debris, 2: reached). */
+  private marks = new Uint8Array(0);
+  private readonly queue: number[] = [];
 
   update(dt: number, run: Run): void {
     const b = run.bunny;
     if (!run.floor) {
       this.layout = null;
       this.release(run);
+      b.shoveDebris = b.debrisBlocked = false;
       return;
     }
     if (run.house !== this.layout) {
@@ -57,10 +76,13 @@ export class PocketSystem implements System {
       this.cache.length = 0;
       this.checkedAt = -1;
       this.connected = 0;
+      this.debrisCheckIn = 0;
+      b.shoveDebris = false;
       const held = b.pocketRadius;
       this.release(run);
       if (held !== null && held < b.radius) this.hold(run, held);
     }
+    this.debrisTrap(dt, run);
     const r = b.radius;
     const p = TUNING.pocket;
     // Shrunk back to (or below) the held radius: nothing is held any more.
@@ -102,19 +124,103 @@ export class PocketSystem implements System {
   /** A Bunny of radius `radius` at its position reaches the main floor (true when there is no grid to check). */
   private reaches(run: Run, radius: number): boolean {
     const size = radius * TUNING.pocket.passShare;
-    const test = this.floorFor(run.house, size, radius);
+    const grid = this.gridFor(run.house, size, radius);
     // The grid is too fine for so small a Bunny: no pocket can hold it for long.
-    if (!test) return true;
-    return test(run.bunny.x, run.bunny.z, size);
+    if (!grid) return true;
+    let hit = false;
+    if (grid.best >= 0) {
+      grid.cellsNear(run.bunny.x, run.bunny.z, size, (k) => {
+        if (grid.comp[k] === grid.best) hit = true;
+      });
+    }
+    return hit;
   }
 
-  private floorFor(layout: HouseLayout, size: number, under: number): FloorTest {
+  /**
+   * The Debris side of the rule: while the Bunny presses into Debris it cannot absorb or push (at
+   * most every `recheck` s), and every `recheck` s while it may shove, sets `bunny.shoveDebris` to
+   * whether such Debris cuts it off from the main floor.
+   */
+  private debrisTrap(dt: number, run: Run): void {
+    const b = run.bunny;
+    const pressed = b.debrisBlocked;
+    b.debrisBlocked = false;
+    this.debrisCheckIn -= dt;
+    if (this.debrisCheckIn > 0 || !(pressed || b.shoveDebris)) return;
+    this.debrisCheckIn = TUNING.pocket.recheck;
+    b.shoveDebris = b.pocketRadius === null && !this.reachesPastDebris(run, b.radius);
+  }
+
+  /**
+   * A Bunny of radius `radius` at its position reaches more than half the main floor's cells that
+   * Debris too big to absorb or push leaves open (true when the furniture alone cut it off, or there is no grid).
+   */
+  private reachesPastDebris(run: Run, radius: number): boolean {
+    const b = run.bunny;
+    const size = radius * TUNING.pocket.passShare;
+    const grid = this.gridFor(run.house, size, radius);
+    if (!grid || grid.best < 0) return true;
+    const { comp, best, cols, rows, cell, minX, minZ } = grid;
+    const n = cols * rows;
+    if (this.marks.length < n) this.marks = new Uint8Array(n);
+    const marks = this.marks;
+    marks.fill(0, 0, n);
+    // Main-floor cells the Bunny's centre cannot reach past blocking Debris (its full radius against the Debris' collision disc).
+    let blocked = 0;
+    run.debris.forEach((d) => {
+      if (canAbsorbDebris(b, d) || !debrisTooBigToPush(b, d)) return;
+      const reach = d.size * 0.85 + radius;
+      const dx = canonicalX(run.house, d.x);
+      grid.cellsNear(dx, d.z, reach, (k) => {
+        if (comp[k] !== best || marks[k]) return;
+        const i = k % cols;
+        const cx = minX + (i + 0.5) * cell - dx;
+        const cz = minZ + ((k - i) / cols + 0.5) * cell - d.z;
+        if (cx * cx + cz * cz < reach * reach) {
+          marks[k] = 1;
+          blocked++;
+        }
+      });
+    });
+    if (!blocked) return true;
+    // Flood from the cells the Bunny stands on; reaching over half the open main floor is connected.
+    const queue = this.queue;
+    queue.length = 0;
+    grid.cellsNear(b.x, b.z, size, (k) => {
+      if (comp[k] === best && !marks[k]) {
+        marks[k] = 2;
+        queue.push(k);
+      }
+    });
+    if (!queue.length) return true;
+    const half = (grid.bestSize - blocked) / 2;
+    let reached = 0;
+    while (queue.length) {
+      const c = queue.pop()!;
+      if (++reached > half) return true;
+      const i = c % cols;
+      const j = (c - i) / cols;
+      if (i + 1 < cols) this.visit(grid, c + 1);
+      if (i > 0) this.visit(grid, c - 1);
+      if (j + 1 < rows) this.visit(grid, c + cols);
+      if (j > 0) this.visit(grid, c - cols);
+    }
+    return false;
+  }
+
+  private visit(grid: FloorGrid, k: number): void {
+    if (grid.comp[k] !== grid.best || this.marks[k]) return;
+    this.marks[k] = 2;
+    this.queue.push(k);
+  }
+
+  private gridFor(layout: HouseLayout, size: number, under: number): FloorGrid | null {
     const hit = this.cache.find((c) => c.layout === layout && c.size === size && c.under === under);
-    if (hit) return hit.test;
-    const test = mainFloor(layout, size, under);
-    this.cache.unshift({ layout, size, under, test });
+    if (hit) return hit.grid;
+    const grid = floorGrid(layout, size, under);
+    this.cache.unshift({ layout, size, under, grid });
     this.cache.length = Math.min(this.cache.length, 2);
-    return test;
+    return grid;
   }
 
   private hold(run: Run, radius: number): void {
