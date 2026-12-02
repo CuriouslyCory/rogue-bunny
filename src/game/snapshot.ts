@@ -6,7 +6,8 @@
  * Character, Difficulty, Upgrades and Keepsake Loadout it started with, the Area and whether its
  * boss has fallen, the Floor position (the Room, its goal's progress, its Door), the Bunny (real
  * size, position, shield and revive charges, form; mass is its health), Perks
- * with stacks, active timed Pickups, pending Perk drafts, the clock, counters, per-Area stats and
+ * with stacks, active timed Pickups, pending Perk drafts, the Lint held (with the Run's totals
+ * earned and spent) and a Lint Trader's stall, the clock, counters, per-Area stats and
  * the fixed Debris placements already absorbed in the Area or Room. On resume the Area (or the
  * Room) is rebuilt from the seed and repopulated around the Bunny; live Hazards (a boss mid-fight included) are not kept, so
  * the director starts the Area over with its grace period (a boss that was already absorbed stays
@@ -90,6 +91,8 @@ export interface RunSnapshot {
   /** Perk id → stacks. */
   perks: Record<string, number>;
   perkDraft: { pending: number; rerollsUsed: number };
+  /** Lint held, and the Run's totals earned and spent (`run.currency`, src/data/currency.ts). */
+  currency: { held: number; earned: number; spent: number };
   /** Active timed Pickups. */
   pickups: { id: string; remaining: number }[];
   /** Indexes into the Area's (or Room's) `debrisPlacements` that are gone (absorbed): not placed again. */
@@ -200,10 +203,14 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   if (!isNumRecord(s.perks)) return null;
   const d = s.perkDraft;
   if (!isObj(d) || !isNum(d.pending) || !isNum(d.rerollsUsed)) return null;
+  const c = s.currency;
+  if (!isObj(c) || ![c.held, c.earned, c.spent].every((v) => isNum(v) && v >= 0)) return null;
   if (!Array.isArray(s.pickups) || !s.pickups.every((p) => isObj(p) && isStr(p.id) && isNum(p.remaining))) return null;
   if (!Array.isArray(s.placementsGone) || !s.placementsGone.every((i) => Number.isInteger(i) && (i as number) >= 0)) return null;
   const fl = s.floor;
   if (fl !== undefined && !(isObj(fl) && Array.isArray(fl.path) && fl.path.length > 0 && fl.path.length <= 64 && fl.path.every((i) => Number.isInteger(i) && (i as number) >= 0) && isNum(fl.goalProgress) && isNum(fl.goalTarget) && typeof fl.doorOpen === 'boolean' && typeof fl.rewarded === 'boolean')) return null;
+  if (fl !== undefined && fl.regrow !== undefined && typeof fl.regrow !== 'boolean') return null;
+  if (fl !== undefined && fl.trader !== undefined && !(Array.isArray(fl.trader) && fl.trader.length <= 16 && fl.trader.every((o) => isObj(o) && isStr(o.item) && typeof o.sold === 'boolean'))) return null;
   if (!isObj(s.stats) || !isStr(s.stats.seed) || !isNum(s.stats.timeSec) || !isNum(s.stats.maxRadius) || !isNum(s.stats.tierReached) || !isArea(s.stats.area)) return null;
   if (s.keepsakes !== undefined && !(isObj(s.keepsakes) && isStr(s.keepsakes.salt) && Array.isArray(s.keepsakes.drops))) return null;
   if (s.leaderboardRunId !== undefined && !isStr(s.leaderboardRunId)) return null;

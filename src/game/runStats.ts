@@ -64,4 +64,6 @@ export interface RunStats {
   areas?: AreaStats[];
   /** Keepsakes tucked in for the Run (0–2). Missing on older payloads. */
   loadout?: KeepsakeRef[];
+  /** Lint left at the end (`run.currency`, src/data/currency.ts); it adds to the Fluff. */
+  currency?: number;
 }

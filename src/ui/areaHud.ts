@@ -21,6 +21,7 @@ import type { AreaId } from '../world/types';
 import { button } from './components';
 import { h } from './screens';
 import { openFloorMap } from './screens/floorMap';
+import { openTrader } from './screens/trader';
 import './area.css';
 
 /** Per area with an exit: compass icon / label and the banner when it opens. */
@@ -43,7 +44,7 @@ const ROOM_DOOR = { icon: '🚪', label: 'Door', go: 'roll through!', skip: 'Nex
 const ROOM_INTRO: Record<RoomKind, string> = {
   feeding: 'Eat up',
   ambush: 'Ambush! Survive or break 3 waves',
-  trader: "The Lint Trader's stall is empty for now",
+  trader: 'Trade Lint or mass at the stall (B)',
   stash: 'A stash · pick a Perk',
   boss: '',
 };
@@ -119,6 +120,10 @@ export function installAreaHud(game: Game): void {
 
   // Rolling into a Room's open doorway brings up the Floor map.
   game.events.on('doorReached', () => openFloorMap(game));
+  // Entering a Lint Trader's Room (its reward is the shop) opens the stall.
+  game.events.on('roomRewarded', (e) => {
+    if (e.reward === 'shop') openTrader(game);
+  });
 
   game.events.on('doorOpened', () => {
     game.hud.banner(ROOM_DOOR.cleared, { subtitle: ROOM_DOOR.sub, variant: 'good', duration: 2.6 });

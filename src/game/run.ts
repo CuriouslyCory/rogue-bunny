@@ -51,6 +51,10 @@ import { generateFloorGraph } from '../world/floorGraph';
 import { generateRoom } from '../world/room';
 import { isFloorFree } from '../systems/spawner';
 import { legacyRunKey, newRunKey, SNAPSHOT_VERSION, type RunSnapshot } from './snapshot';
+import { currencyForVolume, volumeForCurrency } from '../data/currency';
+import { TRADER } from '../data/trader';
+import { draftablePerks } from '../perks/draft';
+import { itemFromKey, itemKey, offerFor, stockTrader, type TraderPayment, type TraderResult } from './trader';
 
 export interface RunConfig {
   seed: string;
@@ -149,7 +153,10 @@ const doorSystem: System = {
   order: SYSTEM_ORDER.growth + 40,
   update(_dt, run) {
     const f = run.floor;
-    if (!f || f.isBossRoom || f.doorOpen) return;
+    if (!f || f.isBossRoom) return;
+    // Grown back after paying the Lint Trader with mass: the Doors take the Bunny again.
+    if (f.regrow && run.bunny.realRadius >= f.window.min) f.regrow = false;
+    if (f.doorOpen) return;
     if (doorOpens(f.goalMet, run.bunny.realRadius, f.window)) run.openDoor();
   },
 };
@@ -198,6 +205,15 @@ export class Run {
    * started past the House, and once the cheats or debug tools move it to another Area.
    */
   floor: Floor | null = null;
+  /**
+   * Lint held (docs/design.md, "Surplus becomes Lint"; src/data/currency.ts): from Doors' surplus
+   * and Room rewards, spent at the Lint Trader (`buy`), and what is left at the end adds to the
+   * Fluff (`RunStats.currency`). `currencyEarned` / `currencySpent` count the Run's totals (Lint
+   * paid, not mass).
+   */
+  currency = 0;
+  currencyEarned = 0;
+  currencySpent = 0;
   ended = false;
   endReason: RunEndReason | null = null;
 
@@ -309,9 +325,81 @@ export class Run {
     if (!f || f.isBossRoom || f.rewarded || this.ended) return;
     f.rewarded = true;
     const reward = f.room.reward;
-    const drafts = ROOM_REWARDS[reward].drafts;
+    const { drafts, currency } = ROOM_REWARDS[reward];
     if (drafts > 0) this.perkDraft.queue(drafts);
-    this.events.emit('roomRewarded', { room: f.roomIndex, roomId: f.room.id, kind: f.room.kind, reward, drafts });
+    this.earnCurrency(currency, 'reward');
+    this.events.emit('roomRewarded', { room: f.roomIndex, roomId: f.room.id, kind: f.room.kind, reward, drafts, currency });
+  }
+
+  /** Adds `amount` Lint (a Door's surplus or a Room reward) and emits currencyChanged. */
+  private earnCurrency(amount: number, source: 'surplus' | 'reward'): void {
+    if (!(amount > 0)) return;
+    this.currency += amount;
+    this.currencyEarned += amount;
+    this.events.emit('currencyChanged', { amount, total: this.currency, source });
+  }
+
+  /**
+   * The Lint Trader's top (real cm): the volume its prices stand for in mass is measured against
+   * it (`volumeForCurrency`). Its Doors' largest maximum, or for Doors with none (into the Boss
+   * Room) their minimum × the window width (`Floor.goalRadius`). 0 off a Floor.
+   */
+  get traderWindowTop(): number {
+    return this.floor?.goalRadius ?? 0;
+  }
+
+  /** Mass (real cm³ of r³) that paying `price` Lint with the Bunny's own mass costs in this Room. */
+  massPrice(price: number): number {
+    return volumeForCurrency(price, this.traderWindowTop);
+  }
+
+  /** The Bunny's real radius (cm) after paying `price` Lint in mass (0 when it has too little). */
+  radiusAfterMass(price: number): number {
+    const left = this.bunny.realRadius ** 3 - this.massPrice(price);
+    return left > 0 ? Math.cbrt(left) : 0;
+  }
+
+  /**
+   * Buys offer `index` of the Lint Trader's stall (the Room the Run is in), paying `price` Lint, or
+   * with `pay: 'mass'` the same Lint's worth of the Bunny's volume (`massPrice`), which shrinks it and
+   * can leave it below the Doors' minimum: then no Door takes it until it grows back (`Floor.regrow`).
+   * A Perk is applied (perkApplied), a Pickup activated (its timer runs once play resumes), a heal
+   * restores `TRADER.healShare` of the volume. Refuses (changing nothing) outside a Trader's Room, for
+   * a sold offer, a Perk the Run can no longer take, too little Lint, mass for a heal or mass that
+   * would leave the Bunny below the size a hit kills at, and a heal with nothing to restore.
+   * Emits currencyChanged (Lint) and traderPurchase.
+   */
+  buy(index: number, pay: TraderPayment = 'currency'): TraderResult {
+    const f = this.floor;
+    const stall = f?.trader;
+    if (!f || !stall || this.ended || this.bunny.dead) return { ok: false, reason: 'closed' };
+    const offer = stall[index];
+    if (!offer) return { ok: false, reason: 'unavailable' };
+    if (offer.sold) return { ok: false, reason: 'sold' };
+    const item = offer.item;
+    if (item.kind === 'perk' && !draftablePerks(this).some((p) => p.id === item.id)) return { ok: false, reason: 'unavailable' };
+    const b = this.bunny;
+    if (item.kind === 'heal' && b.radius >= b.maxRadius) return { ok: false, reason: 'full' };
+    let volume = 0;
+    if (pay === 'mass') {
+      volume = this.massPrice(offer.price);
+      if (!offer.mass || this.radiusAfterMass(offer.price) < b.lethalRealRadius) return { ok: false, reason: 'mass' };
+    } else if (this.currency < offer.price) return { ok: false, reason: 'currency' };
+
+    offer.sold = true;
+    if (pay === 'mass') {
+      b.setRadius(this.radiusAfterMass(offer.price) / b.unit);
+      if (b.realRadius < f.window.min) f.regrow = true;
+    } else {
+      this.currency -= offer.price;
+      this.currencySpent += offer.price;
+      this.events.emit('currencyChanged', { amount: -offer.price, total: this.currency, source: 'purchase' });
+    }
+    if (item.kind === 'perk') this.applyPerk(item.id);
+    else if (item.kind === 'pickup') this.pickups.activate(pickupRegistry.require(item.id));
+    else b.heal(TRADER.healShare);
+    this.events.emit('traderPurchase', { room: f.roomIndex, index, item: itemKey(item), price: offer.price, paid: pay, volume });
+    return { ok: true, offer, volume };
   }
 
   /**
@@ -341,8 +429,9 @@ export class Run {
 
   /**
    * Goes through the open doorway: from a Room through its Door `door` (default: the first
-   * that takes the Bunny, `Floor.firstDoorFor`) into the Room it leads to, shedding any size above
-   * that Door's maximum (`surplus`, real cm³-equivalent volume; slice 4 turns it into Lint); from
+   * that takes the Bunny, `Floor.firstDoorFor`) into the Room it leads to, compacting any size above
+   * that Door's maximum (`surplus`, real cm³ of r³) into Lint (`currencyForVolume` against that
+   * maximum, added to `currency`); from
    * the Boss Room (the front door) the Run is won (`victory`, then `runEnded`). False while the
    * doorway is shut or the Door does not take the Bunny (`Floor.canTake`).
    */
@@ -359,13 +448,17 @@ export class Run {
     const i = door ?? f.firstDoorFor(b.realRadius);
     if (!f.canTake(i, b.realRadius)) return false;
     const d = f.doors[i]!;
-    const max = d.window.max / b.unit;
+    const max = d.window.max;
     let surplus = 0;
-    if (b.radius > max) {
-      surplus = b.radius ** 3 - max ** 3;
-      b.setRadius(max);
+    let currency = 0;
+    if (b.realRadius > max) {
+      // The surplus compacts into Lint (src/data/currency.ts), measured against this Door's window.
+      surplus = b.realRadius ** 3 - max ** 3;
+      currency = currencyForVolume(surplus, max);
+      b.setRadius(max / b.unit);
+      this.earnCurrency(currency, 'surplus');
     }
-    this.events.emit('doorPassed', { room: f.roomIndex, roomId: f.room.id, door: i, to: d.to, surplus });
+    this.events.emit('doorPassed', { room: f.roomIndex, roomId: f.room.id, door: i, to: d.to, surplus, currency });
     this.enterRoom(d.to);
     return true;
   }
@@ -373,7 +466,8 @@ export class Run {
   /**
    * Moves the Run into Room (node) `index` of the Floor, adding it to the path: swaps in its layout
    * (as `enterArea` does, without the unit re-base), resets Debris, clears Hazards and floor
-   * Pickups, puts the Bunny at the Room's entry, repopulates and sets the Room goal. Emits
+   * Pickups, puts the Bunny at the Room's entry, repopulates, sets the Room goal and, in a Lint
+   * Trader's Room, stocks the stall (`stockTrader`, seeded by the Run and the Room). Emits
    * roomEntered (RunView rebuilds the world view). `passDoor` calls it with the chosen Door's Room;
    * tests and debug tools may jump to any Room.
    */
@@ -391,6 +485,7 @@ export class Run {
     this.clearAround(this.bunny);
     this.spawner.stockRoom(this);
     this.setRoomGoal();
+    if (f.room.kind === 'trader') f.trader = stockTrader(this, this.rng.fork(`trader:${index}`));
     this.events.emit('roomEntered', { room: index, roomId: f.room.id, kind: f.room.kind, row: f.row, timeSec: this.time });
   }
 
@@ -615,6 +710,7 @@ export class Run {
     const stacks = this.perkStacks(id) + 1;
     this.perks.set(id, stacks);
     def.apply(this, stacks);
+    this.perkDraft.revalidate();
     if (!silent) this.events.emit('perkApplied', { perkId: id, stacks });
   }
 
@@ -653,6 +749,7 @@ export class Run {
       },
       perks: Object.fromEntries(this.perks),
       perkDraft: { pending: this.perkDraft.pending, rerollsUsed: this.perkDraft.rerollsUsed },
+      currency: { held: this.currency, earned: this.currencyEarned, spent: this.currencySpent },
       pickups: this.pickups.active.map((e) => ({ id: e.def.id, remaining: e.remaining })),
       placementsGone: this.spawner.placementsGone(),
       ...(this.floor ? { floor: this.floor.toSnapshot() } : {}),
@@ -670,6 +767,9 @@ export class Run {
    */
   restore(s: RunSnapshot): void {
     this.time = s.time;
+    this.currency = Math.max(0, Math.floor(s.currency.held));
+    this.currencyEarned = Math.max(0, Math.floor(s.currency.earned));
+    this.currencySpent = Math.max(0, Math.floor(s.currency.spent));
     this.debrisAbsorbed = s.debrisAbsorbed;
     this.hazardsAbsorbed = s.hazardsAbsorbed;
     this.changeAreas((p) => p.resume(s.area, s.areaTimes));
@@ -723,12 +823,22 @@ export class Run {
       this.floor.goalProgress = Math.max(0, fs.goalProgress);
       if (this.floor.room.waves) this.floor.startAmbush(fs.goalProgress);
       this.floor.rewarded = fs.rewarded;
+      this.floor.regrow = fs.regrow === true;
+      // The stall as it was left (an item no longer in the game is dropped).
+      if (this.floor.room.kind === 'trader' && fs.trader) {
+        this.floor.trader = fs.trader.flatMap((o) => {
+          const item = itemFromKey(o.item);
+          return item ? [{ ...offerFor(item), sold: o.sold }] : [];
+        });
+      }
       if (fs.doorOpen && !this.floor.isBossRoom) {
         this.floor.doorOpen = true;
         openExit(this.house);
       }
     }
 
+    // A Trader's Room started afresh (or saved without its stall) gets a fresh one.
+    if (this.floor?.room.kind === 'trader' && !this.floor.trader) this.floor.trader = stockTrader(this, this.rng.fork(`trader:${this.floor.roomIndex}`));
     this.areasDone = s.areasDone.map((a) => ({ ...a }));
     if (s.areaStart?.area === s.area) this.areaStart = { ...s.areaStart };
     else this.beginArea();
@@ -757,6 +867,7 @@ export class Run {
       ...this.areaState.clearedFlags(),
       areas: this.areaStart ? [...this.areasDone, this.currentAreaStats(this.areaCleared)] : [...this.areasDone],
       loadout: this.loadout.map((k) => ({ ...k })),
+      currency: this.currency,
     };
   }
 

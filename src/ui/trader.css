@@ -1,0 +1,110 @@
+/* The Lint Trader's stall (src/ui/screens/trader.ts), Run paused. Rows reuse the Shop's (roguelike.css). */
+.screen-trader {
+  pointer-events: auto;
+  background: radial-gradient(ellipse at 50% 45%, rgba(246, 184, 96, 0.18), rgba(30, 18, 12, 0.6));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.trader {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 100%;
+}
+
+.trader-sub {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.trader-note {
+  margin: 0;
+  min-height: 1.3em;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--accent-700);
+}
+
+.trader-note.bad {
+  color: #b3261e;
+}
+
+.trader-item {
+  grid-template-columns: 44px 1fr auto;
+}
+
+.trader-item.hot {
+  box-shadow: inset 0 0 0 2px var(--accent), 0 3px 0 var(--paper-3);
+}
+
+.trader-item.sold {
+  opacity: 0.55;
+}
+
+.trader-item .shop-icon {
+  position: relative;
+}
+
+.trader-key {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.trader-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  opacity: 0.8;
+}
+
+.trader-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.btn.trader-mass {
+  font-size: var(--fs-sm);
+}
+
+/* Paying with mass would leave the Bunny below the Doors' minimum. */
+.btn.trader-mass.warn {
+  box-shadow: inset 0 0 0 2px #e08a2c;
+}
+
+.trader-leave {
+  align-self: center;
+  min-width: 180px;
+}
+
+@media (max-width: 520px) {
+  .trader-item {
+    grid-template-columns: 40px 1fr;
+  }
+  .trader-buttons {
+    grid-column: 1 / -1;
+    flex-direction: row;
+  }
+  .trader-buttons .btn {
+    flex: 1;
+  }
+  /* The Shop's phone layout places .shop-buy in column 3; the Trader's buttons share a row instead. */
+  .trader-buttons .btn.shop-buy {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}

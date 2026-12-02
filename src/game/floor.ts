@@ -11,11 +11,13 @@
  * minimum, `window.min`); it then stays open. Meeting the goal gives the Room's reward
  * (`Run.rewardRoom`, the `roomGoal` System). Rolling into it (or the HUD's skip
  * button) brings up the Floor map, where the player picks one of the Room's 2–3 Doors; going
- * through sheds any size above that Door's maximum (slice 4 turns that surplus into Lint) and
- * enters the Room it leads into. The Boss Room's way out is the front door: it opens when the boss
+ * through compacts any size above that Door's maximum (the surplus) into Lint (`run.currency`,
+ * src/data/currency.ts) and enters the Room it leads into. A Lint Trader's Room holds the stall
+ * (`trader`, src/game/trader.ts). The Boss Room's way out is the front door: it opens when the boss
  * falls (`Run.clearArea`) and going through wins the Run.
  */
 import type { FitWindow } from '../data/floor';
+import { itemKey, type TraderOffer } from './trader';
 import { formatLength } from '../data/units';
 import { validPathPrefix, windowTop, type FloorDoor, type FloorGraph, type FloorNode } from '../world/floorGraph';
 
@@ -30,6 +32,10 @@ export interface FloorSnapshot {
   doorOpen: boolean;
   /** The Room's reward was given (its Perk drafts are in the snapshot's pending drafts). */
   rewarded: boolean;
+  /** Paying the Lint Trader with mass left the Bunny below the Doors' minimum (`Floor.regrow`). */
+  regrow?: boolean;
+  /** A Lint Trader's Room: its stall, as item keys (src/game/trader.ts `itemKey`) and whether each sold. */
+  trader?: { item: string; sold: boolean }[];
 }
 
 /**
@@ -64,6 +70,13 @@ export class Floor {
   ambush: AmbushState | null = null;
   /** The Bunny is touching the open doorway (`Run.reachDoor` emits doorReached when this turns on). */
   atDoor = false;
+  /**
+   * Paying the Lint Trader with mass left the Bunny below the Doors' minimum: until it grows back to
+   * it (the `door` System clears this), no Door takes it, even with the doorway open (`canTake`).
+   */
+  regrow = false;
+  /** A Lint Trader's Room: the stall's offers (stocked on entry by `Run.enterRoom`); null elsewhere. */
+  trader: TraderOffer[] | null = null;
 
   constructor(readonly graph: FloorGraph) {}
 
@@ -140,11 +153,12 @@ export class Floor {
   /**
    * Door `i` of the current Room takes a Bunny of `realRadius` (cm): it is big enough to push it, or
    * the Door's minimum is the one that opened the doorway (the doorway stays open, so a Bunny shrunk
-   * by a hit can still leave through the Doors at that minimum).
+   * by a hit can still leave through the Doors at that minimum). Not after paying the Lint Trader
+   * with mass took it below that minimum (`regrow`): it has to grow back first.
    */
   canTake(i: number, realRadius: number): boolean {
     const d = this.doors[i];
-    return !!d && (realRadius >= d.window.min || d.window.min <= this.window.min);
+    return !!d && (realRadius >= d.window.min || (!this.regrow && d.window.min <= this.window.min));
   }
 
   /** The first Door (left to right) that takes a Bunny of `realRadius`, or -1. */
@@ -162,6 +176,8 @@ export class Floor {
     this.atDoor = false;
     this.rewarded = false;
     this.ambush = null;
+    this.regrow = false;
+    this.trader = null;
   }
 
   /** Starts an Ambush's waves in the current Room at wave `from` (the waves already over), after the first wait. */
@@ -178,7 +194,15 @@ export class Floor {
   }
 
   toSnapshot(): FloorSnapshot {
-    return { path: [...this.path], goalProgress: this.goalProgress, goalTarget: this.goalTarget, doorOpen: this.doorOpen, rewarded: this.rewarded };
+    return {
+      path: [...this.path],
+      goalProgress: this.goalProgress,
+      goalTarget: this.goalTarget,
+      doorOpen: this.doorOpen,
+      rewarded: this.rewarded,
+      ...(this.regrow ? { regrow: true } : {}),
+      ...(this.trader ? { trader: this.trader.map((o) => ({ item: itemKey(o.item), sold: o.sold })) } : {}),
+    };
   }
 }
 

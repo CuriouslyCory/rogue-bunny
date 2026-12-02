@@ -29,6 +29,7 @@ import { settings } from '../settings';
 import { skipToNextArea } from '../areaHud';
 import { registerBossIntroScreen } from './bossIntro';
 import { registerFloorMapScreen } from './floorMap';
+import { openTrader, registerTraderScreen } from './trader';
 import { registerMenuScreens } from './menus';
 import { registerResultsScreen } from './results';
 import '../screens.css';
@@ -269,6 +270,8 @@ export function registerBuiltinScreens(): void {
             game.go('paused');
             return true;
           }
+          // In a Lint Trader's Room: back to the stall.
+          if (!e.repeat && isKey(e, 'KeyB') && openTrader(game)) return true;
           if (!e.repeat && isKey(e, 'Enter', 'NumpadEnter')) {
             // Area cleared or doorway open: skip the walk to the exit (same as the HUD's skip button).
             if (skipToNextArea(game)) return true;
@@ -324,4 +327,5 @@ export function registerBuiltinScreens(): void {
   registerMenuScreens();
   registerBossIntroScreen();
   registerFloorMapScreen();
+  registerTraderScreen();
 }

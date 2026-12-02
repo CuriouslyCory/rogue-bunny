@@ -20,6 +20,7 @@
  */
 import { getDebrisType } from '../data/debris';
 import { roomTitle } from '../data/floor';
+import { CURRENCY, formatCurrency } from '../data/currency';
 import { AREA_BOSSES, bossArrivalRadius } from '../data/hazards';
 import { getTier, MAX_TIER, tierProgress } from '../data/tiers';
 import { AREAS, pastNextArrival } from '../data/areas';
@@ -30,9 +31,10 @@ import { perkRegistry } from '../perks';
 import { pickupRegistry } from '../pickups';
 import { captionDuration, narrate, storyCaption } from '../story';
 import { abilityWidget } from './abilityHud';
-import { COMPACT_QUERY } from './components';
+import { button, COMPACT_QUERY } from './components';
 import { absorbedName, isBossHazard, onLoose } from './looseEvents';
 import { showBossIntro } from './screens/bossIntro';
+import { openTrader } from './screens/trader';
 import { h } from './screens';
 import { NATIVE_APP } from '../platform';
 import { settings } from './settings';
@@ -470,15 +472,24 @@ export class Hud {
 
 /**
  * The Floor card (mass is health, so no hearts): which Room of the Floor the Bunny is in, the Room
- * goal's progress and the Door's fit window, or in the Boss Room what opens the front door. Hidden
- * for a Run off the Floor (a later Area). Slice 5 replaces it with the mass bar.
+ * goal's progress and the Door's fit window, or in the Boss Room what opens the front door, the
+ * Lint held and, in a Lint Trader's Room, a button back to the stall (B). Hidden for a Run off the
+ * Floor (a later Area). Slice 5 replaces it with the mass bar.
  */
 function roomWidget(hud: Hud, game: Game): void {
   const title = h('div', { className: 'room-card-title' });
   const fill = h('div', { className: 'room-card-fill' });
   const bar = h('div', { className: 'room-card-bar' }, fill);
   const line = h('div', { className: 'room-card-line' });
-  const el = h('div', { className: 'hud-card room-card' }, title, bar, line);
+  const currency = h('span', { className: 'room-card-currency' });
+  currency.title = `${CURRENCY.name}: from size above a Door's maximum; spend it at the Lint Trader`;
+  const stall = button('Stall · B', () => {
+    stall.blur(); // Space dashes; it must not press this again
+    openTrader(game);
+  }, { size: 'sm', icon: '⚖', className: 'room-card-stall' });
+  stall.title = 'Back to the Lint Trader (B)';
+  const foot = h('div', { className: 'room-card-foot' }, currency, stall);
+  const el = h('div', { className: 'hud-card room-card' }, title, bar, line, foot);
   el.setAttribute('role', 'status');
   el.hidden = true;
   game.events.on('bunnyDamaged', () => {
@@ -489,6 +500,9 @@ function roomWidget(hud: Hud, game: Game): void {
     v?.classList.add('hit');
   });
   game.events.on('doorOpened', () => hud.flash('room'));
+  game.events.on('currencyChanged', (e) => {
+    if (e.amount > 0) hud.flash('room');
+  });
   const set = (node: HTMLElement, text: string) => {
     if (node.textContent !== text) node.textContent = text;
   };
@@ -503,6 +517,8 @@ function roomWidget(hud: Hud, game: Game): void {
       const cm = (v: number) => formatLength(v, 'cm');
       set(title, `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(f.room)}`);
       el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
+      set(currency, `${CURRENCY.icon} ${formatCurrency(run.currency)}`);
+      stall.hidden = !f.trader || run.ended;
       if (f.isBossRoom) {
         bar.hidden = true;
         const frontOpen = run.house.exit?.open === true;
@@ -520,7 +536,7 @@ function roomWidget(hud: Hud, game: Game): void {
       const w = f.window;
       const size = run.bunny.realRadius;
       const goal = a ? (a.phase === 'wave' ? `wave ${a.wave + 1}/${waves.length} · ${Math.ceil(a.timer)} s` : `wave ${a.wave + 1} in ${Math.ceil(a.timer)} s`) : `eat ${Math.round(f.goalFraction * 100)}%`;
-      const state = f.doorOpen ? 'open' : !f.goalMet ? goal : size < w.min ? 'too small' : 'opening';
+      const state = f.regrow ? `grow back to ${cm(w.min)}` : f.doorOpen ? 'open' : !f.goalMet ? goal : size < w.min ? 'too small' : 'opening';
       set(line, `Doors ${Number.isFinite(w.max) ? `${cm(w.min)}–${cm(w.max)}` : `from ${cm(w.min)}`} · ${state}`);
       el.classList.toggle('door-open', f.doorOpen);
     },

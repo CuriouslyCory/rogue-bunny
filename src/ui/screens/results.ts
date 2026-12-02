@@ -25,6 +25,7 @@ import { AREAS } from '../../data/areas';
 import { AreaProgress } from '../../game/areaProgress';
 import { AREA_ORDER, type AreaId } from '../../world/types';
 import { formatSize } from '../../data/units';
+import { CURRENCY } from '../../data/currency';
 import { createLeaderboardPanel, type LeaderboardPanel } from '../leaderboard/panel';
 import { h, registerScreen, screenRegistry } from '../screens';
 import { captions, chapterOf, storyOn } from '../../story';
@@ -256,6 +257,8 @@ export function registerResultsScreen(): void {
             ...clearedRows(s),
           ];
           if (s.hazardsAbsorbed > 0) rows.push(['🤖', 'Hazards absorbed', String(s.hazardsAbsorbed)]);
+          // Lint left over adds to the Fluff (src/meta/fluff.ts).
+          if (s.currency !== undefined) rows.push([CURRENCY.icon, `${CURRENCY.name} left`, String(Math.floor(s.currency))]);
           // The player's count once this Run is credited (it may still be pending with the Account).
           const universes = getMeta().universesAfter(e);
           if (universes > 0) rows.push(['🌀', 'Universes', endsUniverse(e) ? `${universes} · +1` : String(universes)]);

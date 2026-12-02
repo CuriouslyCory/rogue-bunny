@@ -6,7 +6,7 @@
  * is `perkChoices` (3, 4 with Wide Choice) distinct Perks, weighted, never a unique or maxed Perk
  * the Run already has, and never a Perk whose stats are all at the Character's cap (`perkCapped`;
  * Thick Fur stays because it also heals). Choosing applies the Perk, consumes one pending draft and prepares the next
- * offer; an exhausted pool drops the remaining drafts. Rerolls per Run come from the perkRerolls stat.
+ * offer (a Perk that stops being available, e.g. bought out at the Trader, replaces the offer); an exhausted pool drops the remaining drafts. Rerolls per Run come from the perkRerolls stat.
  */
 import type { Rng } from '../core/rng';
 import type { Run } from '../game/run';
@@ -92,11 +92,25 @@ export class PerkDraft {
   choose(perkId: string, serial = this.current.serial): boolean {
     if (!this.active || serial !== this.current.serial) return false;
     if (!this.current.perks.some((p) => p.id === perkId)) return false;
+    // A Trader purchase may have taken the Perk's last stack since this offer was prepared.
+    if (!availablePerks(this.run).some((p) => p.id === perkId)) return false;
     this.pending--;
     this.current = NO_OFFER;
     this.run.applyPerk(perkId);
     if (this.pending > 0) this.prepare();
     return true;
+  }
+
+  /**
+   * Prepares a new offer if a Perk on the current one can no longer be taken (unique and owned,
+   * or at its max stacks), so the modal and headless callers never wait on a pick `choose`
+   * refuses. Run.applyPerk calls it after every stack (a Trader purchase, a cheat).
+   */
+  revalidate(): void {
+    if (this.pending <= 0 || this.current.perks.length === 0) return;
+    const open = availablePerks(this.run);
+    if (this.current.perks.every((p) => open.some((o) => o.id === p.id))) return;
+    this.prepare();
   }
 
   /** Spends a reroll on a new offer that avoids the current one. False when none are left. */

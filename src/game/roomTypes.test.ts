@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { EventBus, type GameEvents } from '../core/events';
-import { HOUSE_FLOOR, type RoomKind } from '../data/floor';
+import { HOUSE_FLOOR, ROOM_REWARDS, type RoomKind } from '../data/floor';
 import { floorPaths, generateFloorGraph } from '../world/floorGraph';
 import { createRun, type GameplayRules } from './assembly';
 import type { Run, RunConfig } from './run';
@@ -133,9 +133,12 @@ describe('Room types', () => {
     run.update(DT);
     expect(run.hazards.hazards).toHaveLength(0);
     expect(f.goalProgress).toBe(3);
-    // Two Perk drafts (standing in for the Trinket and Lint of slices 9 and 4); the Doors open once the Bunny fits.
-    expect(rewards).toMatchObject([{ kind: 'ambush', reward: 'perkPair', drafts: 2 }]);
-    expect(run.perkDraft.pending).toBe(2);
+    // A Perk draft (standing in for the Trinket of slice 9) and Lint; the Doors open once the Bunny fits.
+    const lint = ROOM_REWARDS.perkLint.currency;
+    expect(lint).toBeGreaterThan(0);
+    expect(rewards).toMatchObject([{ kind: 'ambush', reward: 'perkLint', drafts: 1, currency: lint }]);
+    expect(run.perkDraft.pending).toBe(1);
+    expect(run.currency).toBe(lint);
     expect(f.doorOpen).toBe(false);
     run.bunny.setRadius(f.window.min / run.bunny.unit);
     run.update(DT);

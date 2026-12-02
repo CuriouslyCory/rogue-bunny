@@ -41,7 +41,7 @@ export interface RoomDebris {
 export type RoomKind = 'feeding' | 'ambush' | 'trader' | 'stash' | 'boss';
 
 /** What a Room gives for meeting its goal (on entry for a Room without one), as the map shows it. */
-export type RewardId = 'perk' | 'perkPair' | 'shop' | 'floorCleared';
+export type RewardId = 'perk' | 'perkLint' | 'shop' | 'floorCleared';
 
 export interface RoomKindDef {
   readonly name: string;
@@ -68,16 +68,18 @@ export interface RewardDef {
   readonly icon: string;
   /** Perk drafts it queues (`run.perkDraft`) once the Room's goal is met. */
   readonly drafts: number;
+  /** Lint it pays (`run.currency`, src/data/currency.ts) once the Room's goal is met. */
+  readonly currency: number;
 }
 
 export const ROOM_REWARDS: Record<RewardId, RewardDef> = {
   // Feeding (besides its Debris) and the Stash: one Perk draft (the Stash's becomes a Trinket pick in slice 9).
-  perk: { name: 'Perk', icon: '✦', drafts: 1 },
-  // Ambush: two Perk drafts, standing in for the design's Trinket and Lint (slices 9 and 4).
-  perkPair: { name: '2 Perks', icon: '✦✦', drafts: 2 },
-  // The Lint Trader's shop arrives in slice 4; until then its stall is empty.
-  shop: { name: 'Shop', icon: '🛒', drafts: 0 },
-  floorCleared: { name: 'Floor cleared', icon: '★', drafts: 0 },
+  perk: { name: 'Perk', icon: '✦', drafts: 1, currency: 0 },
+  // Ambush: the design's Trinket and Lint; a Perk draft stands in for the Trinket until slice 9.
+  perkLint: { name: 'Perk + 25 Lint', icon: '✦🧶', drafts: 1, currency: 25 },
+  // The Lint Trader: its stall (src/ui/screens/trader.ts) opens on entry.
+  shop: { name: 'Shop', icon: '🛒', drafts: 0, currency: 0 },
+  floorCleared: { name: 'Floor cleared', icon: '★', drafts: 0, currency: 0 },
 };
 
 /** How a middle-row Room's type is drawn (the start Room is always Feeding, the last the Boss Room). */
@@ -218,7 +220,7 @@ export const HOUSE_FLOOR: FloorPlan = {
   kinds: {
     feeding: { weight: 4, reward: 'perk' },
     // From the second middle row on, when the Bunny is big enough to survive (and soon break) Roombas.
-    ambush: { weight: 2, reward: 'perkPair', minRow: 2, maxPerRow: 1 },
+    ambush: { weight: 2, reward: 'perkLint', minRow: 2, maxPerRow: 1 },
     trader: { weight: 1, reward: 'shop', maxPerRow: 1, apartRows: true, atLeast: 1 },
     stash: { weight: 1, reward: 'perk', maxPerRow: 1, atLeast: 1 },
   },
