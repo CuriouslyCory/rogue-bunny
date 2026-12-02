@@ -593,7 +593,7 @@ describe('Zap · Discharge', () => {
     expect(ctl.findTarget()).toBeNull();
   });
 
-  it('Spiky Dash stuns do not count toward the boss limit', () => {
+  it('Cactus Spine stuns do not count toward the boss limit', () => {
     const { run, sys } = setup('zap');
     const b = run.bunny;
     b.setRadius(20);

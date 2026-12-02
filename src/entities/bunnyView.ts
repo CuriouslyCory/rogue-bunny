@@ -14,7 +14,8 @@
  * their own orbit inside the fur and the big disc's lint puffs up round them (BlackHoleCluster).
  * Appearance comes from a BunnyLook (the Character `look`), see bunnyLook.ts.
  *
- * Hierarchy: root (x, r·squashY, z) → body (yaw = heading, squash scale) → roll (fur, Debris)
+ * Hierarchy: root (x, r·squashY, z) → body (yaw = heading, squash scale) → roll (fur, Debris,
+ *                                                                          trinketMount)
  *                                                                        → eyes
  */
 import {
@@ -192,6 +193,8 @@ export class BunnyView {
   private readonly eyes = new Group();
   /** Extra props worn on the body (cheats: the party hat), in units of the Bunny's radius; turns with the heading. */
   readonly accessories = new Group();
+  /** The Run's Trinkets stuck in the fur (src/trinkets/view.ts), in the rolling frame, in units of the Bunny's radius. */
+  readonly trinketMount = new Group();
   private readonly pupils: Group[] = [];
   private readonly lids: Mesh[] = [];
   private readonly ball: Mesh;
@@ -335,6 +338,7 @@ export class BunnyView {
     if (bunny.form === 'black_hole') this.holeGrow = 1;
     if (bunny.form === 'black_hole' && bunny.unit === AREAS.universe.unit) this.clusterGrow = 1;
 
+    this.rollGroup.add(this.trinketMount);
     this.body.add(this.rollGroup);
     this.buildEyes();
     this.body.add(this.eyes);
@@ -634,6 +638,7 @@ export class BunnyView {
     this.rollGroup.quaternion.copy(_q).multiply(b.rollQuat);
     this.ball.scale.setScalar(r);
     this.shells.scale.setScalar(r);
+    this.trinketMount.scale.setScalar(r);
     // Mountain peaks in the fur while in the Continent (grow in after the leap).
     const continent = b.unit === AREAS.continent.unit;
     if (continent) this.peaks ??= this.buildPeaks();

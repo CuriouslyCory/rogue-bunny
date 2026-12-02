@@ -1039,6 +1039,77 @@
   display: none;
 }
 
+/* ── Trinkets (src/ui/trinketHud.ts): the Run's Trinkets and set progress ── */
+.hud-trinkets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 230px;
+  padding: 6px 10px;
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+}
+
+.hud-trinkets[hidden] {
+  display: none;
+}
+
+.trinket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trinket-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.trinket-name {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.trinket-tags {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0.72;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trinket-sets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.trinket-set {
+  padding: 1px 7px;
+  border: 1px solid rgba(255, 240, 220, 0.22);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 247, 236, 0.1);
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.trinket-set.active {
+  border-color: #fff;
+  background: var(--honey);
+  color: var(--cocoa-900);
+  text-shadow: none;
+  box-shadow: 0 0 8px rgba(246, 184, 96, 0.65);
+  opacity: 1;
+}
+
 /* ── Phones: top-centre Tier pill + one-line toast ticker ─────
    .hud-compact is toggled by hud.ts from COMPACT_QUERY (components.ts); the Tier card and the
    toast layer move into the top-centre slot. */
@@ -1136,6 +1207,37 @@
 .hud-compact .hud-top-right > .hud-widget-pause {
   order: 3;
   flex-basis: auto;
+}
+
+/* The Trinket card keeps its own width on its own line (the 100%-wide rows around it wrap it). */
+.hud-compact .hud-top-right > .hud-widget-trinkets {
+  flex-basis: auto;
+  margin-left: auto;
+  text-align: left;
+}
+
+/* Phones: icons only, so the card fits beside the Room card (names and tags stay in the labels). */
+.hud-compact .hud-trinkets {
+  max-width: 120px;
+  padding: 4px 6px;
+}
+
+.hud-compact .trinket-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+
+.hud-compact .trinket-name,
+.hud-compact .trinket-tags,
+.hud-compact .trinket-set-name {
+  display: none;
+}
+
+.hud-compact .trinket-set {
+  padding: 1px 5px;
 }
 
 .hud-compact .hud-center {

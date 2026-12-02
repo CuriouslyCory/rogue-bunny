@@ -18,9 +18,10 @@ import { describe, expect, it } from 'vitest';
 describe('leaderboard submissions with max Loadouts (balance bot)', () => {
   it('every submission of a short seeded Run validates', () => {
     const root = fileURLToPath(new URL('../..', import.meta.url));
-    // s5: the bot clears the house within the 7 minutes, so an Area board entry is checked too.
+    // s4: the bot clears the house within the 7 minutes, so an Area board entry is checked too (s5 stopped
+    // clearing in time once its Ambush gave a Trinket instead of a Perk: it outgrows the boss later).
     // The sim exits 1 on any rejection, so read its output whatever the exit code and check that below.
-    const sim = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/sim.ts', '--quiet', '--validate', '--loadout=max', '--chars=zap', '--minutes=7', 's5'], {
+    const sim = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/sim.ts', '--quiet', '--validate', '--loadout=max', '--chars=zap', '--minutes=7', 's4'], {
       cwd: root,
       encoding: 'utf8',
     });

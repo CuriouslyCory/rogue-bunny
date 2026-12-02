@@ -364,8 +364,8 @@ describe('the Floor', () => {
     expect(back.bunny.coreRealRadius).toBe(run.bunny.coreRealRadius);
   });
 
-  it('a Spiky Dash that lands on a weak point stuns the Roomba, even when only the Hazard update sees the contact', () => {
-    const run = make({ perks: ['spiky_dash'] });
+  it('a Cactus Spine Dash that lands on a weak point stuns the Roomba, even when only the Hazard update sees the contact', () => {
+    const run = make({ trinkets: ['cactus_spine'] });
     const h = faceOff(run, 'roomba', ROOMBA.size * 0.9, 'rear');
     const stunned: number[] = [];
     run.events.on('hazardStunned', (e) => stunned.push(e.hazardId));

@@ -81,9 +81,11 @@ describe('Room types', () => {
       // Stocked like any Room: Debris to grow into the Doors' window.
       expect(run.debris.count).toBeGreaterThan(0);
       run.update(DT);
-      // The Stash's reward (a Perk pick) comes on entry; the Trader's shop arrives in slice 4.
-      expect(rewards).toMatchObject([{ kind, reward: kind === 'trader' ? 'shop' : 'perk', drafts: kind === 'trader' ? 0 : 1 }]);
-      expect(run.perkDraft.pending).toBe(kind === 'trader' ? 0 : 1);
+      // The reward comes on entry: the Stash's Trinket pick (1 of 3), the Trader's stall.
+      expect(rewards).toMatchObject([{ kind, reward: kind === 'trader' ? 'shop' : 'trinketPick', drafts: 0, trinketPicks: kind === 'trader' ? 0 : 1 }]);
+      expect(run.perkDraft.pending).toBe(0);
+      expect(run.trinketPick.pending).toBe(kind === 'trader' ? 0 : 1);
+      if (kind === 'stash') expect(run.trinketPick.offer.trinkets).toHaveLength(3);
       // Entered at its row's minimum: too small for its Doors (the next row's) until it grows.
       expect(f.doorOpen).toBe(false);
       step(run, 20);
@@ -133,11 +135,13 @@ describe('Room types', () => {
     run.update(DT);
     expect(run.hazards.hazards).toHaveLength(0);
     expect(f.goalProgress).toBe(3);
-    // A Perk draft (standing in for the Trinket of slice 9) and Lint; the Doors open once the Bunny fits.
-    const lint = ROOM_REWARDS.perkLint.currency;
+    // A Trinket (drawn at random, taken at once) and Lint; the Doors open once the Bunny fits.
+    const lint = ROOM_REWARDS.trinketLint.currency;
     expect(lint).toBeGreaterThan(0);
-    expect(rewards).toMatchObject([{ kind: 'ambush', reward: 'perkLint', drafts: 1, currency: lint }]);
-    expect(run.perkDraft.pending).toBe(1);
+    expect(rewards).toMatchObject([{ kind: 'ambush', reward: 'trinketLint', drafts: 0, currency: lint }]);
+    expect(rewards[0]!.trinkets).toHaveLength(1);
+    expect(run.trinkets).toEqual(rewards[0]!.trinkets);
+    expect(run.perkDraft.pending).toBe(0);
     expect(run.currency).toBe(lint);
     expect(f.doorOpen).toBe(false);
     run.bunny.setRadius(f.window.min / run.bunny.unit);
@@ -187,12 +191,14 @@ describe('Room types', () => {
 
     const stash = inRoom('stash');
     stash.update(DT);
-    expect(stash.perkDraft.pending).toBe(1);
+    expect(stash.trinketPick.pending).toBe(1);
     const s = stash.toSnapshot();
     expect(s.floor!.rewarded).toBe(true);
     const again = resume(s);
     step(again, 1);
     expect(again.floor!.rewarded).toBe(true);
-    expect(again.perkDraft.pending).toBe(1);
+    // The pick still waits (drawn again from the resumed Run's seed); no second one is queued.
+    expect(again.trinketPick.pending).toBe(1);
+    expect(again.trinketPick.active).toBe(true);
   });
 });

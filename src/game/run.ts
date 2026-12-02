@@ -22,6 +22,9 @@ import { BASE_BUNNY_STATS, StatBlock, type StatModifier } from '../entities/stat
 import { HazardManager } from '../hazards';
 import { perkRegistry } from '../perks';
 import { PerkDraft } from '../perks/draft';
+import { availableTrinkets, drawTrinkets, trinketRegistry, type TrinketSource } from '../trinkets';
+import { TrinketPick } from '../trinkets/pick';
+import { SET_BONUS_COUNT, type TrinketTag } from '../data/trinkets';
 import { pickupRegistry, PickupManager } from '../pickups';
 import { absorbSystem, growRadius, growthFactorAt, magnetSystem } from '../systems/absorb';
 import { collisionSystem } from '../systems/collision';
@@ -69,11 +72,13 @@ export interface RunConfig {
   modifiers?: StatModifier[];
   /** Perks granted at start (debug / testing). Another Character's Perks are skipped. */
   perks?: string[];
+  /** Trinkets granted at start (debug / testing, `pnpm sim --trinkets=`); unknown ids are skipped. */
+  trinkets?: string[];
   /** Keepsakes tucked in for this Run (0–2, the Character's own types). Fixed for the Run. */
   loadout?: Loadout;
   /**
    * Resume a saved Run (Save & quit): `createRun` restores it once the gameplay rules are
-   * installed (`Run.restore`). `perks` is ignored, and so is `area` (still read for ranking: the
+   * installed (`Run.restore`). `perks` and `trinkets` are ignored, and so is `area` (still read for ranking: the
    * snapshot's `startArea`).
    */
   resume?: RunSnapshot;
@@ -188,6 +193,8 @@ export class Run {
   readonly tufts = new Tufts();
   /** Pending Perk drafts, the current offer and rerolls (one draft per Tier crossed). */
   readonly perkDraft: PerkDraft;
+  /** The Stash's pending Trinket picks and the current offer (src/trinkets/pick.ts). */
+  readonly trinketPick: TrinketPick;
   /** Visuals owned by simulation entities (Hazards, Pickups). RunView adds it to the scene. */
   readonly entityRoot = new Group();
   readonly disposables = new Disposables();
@@ -226,6 +233,8 @@ export class Run {
   private readonly areaState = new AreaProgress();
   private readonly tucked: KeepsakeRef[];
   private perks = new Map<string, number>();
+  /** Trinket ids in the order taken (each at most once). */
+  private trinketList: string[] = [];
   /** Areas already left, and where the current one started (null only during a debug-area start). */
   private areasDone: AreaStats[] = [];
   private areaStart: { area: AreaId; startSec: number; radiusIn: number; maxRadiusIn: number; debris: number } | null = null;
@@ -255,6 +264,7 @@ export class Run {
     this.pickups = new PickupManager(this, this.rng.fork('pickups'));
     this.spawner = new DebrisSpawner(this.rng.fork('debris'));
     this.perkDraft = new PerkDraft(this);
+    this.trinketPick = new TrinketPick(this);
 
     for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, this.tufts, collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
       this.addSystem(s);
@@ -273,6 +283,7 @@ export class Run {
       const owner = perkRegistry.get(id)?.character;
       if (!owner || owner === config.characterId) this.applyPerk(id);
     }
+    for (const id of config.trinkets ?? []) if (trinketRegistry.has(id)) this.takeTrinket(id, 'config');
     if (!config.area || config.area === 'house') this.beginArea();
     if (config.area && config.area !== 'house') {
       // Debug / testing start: a Bunny the size it would be after the previous area's boss.
@@ -323,18 +334,23 @@ export class Run {
 
   /**
    * Gives the current Room's reward once (the `roomGoal` System calls it when the goal is met, on
-   * entry for a Room without one): queues its Perk drafts (`ROOM_REWARDS[reward].drafts`) and emits
-   * roomRewarded, which opens the draft in the browser; headless callers pick from `perkDraft`.
+   * entry for a Room without one): queues its Perk drafts and Trinket picks, takes the Trinkets it
+   * gives outright (drawn from the Run's seed and the Room, never one the Run has), pays its Lint
+   * (`ROOM_REWARDS[reward]`) and emits roomRewarded, which opens the draft or the pick in the
+   * browser; headless callers choose from `perkDraft` and `trinketPick`.
    */
   rewardRoom(): void {
     const f = this.floor;
     if (!f || f.isBossRoom || f.rewarded || this.ended) return;
     f.rewarded = true;
     const reward = f.room.reward;
-    const { drafts, currency } = ROOM_REWARDS[reward];
+    const { drafts, currency, trinkets: given, trinketPicks } = ROOM_REWARDS[reward];
     if (drafts > 0) this.perkDraft.queue(drafts);
+    if (trinketPicks > 0) this.trinketPick.queue(trinketPicks);
+    const trinkets = given > 0 ? drawTrinkets(availableTrinkets(this), given, this.rng.fork(`trinket-reward:${f.roomIndex}`)).map((t) => t.id) : [];
+    for (const id of trinkets) this.takeTrinket(id, 'ambush');
     this.earnCurrency(currency, 'reward');
-    this.events.emit('roomRewarded', { room: f.roomIndex, roomId: f.room.id, kind: f.room.kind, reward, drafts, currency });
+    this.events.emit('roomRewarded', { room: f.roomIndex, roomId: f.room.id, kind: f.room.kind, reward, drafts, currency, trinkets, trinketPicks });
   }
 
   /** Adds `amount` Lint (a Door's surplus or a Room reward) and emits currencyChanged. */
@@ -369,9 +385,9 @@ export class Run {
    * Buys offer `index` of the Lint Trader's stall (the Room the Run is in), paying `price` Lint, or
    * with `pay: 'mass'` the same Lint's worth of the Bunny's volume (`massPrice`), which shrinks it and
    * can leave it below the Doors' minimum: then no Door takes it until it grows back (`Floor.regrow`).
-   * A Perk is applied (perkApplied), a Pickup activated (its timer runs once play resumes), a heal
+   * A Perk is applied (perkApplied), a Trinket taken (trinketTaken), a Pickup activated (its timer runs once play resumes), a heal
    * restores `TRADER.healShare` of the volume. Refuses (changing nothing) outside a Trader's Room, for
-   * a sold offer, a Perk the Run can no longer take, too little Lint, mass for a heal or mass that
+   * a sold offer, a Perk the Run can no longer take or a Trinket it has, too little Lint, mass for a heal or mass that
    * would leave the Bunny below the size a hit kills at, and a heal with nothing to restore.
    * Emits currencyChanged (Lint) and traderPurchase.
    */
@@ -384,6 +400,7 @@ export class Run {
     if (offer.sold) return { ok: false, reason: 'sold' };
     const item = offer.item;
     if (item.kind === 'perk' && !draftablePerks(this).some((p) => p.id === item.id)) return { ok: false, reason: 'unavailable' };
+    if (item.kind === 'trinket' && this.hasTrinket(item.id)) return { ok: false, reason: 'unavailable' };
     const b = this.bunny;
     if (item.kind === 'heal' && b.radius >= b.maxRadius) return { ok: false, reason: 'full' };
     let volume = 0;
@@ -402,6 +419,7 @@ export class Run {
       this.events.emit('currencyChanged', { amount: -offer.price, total: this.currency, source: 'purchase' });
     }
     if (item.kind === 'perk') this.applyPerk(item.id);
+    else if (item.kind === 'trinket') this.takeTrinket(item.id, 'trader');
     else if (item.kind === 'pickup') this.pickups.activate(pickupRegistry.require(item.id));
     else b.heal(TRADER.healShare);
     this.events.emit('traderPurchase', { room: f.roomIndex, index, item: itemKey(item), price: offer.price, paid: pay, volume });
@@ -742,6 +760,44 @@ export class Run {
     if (!silent) this.events.emit('perkApplied', { perkId: id, stacks });
   }
 
+  /** The Run's Trinkets, in the order taken (src/trinkets). */
+  get trinkets(): readonly string[] {
+    return this.trinketList;
+  }
+
+  hasTrinket(id: string): boolean {
+    return this.trinketList.includes(id);
+  }
+
+  /** How many of the Run's Trinkets carry `tag`. */
+  tagCount(tag: TrinketTag): number {
+    let n = 0;
+    for (const id of this.trinketList) if (trinketRegistry.get(id)?.tags.includes(tag)) n++;
+    return n;
+  }
+
+  /** True once SET_BONUS_COUNT of the Run's Trinkets share `tag`: its set bonus is on. */
+  hasSetBonus(tag: TrinketTag): boolean {
+    return this.tagCount(tag) >= SET_BONUS_COUNT;
+  }
+
+  /**
+   * Takes a Trinket for the rest of the Run: once per Run (false for one it has), calls its
+   * `apply`, and emits trinketTaken (unless `silent`: a resumed Run's) and setBonusGained for each
+   * tag that reaches SET_BONUS_COUNT with it. A Stash offer that held it is replaced.
+   */
+  takeTrinket(id: string, source: TrinketSource, silent = false): boolean {
+    const def = trinketRegistry.require(id);
+    if (this.hasTrinket(id)) return false;
+    this.trinketList.push(id);
+    def.apply(this);
+    this.trinketPick.revalidate();
+    if (silent) return true;
+    this.events.emit('trinketTaken', { trinketId: id, source });
+    for (const tag of def.tags) if (this.tagCount(tag) === SET_BONUS_COUNT) this.events.emit('setBonusGained', { tag });
+    return true;
+  }
+
   /** What Save & quit keeps of the Run (see ./snapshot.ts). The Run itself is left untouched. */
   toSnapshot(): RunSnapshot {
     const b = this.bunny;
@@ -777,6 +833,8 @@ export class Run {
       },
       perks: Object.fromEntries(this.perks),
       perkDraft: { pending: this.perkDraft.pending, rerollsUsed: this.perkDraft.rerollsUsed },
+      trinkets: [...this.trinketList],
+      trinketPick: { pending: this.trinketPick.pending },
       currency: { held: this.currency, earned: this.currencyEarned, spent: this.currencySpent },
       pickups: this.pickups.active.map((e) => ({ id: e.def.id, remaining: e.remaining })),
       placementsGone: this.spawner.placementsGone(),
@@ -789,8 +847,8 @@ export class Run {
    * Puts a saved Run back (Save & quit → Resume), right after construction (`createRun` calls it
    * once the gameplay rules are installed): rebuilds the saved Area from the seed (earlier Areas
    * count as cleared, an absorbed boss leaves the exit open), restores the Bunny's size, position,
-   * health and charges, the Perks (without perkApplied), the timed Pickups, the clock, the counters
-   * and pending Perk drafts, then repopulates the Area (skipping fixed placements already absorbed and
+   * health and charges, the Perks (without perkApplied) and Trinkets (without trinketTaken), the
+   * timed Pickups, the clock, the counters and pending Perk drafts and Trinket picks, then repopulates the Area (skipping fixed placements already absorbed and
    * keeping the Bunny's own spot clear). Emits no area or growth events.
    */
   restore(s: RunSnapshot): void {
@@ -816,6 +874,7 @@ export class Run {
       if (!perkRegistry.has(id)) continue;
       for (let i = 0; i < n; i++) this.applyPerk(id, true);
     }
+    for (const id of s.trinkets) if (trinketRegistry.has(id)) this.takeTrinket(id, 'config', true);
     for (const p of s.pickups) {
       const def = pickupRegistry.get(p.id);
       if (!def) continue;
@@ -881,6 +940,7 @@ export class Run {
     }
     this.perkDraft.rerollsUsed = Math.max(0, s.perkDraft.rerollsUsed);
     this.perkDraft.queue(Math.max(0, Math.round(s.perkDraft.pending)));
+    this.trinketPick.queue(Math.max(0, Math.round(s.trinketPick.pending)));
   }
 
   getStats(): RunStats {

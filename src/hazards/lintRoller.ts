@@ -320,7 +320,7 @@ export class LintRoller extends BaseHazard {
   }
 
   override update(dt: number, run: Run): void {
-    // Stunned (clog, Discharge, Spiky Dash) while carrying the Bunny: let go at once.
+    // Stunned (clog, Discharge, Cactus Spine) while carrying the Bunny: let go at once.
     if (this.stuck > 0 && this.stunned) {
       this.stuck = 0;
       this.release(run);

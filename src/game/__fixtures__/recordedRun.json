@@ -42,6 +42,10 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
    "currency": {
     "held": 0,
     "earned": 0,
@@ -154,6 +158,10 @@
    "perkDraft": {
     "pending": 0,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -288,6 +296,10 @@
    "perkDraft": {
     "pending": 0,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -435,6 +447,10 @@
    "perkDraft": {
     "pending": 4,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -601,6 +617,10 @@
    "perkDraft": {
     "pending": 18,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -792,6 +812,10 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
    "currency": {
     "held": 0,
     "earned": 0,
@@ -981,6 +1005,10 @@
    "perkDraft": {
     "pending": 18,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -1273,6 +1301,10 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
    "currency": {
     "held": 0,
     "earned": 0,
@@ -1384,6 +1416,10 @@
    "perkDraft": {
     "pending": 0,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -1518,6 +1554,10 @@
    "perkDraft": {
     "pending": 0,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -1665,6 +1705,10 @@
    "perkDraft": {
     "pending": 4,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -1831,6 +1875,10 @@
    "perkDraft": {
     "pending": 18,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,
@@ -2022,6 +2070,10 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
    "currency": {
     "held": 0,
     "earned": 0,
@@ -2211,6 +2263,10 @@
    "perkDraft": {
     "pending": 18,
     "rerollsUsed": 0
+   },
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
    },
    "currency": {
     "held": 0,

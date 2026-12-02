@@ -9,10 +9,11 @@ import { TRADER, type TraderItemKind } from '../data/trader';
 import { perkRegistry } from '../perks';
 import { draftablePerks, draftPerks } from '../perks/draft';
 import { pickupRegistry } from '../pickups';
+import { availableTrinkets, drawTrinkets, trinketRegistry } from '../trinkets';
 import type { Run } from './run';
 
-/** One thing on the stall. Slice 9 adds `{ kind: 'trinket'; id }`. */
-export type TraderItem = { readonly kind: 'perk'; readonly id: string } | { readonly kind: 'pickup'; readonly id: string } | { readonly kind: 'heal' };
+/** One thing on the stall. */
+export type TraderItem = { readonly kind: 'perk'; readonly id: string } | { readonly kind: 'trinket'; readonly id: string } | { readonly kind: 'pickup'; readonly id: string } | { readonly kind: 'heal' };
 
 export interface TraderOffer {
   readonly item: TraderItem;
@@ -29,7 +30,7 @@ export type TraderPayment = 'currency' | 'mass';
 
 /**
  * Why `Run.buy` refused: `closed` (not in a Lint Trader's Room, or the Run is over), `sold`,
- * `unavailable` (no such offer, or a Perk the Run can no longer take), `currency` (not enough
+ * `unavailable` (no such offer, a Perk the Run can no longer take, or a Trinket it already has), `currency` (not enough
  * Lint), `mass` (mass not accepted for it, or paying would leave the Bunny below the size a hit kills
  * at), `full` (a heal with nothing to restore).
  */
@@ -37,17 +38,18 @@ export type TraderRefusal = 'closed' | 'sold' | 'unavailable' | 'currency' | 'ma
 
 export type TraderResult = { ok: true; offer: TraderOffer; volume: number } | { ok: false; reason: TraderRefusal };
 
-/** "perk:thick_fur", "pickup:sugar_rush", "heal": how the snapshot keeps an item. */
+/** "perk:thick_fur", "trinket:thumbtack", "pickup:sugar_rush", "heal": how the snapshot keeps an item. */
 export function itemKey(item: TraderItem): string {
   return item.kind === 'heal' ? 'heal' : `${item.kind}:${item.id}`;
 }
 
-/** The item a key names, or null for an unknown kind or id (a Perk or Pickup no longer in the game). */
+/** The item a key names, or null for an unknown kind or id (a Perk, Trinket or Pickup no longer in the game). */
 export function itemFromKey(key: string): TraderItem | null {
   if (key === 'heal') return { kind: 'heal' };
   const [kind, id] = key.split(':', 2) as [string, string | undefined];
   if (!id) return null;
   if (kind === 'perk' && perkRegistry.has(id)) return { kind, id };
+  if (kind === 'trinket' && trinketRegistry.has(id)) return { kind, id };
   if (kind === 'pickup' && pickupRegistry.has(id)) return { kind, id };
   return null;
 }
@@ -60,12 +62,14 @@ export function offerFor(item: TraderItem): TraderOffer {
 
 /**
  * A fresh stall: `TRADER.stock.perks` Perks drawn as a Perk draft draws them (weighted, distinct,
- * never one the Run can't take), `heals` heals, and `pickups` distinct Pickups weighted by their
- * spawn weight. Same Run state and `rng`, same stall.
+ * never one the Run can't take), `trinkets` distinct Trinkets the Run doesn't have (by rarity
+ * weight), `heals` heals, and `pickups` distinct Pickups weighted by their spawn weight. Same Run
+ * state and `rng`, same stall.
  */
 export function stockTrader(run: Run, rng: Rng): TraderOffer[] {
   const out: TraderOffer[] = [];
   for (const p of draftPerks(draftablePerks(run), TRADER.stock.perks, rng)) out.push(offerFor({ kind: 'perk', id: p.id }));
+  for (const t of drawTrinkets(availableTrinkets(run), TRADER.stock.trinkets, rng)) out.push(offerFor({ kind: 'trinket', id: t.id }));
   for (let i = 0; i < TRADER.stock.heals; i++) out.push(offerFor({ kind: 'heal' }));
   let pickups = [...pickupRegistry.all()];
   for (let i = 0; i < TRADER.stock.pickups && pickups.length > 0; i++) {
@@ -73,13 +77,12 @@ export function stockTrader(run: Run, rng: Rng): TraderOffer[] {
     out.push(offerFor({ kind: 'pickup', id: pick.id }));
     pickups = pickups.filter((p) => p !== pick);
   }
-  // Slice 9: Trinkets (`TRADER.stock.trinkets`) go here.
   return out;
 }
 
 /** Name, icon and description of an item, for the screen and the sim's log. */
 export function describeItem(item: TraderItem): { name: string; icon: string; description: string } {
   if (item.kind === 'heal') return TRADER.heal;
-  const def = item.kind === 'perk' ? perkRegistry.get(item.id) : pickupRegistry.get(item.id);
+  const def = item.kind === 'perk' ? perkRegistry.get(item.id) : item.kind === 'trinket' ? trinketRegistry.get(item.id) : pickupRegistry.get(item.id);
   return { name: def?.name ?? item.id, icon: def?.icon ?? '?', description: def?.description ?? '' };
 }

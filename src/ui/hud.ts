@@ -5,7 +5,8 @@
  *   addWidget({ id, el, slot, update(game, dt) }) / removeWidget(id)
  *     slots: top-left | top-right | bottom-left | bottom-right | center | top-center | bottom-center
  *            | status (row under the Tier card: active Pickup timers live here)
- *            | perks  (icon row under the top-right counters: taken Perks live here)
+ *            | perks  (icon row under the top-right counters: taken Perks live here; the Trinket
+ *                      card, src/ui/trinketHud.ts, sits below it)
  *   toast(text, { key, tone, swatch, short })   small batched toast near the Bunny ("+ Sock!");
  *                                       on phones a one-line ticker under the Tier pill ("Sock ×3")
  *   banner(title, { subtitle, variant, duration, caption })   big centred banner (tier | boss | good | info),
@@ -40,6 +41,7 @@ import { h } from './screens';
 import { NATIVE_APP } from '../platform';
 import { settings } from './settings';
 import { ToastBatcher } from './toasts';
+import { trinketWidget } from './trinketHud';
 import './hud.css';
 
 export type HudSlot = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center' | 'top-center' | 'bottom-center' | 'status' | 'perks';
@@ -127,7 +129,6 @@ for (const [id, glyph] of [
   ['glutton', '🍪'],
   ['lucky_find', '🍀'],
   ['regrowth', '🌱'],
-  ['spiky_dash', '🦔'],
 ] as const)
   registerHudIcon('perk', id, { glyph });
 
@@ -943,6 +944,8 @@ export function addDefaultHudWidgets(hud: Hud, game: Game): void {
   pickupTimersWidget(hud);
   counterWidgets(hud, game);
   perksWidget(hud, game);
+  // The Run's Trinkets and set progress, under the Perk row (src/ui/trinketHud.ts).
+  trinketWidget(hud);
   // The Ability widget sits up and to the left of Dash (src/ui/abilityHud.ts).
   abilityWidget(hud, game);
   dashWidget(hud);

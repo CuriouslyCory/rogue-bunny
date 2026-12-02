@@ -10,11 +10,13 @@
 import { AREAS } from '../data/areas';
 import { roomTitle, type RoomKind } from '../data/floor';
 import { AREA_BOSSES, bossArrivalRadius } from '../data/hazards';
+import { SET_BONUSES } from '../data/trinkets';
 import { getTier } from '../data/tiers';
 import { formatLength } from '../data/units';
 import { wrapDeltaX } from '../world/wrap';
 import type { Game } from '../game/game';
 import { hazardRegistry } from '../hazards';
+import { trinketRegistry } from '../trinkets';
 import { captionDuration, narrate, storyCaption } from '../story';
 import { showChapterCard } from '../story/install';
 import type { AreaId } from '../world/types';
@@ -45,7 +47,7 @@ const ROOM_INTRO: Record<RoomKind, string> = {
   feeding: 'Eat up',
   ambush: 'Ambush! Survive or break 3 waves',
   trader: 'Trade Lint or mass at the stall (B)',
-  stash: 'A stash · pick a Perk',
+  stash: 'A stash · pick a Trinket',
   boss: '',
 };
 
@@ -123,6 +125,16 @@ export function installAreaHud(game: Game): void {
   // Entering a Lint Trader's Room (its reward is the shop) opens the stall.
   game.events.on('roomRewarded', (e) => {
     if (e.reward === 'shop') openTrader(game);
+  });
+  // A Trinket given outright (an Ambush's reward) and a completed set are announced; the Stash's
+  // pick and the Trader's stall show theirs on their own screens.
+  game.events.on('trinketTaken', (e) => {
+    const t = trinketRegistry.get(e.trinketId);
+    if (t && e.source === 'ambush') game.hud.banner(`${t.icon} ${t.name}`, { subtitle: t.description, variant: 'good', duration: 3 });
+  });
+  game.events.on('setBonusGained', (e) => {
+    const set = SET_BONUSES[e.tag];
+    game.hud.banner(`${set.icon} ${set.name} set!`, { subtitle: set.description, variant: 'good', duration: 3.4 });
   });
 
   game.events.on('doorOpened', () => {

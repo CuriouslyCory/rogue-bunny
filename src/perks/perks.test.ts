@@ -17,9 +17,11 @@ const makeRun = (upgrades: Record<string, number> = {}, characterId = 'lint') =>
 };
 
 describe('Perk draft', () => {
-  it('registers the 12 shared Perks and five Character Perks per Character', () => {
+  it('registers the 11 shared Perks and five Character Perks per Character', () => {
     const all = perkRegistry.all();
-    expect(all.filter((p) => !p.character)).toHaveLength(12);
+    expect(all.filter((p) => !p.character)).toHaveLength(11);
+    // Spiky Dash left the pool: it is the Cactus Spine Trinket (src/trinkets).
+    expect(perkRegistry.has('spiky_dash')).toBe(false);
     for (const c of ['lint', 'tumble', 'zap']) {
       const mine = all.filter((p) => p.character === c);
       expect(mine).toHaveLength(5);
@@ -59,11 +61,9 @@ describe('Perk draft', () => {
   it('never offers an owned unique or a maxed Perk', () => {
     const { run } = makeRun();
     run.applyPerk('second_wind');
-    run.applyPerk('spiky_dash');
     for (let i = 0; i < 3; i++) run.applyPerk('quick_dash');
     const ids = availablePerks(run).map((p) => p.id);
     expect(ids).not.toContain('second_wind');
-    expect(ids).not.toContain('spiky_dash');
     expect(ids).not.toContain('quick_dash');
     const rng = new Rng('never');
     for (let i = 0; i < 50; i++) {
@@ -218,17 +218,18 @@ describe('Perk draft workflow', () => {
 
   it('offers the last Perks left when the pool is smaller than the card count', () => {
     const { run } = makeRun();
-    const keep = ['second_wind', 'spiky_dash'];
+    // Regrowth one stack short of its max, Second Wind (unique) not taken: two Perks left, one pick each.
+    const keep = ['regrowth', 'second_wind'];
     for (const p of perkRegistry.all()) {
-      if (keep.includes(p.id)) continue;
-      for (let i = 0; i < (p.maxStacks ?? 1); i++) run.applyPerk(p.id);
+      const stacks = (p.maxStacks ?? 1) - (p.id === 'regrowth' ? 1 : keep.includes(p.id) ? (p.maxStacks ?? 1) : 0);
+      for (let i = 0; i < stacks; i++) run.applyPerk(p.id);
     }
     expect(availablePerks(run).map((p) => p.id).sort()).toEqual(keep);
     run.perkDraft.queue(3);
     expect(run.perkDraft.offer.perks.map((p) => p.id).sort()).toEqual(keep);
     expect(run.perkDraft.choose('second_wind')).toBe(true);
-    expect(run.perkDraft.offer.perks.map((p) => p.id)).toEqual(['spiky_dash']);
-    expect(run.perkDraft.choose('spiky_dash')).toBe(true);
+    expect(run.perkDraft.offer.perks.map((p) => p.id)).toEqual(['regrowth']);
+    expect(run.perkDraft.choose('regrowth')).toBe(true);
     expect(run.perkDraft.pending).toBe(0); // the third draft had nothing left to offer
   });
 
@@ -412,15 +413,6 @@ describe('combat hooks', () => {
     expect(b.radius).toBeLessThan(start);
   });
 
-  it('Spiky Dash cancels damage while dashing', () => {
-    const { run } = makeRun();
-    run.applyPerk('spiky_dash');
-    run.bunny.dashTime = 0.2;
-    expect(run.bunny.damage(1, 'roomba')).toBe(false);
-    run.bunny.dashTime = 0;
-    run.bunny.invulnerable = 0;
-    expect(run.bunny.damage(1, 'roomba')).toBe(true);
-  });
 });
 
 describe('Pickups', () => {

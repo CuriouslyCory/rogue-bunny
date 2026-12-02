@@ -3,7 +3,7 @@
  * not a body: the expansion of space itself, drawn as a metric lattice round the Bunny (the
  * `the_expansion` model centred on it, its hollow `hollow` × the Bunny's radius; `grid` stretches
  * outward as the expansion gains, `ring` turns). It is `intangible`: it never touches the Bunny
- * or the Decoy, is never absorbed by size (`size` is Infinity), and Abilities and Spiky Dash
+ * or the Decoy, is never absorbed by size (`size` is Infinity), and Abilities and Cactus Spine
  * ignore it. Arrives like the other bosses (`bossSpawned` 4 s after Tier 21).
  *
  * - **Tug-of-war.** Its health is `gravity` in [0, 1], starting at `gravity.start`. Everything the

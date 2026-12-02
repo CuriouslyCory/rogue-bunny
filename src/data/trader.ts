@@ -5,8 +5,8 @@
  * number is a starting value to tune with `pnpm sim`.
  */
 
-/** What the stall can sell. Trinkets join in slice 9: a `'trinket'` kind, its price and a `stock.trinkets` count (src/game/trader.ts `stockTrader`). */
-export type TraderItemKind = 'perk' | 'heal' | 'pickup';
+/** What the stall can sell (src/game/trader.ts `stockTrader`). */
+export type TraderItemKind = 'perk' | 'trinket' | 'heal' | 'pickup';
 
 export interface TraderItemDef {
   /** Price in Lint. */
@@ -16,10 +16,14 @@ export interface TraderItemDef {
 }
 
 export const TRADER = {
-  /** Offers per stall, drawn from the Run's seed and the Room (the Perks as a Perk draft draws them, never one the Run can't take). */
-  stock: { perks: 3, heals: 1, pickups: 2 },
+  /**
+   * Offers per stall, drawn from the Run's seed and the Room (the Perks as a Perk draft draws them,
+   * never one the Run can't take; the Trinkets by rarity weight, never one the Run has).
+   */
+  stock: { perks: 3, trinkets: 2, heals: 1, pickups: 2 },
   items: {
     perk: { price: 30, mass: true },
+    trinket: { price: 40, mass: true },
     heal: { price: 15, mass: false },
     pickup: { price: 12, mass: true },
   } satisfies Record<TraderItemKind, TraderItemDef>,

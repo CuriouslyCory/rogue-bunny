@@ -23,7 +23,7 @@ import { canAbsorb } from '../systems/absorb';
 import { viewRadiusFor } from '../systems/camera';
 import { maxSpeedFor } from '../systems/movement';
 import { bunnyHitShare, ignoresBunny } from './common';
-import { healthDashes, onWeakArc, onWeakPoint } from './health';
+import { healthDashes, onWeakArc, onWeakPoint, widenArcs } from './health';
 import type { Hazard } from './index';
 import { isStunned } from './status';
 
@@ -74,7 +74,7 @@ export function dashLinedUp(run: Run, h: Hazard): boolean {
     t = along - Math.sqrt(disc);
     if (t > dashLength(b) * READOUT.linedUpReach) return false;
   }
-  return stunned || onWeakPoint(h.x, h.z, h.yaw!, h.weakArcs!, b.x + dx * t, b.z + dz * t);
+  return stunned || onWeakPoint(h.x, h.z, h.yaw!, h.weakArcs!, b.x + dx * t, b.z + dz * t, b.weakPointWiden);
 }
 
 /**
@@ -83,8 +83,8 @@ export function dashLinedUp(run: Run, h: Hazard): boolean {
  * Null while any side will do (it is stunned, or its whole body is a weak point) or it has none.
  * The sim's bot steers by it.
  */
-export function weakPointBearing(h: Hazard, x: number, z: number): number | null {
-  const arcs = h.weakArcs;
+export function weakPointBearing(h: Hazard, x: number, z: number, widen = 0): number | null {
+  const arcs = h.weakArcs && widenArcs(h.weakArcs, widen);
   if (!h.health || !arcs || h.yaw === undefined || isStunned(h)) return null;
   if (arcs.some((a) => a.half >= Math.PI)) return null;
   const here = Math.atan2(x - h.x, z - h.z);
@@ -110,7 +110,7 @@ export function weakPointBearing(h: Hazard, x: number, z: number): number | null
 export function threatens(run: Run, h: Hazard): boolean {
   const b = run.bunny;
   if (h.dead || h.intangible || ignoresBunny(h) || isStunned(h)) return false;
-  if (h.health && !h.ranged && h.inWeakPoint?.(b.x, b.z)) return false;
+  if (h.health && !h.ranged && h.inWeakPoint?.(b.x, b.z, b.weakPointWiden)) return false;
   return !((!h.health || h.health.opts.absorbable) && canAbsorb(b.radius, b.stats.get('absorbRatio'), h.size));
 }
 

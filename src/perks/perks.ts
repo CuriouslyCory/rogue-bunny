@@ -1,7 +1,8 @@
 /**
- * The twelve design Perks. Numbers live in src/data/perks.ts. Stat Perks add one modifier per
- * stack (source `perk:<id>`); Second Wind, Regrowth and Spiky Dash use the combat hooks in
- * ./combat.ts (bunny.revives, run.perkStacks('regrowth'), bunny.spikyDash).
+ * The eleven shared Perks. Numbers live in src/data/perks.ts. Stat Perks add one modifier per
+ * stack (source `perk:<id>`); Second Wind and Regrowth use the combat hooks in ./combat.ts
+ * (bunny.revives, run.perkStacks('regrowth')). Spiky Dash left the pool: it is the Cactus Spine
+ * Trinket now (src/trinkets).
  */
 import { HIT } from '../data/massHealth';
 import { PERK_EFFECTS as FX, PERKS, type PerkData } from '../data/perks';
@@ -42,9 +43,6 @@ export const PERK_DEFS: PerkDef[] = [
   statPerk(PERKS.lucky_find, 'pickupLuck', 'add', FX.luckyFindLuck),
   // Regrowth heals from CombatSystem, reading run.perkStacks('regrowth').
   def(PERKS.regrowth, () => {}),
-  def(PERKS.spiky_dash, (run) => {
-    run.bunny.spikyDash = true;
-  }),
 ];
 
 /** Character Perks (drafted only by their Character): ./lint.ts, ./tumble.ts, ./zap.ts. */

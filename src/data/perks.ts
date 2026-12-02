@@ -27,7 +27,6 @@ export const PERKS = {
   glutton: { id: 'glutton', name: 'Glutton', icon: '😋', description: '+15% growth', maxStacks: 5 },
   lucky_find: { id: 'lucky_find', name: 'Lucky Find', icon: '🍀', description: 'Pickups appear 50% more often', maxStacks: 3 },
   regrowth: { id: 'regrowth', name: 'Regrowth', icon: '🌱', description: 'Regrow 10% of your size every 45 s, up to your biggest (faster per stack)', maxStacks: 3 },
-  spiky_dash: { id: 'spiky_dash', name: 'Spiky Dash', icon: '🦔', description: 'Dashing into a Hazard stuns it instead of hurting you', unique: true, weight: 0.8 },
 } satisfies Record<string, PerkData>;
 
 /**
@@ -121,6 +120,4 @@ export const PERK_EFFECTS = {
   luckyFindLuck: 0.5,
   /** Seconds between Regrowth heals at 1 stack (divided by stacks). */
   regrowthInterval: 45,
-  /** Seconds a Spiky Dash stuns a Hazard. */
-  spikyStun: 2.5,
 };

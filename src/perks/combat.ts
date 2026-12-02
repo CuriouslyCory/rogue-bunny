@@ -1,16 +1,14 @@
 /**
- * Combat hooks shared by Pickups and Perks, installed once per Run (installCombatHooks):
+ * Combat hooks shared by Pickups, Perks and Trinkets, installed once per Run (installCombatHooks):
  *
  * 1. One Bunny damage filter, evaluated in a fixed order:
- *      hiddenFromHazards (Dust Cloud) → amassing (Amass: × (1 − amassGuard)) → Spiky Dash while dashing
- *      → guards (Character Perks, in the order added) → shield (Bubble Wrap) → dodgeChance (Slippery)
+ *      hiddenFromHazards (Dust Cloud) → amassing (Amass: × (1 − amassGuard))
+ *      → guards (in order: the Cactus Spine Trinket while dashing, Character Perks, the Balloon
+ *        Trinket; src/trinkets/system.ts) → shield (Bubble Wrap) → dodgeChance (Slippery)
  *      → revives (Second Wind: a hit that would take the Bunny below the Core leaves it at the Core
  *      instead, with REVIVE_IFRAMES of i-frames; it blocks the hit outright if the Bunny is already there).
  *    Blocked hits grant i-frames so continuous contact does not burn every charge at once.
- * 2. The `combat` System (order 290, before Hazards): Regrowth heals, Spiky Dash stuns
- *    (run.hazards.status.stun with cause 'spiky', emits hazardStunned). A Dash that lands on a
- *    weak point (`hazardDamaged`) stuns too, since that contact ends the Dash inside the Hazard
- *    update, where this System may not have seen it.
+ * 2. The `combat` System (order 290, before Hazards): Regrowth heals.
  * 3. Mass is health: the volume a landed hit sheds scatters on the floor as Tufts
  *    (`run.tufts.scatter` on `bunnyDamaged`, emits bunnyShed; src/hazards/shed.ts).
  *
@@ -23,8 +21,6 @@ import { PERK_EFFECTS as FX } from '../data/perks';
 import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
 import type { System } from '../game/system';
-import { HazardManager, type Hazard } from '../hazards';
-import { isStunned } from '../hazards/status';
 
 declare module '../core/events' {
   interface GameEvents {
@@ -34,7 +30,7 @@ declare module '../core/events' {
     damageDodged: { source: string };
     /** Second Wind caught a hit that would have taken the Bunny below the Core (it is left at the Core). */
     bunnyRevived: { source: string };
-    /** Spiky Dash stunned a Hazard. */
+    /** A Trinket (Cactus Spine, Balloon, Copper Coil) or the Sharp set stunned a Hazard (src/trinkets/system.ts). */
     hazardStunned: { hazardId: number; defId: string; seconds: number };
   }
 }
@@ -42,19 +38,18 @@ declare module '../core/events' {
 export const COMBAT_SYSTEM_ID = 'combat';
 
 /**
- * A hit blocker in the combat filter (Character Perks): return true to negate the hit. It runs
- * after Spiky Dash and before Bubble Wrap, and owns its own i-frames and events.
+ * A hit blocker in the combat filter (Character Perks, Trinkets): return true to negate the hit.
+ * Guards run after Amass and before Bubble Wrap, and own their own i-frames and events.
  */
 export type CombatGuard = (amount: number, source: string) => boolean;
 const REVIVE_IFRAMES = 2.5;
-const SPIKY_IFRAMES = 0.5;
 
 export class CombatSystem implements System {
   readonly id = COMBAT_SYSTEM_ID;
   readonly order = 290;
   /** Seconds accumulated towards the next Regrowth heal. */
   regrowthTimer = 0;
-  /** Character Perk hit blockers (see CombatGuard), asked in order. */
+  /** Hit blockers (see CombatGuard: Character Perks and Trinkets), asked in order. */
   readonly guards: CombatGuard[] = [];
   private readonly dodgeRng: Rng;
 
@@ -66,14 +61,6 @@ export class CombatSystem implements System {
     run.disposables.add(
       run.events.on('bunnyDamaged', (e) => {
         if (!e.lethal && e.volume > 0 && !run.ended) run.tufts.scatter(run, this.shedRng, e.volume, run.bunny.x, run.bunny.z, e.source);
-      }),
-    );
-    run.disposables.add(
-      // Emitted while the Dash is still on, before the weak-point contact ends it.
-      run.events.on('hazardDamaged', (e) => {
-        if (e.cause !== 'dash' || e.health <= 0) return;
-        const h = run.hazards.hazards.find((x) => x.id === e.hazardId);
-        if (h) this.spikyStun(run, h);
       }),
     );
   }
@@ -89,20 +76,6 @@ export class CombatSystem implements System {
         b.heal(HIT.heartShare);
       }
     }
-
-    if (!b.spikyDash || !b.dashing) return;
-    for (const h of run.hazards.hazards) {
-      if (HazardManager.touches(run, h)) this.spikyStun(run, h);
-    }
-  }
-
-  /** Spiky Dash stuns `h` if the Bunny is dashing with it and `h` is not already stunned. */
-  private spikyStun(run: Run, h: Hazard): void {
-    const b = run.bunny;
-    if (!b.spikyDash || !b.dashing || h.dead || isStunned(h)) return;
-    run.hazards.status.stun(h, FX.spikyStun, 'spiky');
-    b.invulnerable = Math.max(b.invulnerable, SPIKY_IFRAMES);
-    run.events.emit('hazardStunned', { hazardId: h.id, defId: h.def.id, seconds: FX.spikyStun });
   }
 
   /** The combined damage filter (see file header). */
@@ -112,10 +85,6 @@ export class CombatSystem implements System {
     if (b.hiddenFromHazards) return 0;
     // Amass: a channelling Tumble takes reduced damage (the rest of the chain still applies).
     if (b.amassing && b.amassGuard > 0) amount *= Math.max(0, 1 - b.amassGuard);
-    if (b.spikyDash && b.dashing) {
-      b.invulnerable = Math.max(b.invulnerable, SPIKY_IFRAMES);
-      return 0;
-    }
     for (const guard of this.guards) if (guard(amount, source)) return 0;
     if (b.shield > 0) {
       b.shield--;

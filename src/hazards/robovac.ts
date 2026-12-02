@@ -46,7 +46,7 @@
  * Abilities (src/abilities): bosses hunt and telegraph at Lint's Decoy while it is within
  * `chargeTrigger` (aimTarget) and their suction drags it in.
  *
- * Stuns: every stun (a wall crash, indigestion, Spiky Dash, an Ability) goes through
+ * Stuns: every stun (a wall crash, indigestion, Cactus Spine, an Ability) goes through
  * run.hazards.status (./status.ts), which owns the stun timer, the Hit ledger (one Hit per stun,
  * the cut to HIT_STUN after a Hit, the Ability limit) and `bossStunned`. `state` reads 'stunned'
  * while that timer runs; `onStunned` drops any telegraph or charge so the boss recovers after it.
