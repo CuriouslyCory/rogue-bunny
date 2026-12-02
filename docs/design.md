@@ -191,7 +191,7 @@ Special Debris that stays visibly stuck in the fur and changes a rule. Each has 
 At the end of every Run, win or loss, the Trinkets the Bunny carried are fused into Keepsakes, the reward the player takes home.
 
 - Every Run earns 1 Keepsake, win or loss, and beating the boss earns 1 more. Each earned Keepsake is fused from a pair of Trinkets the player picks.
-- Too few Trinkets for a pair: a lone Trinket becomes a single-tag Keepsake one rarity lower (Common at least). An earned Keepsake with no Trinket left for it is not awarded; the Run pays Fluff only.
+- Too few Trinkets for a pair: a lone Trinket becomes a single-tag Keepsake one rarity lower (Common at least). An earned Keepsake with no Trinket left for it is not awarded; Keepsakes already fused are kept, and a Run with no Trinkets at all pays Fluff only.
 - Trinkets left over after every earned Keepsake is fused are lost, so the player chooses which ones to keep.
 - Two Trinkets with the same tag make a stronger single-tag Keepsake; different tags make a **hybrid** with both tags and an effect of its own (Thumbtack + Fridge Magnet = Pin Cushion: Magnetic pull drags Hazards onto the spikes).
 - Rarity comes from the Trinkets' rarity and how far the Run got.
