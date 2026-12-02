@@ -89,12 +89,22 @@ export interface GameEvents {
   doorOpened: { room: number; roomId: string; x: number; z: number };
   /** The Bunny rolled into a Room's open doorway (once per touch): the Floor map opens to pick a Door. */
   doorReached: { room: number; roomId: string };
-  /** The Bunny went through Door `door` of Room `room` into Room `to` (node indexes); `surplus` = volume (world units³) above the Door's maximum, shed on the way. */
-  doorPassed: { room: number; roomId: string; door: number; to: number; surplus: number };
+  /**
+   * The Bunny went through Door `door` of Room `room` into Room `to` (node indexes); `surplus` =
+   * volume (real cm³ of r³) above the Door's maximum, compacted on the way into `currency` Lint.
+   */
+  doorPassed: { room: number; roomId: string; door: number; to: number; surplus: number; currency: number };
   /** The Run moved into Room (node) `room` of its Floor, on map row `row`; the Run has swapped `run.house` and repopulated Debris. */
   roomEntered: { room: number; roomId: string; kind: RoomKind; row: number; timeSec: number };
   /** Room `room`'s goal was met (on entry for a Room without one) and its reward given: `drafts` Perk drafts queued on `run.perkDraft` (the browser opens the draft). */
-  roomRewarded: { room: number; roomId: string; kind: RoomKind; reward: RewardId; drafts: number };
+  roomRewarded: { room: number; roomId: string; kind: RoomKind; reward: RewardId; drafts: number; currency: number };
+  /** The Run's Lint (`run.currency`, src/data/currency.ts) changed by `amount` (negative: spent) to `total`: a Door's surplus, a Room reward or a Lint Trader purchase. */
+  currencyChanged: { amount: number; total: number; source: 'surplus' | 'reward' | 'purchase' };
+  /**
+   * Offer `index` of the Lint Trader's stall in Room `room` was bought (`item` as src/game/trader.ts
+   * `itemKey` names it) for `price` Lint, paid in Lint or with `volume` (real cm³ of r³) of the Bunny's mass.
+   */
+  traderPurchase: { room: number; index: number; item: string; price: number; paid: 'currency' | 'mass'; volume: number };
   /** An Ambush's wave `wave` (0-based, of `waves`) began; it lasts `seconds` unless its Hazards are all gone sooner. */
   ambushWave: { room: number; roomId: string; wave: number; waves: number; seconds: number };
   /** An Ambush's wave `wave` ended: `broken` when its Hazards were all gone before its time ran out (else survived). */

@@ -42,6 +42,11 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "floor": {
@@ -90,7 +95,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "neighborhood": {
@@ -148,6 +154,11 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -196,7 +207,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "region": {
@@ -276,6 +288,11 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -344,7 +361,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "rewound": {
@@ -417,6 +435,11 @@
     "pending": 4,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -479,7 +502,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "universe": {
@@ -577,6 +601,11 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -663,7 +692,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "galaxy": {
@@ -761,6 +791,11 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -847,7 +882,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "galaxyCleared": {
@@ -945,6 +981,11 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -1031,7 +1072,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   }
  },
@@ -1129,7 +1171,8 @@
     "loadout": []
    }
   ],
-  "loadout": []
+  "loadout": [],
+  "currency": 0
  },
  "credit": {
   "maxRadius": 8.04185e+24,
@@ -1147,6 +1190,7 @@
   "solarSystemCleared": true,
   "galaxyCleared": true,
   "universeCleared": true,
+  "currency": 0,
   "areas": [
    {
     "area": "house",
@@ -1228,6 +1272,11 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "floor": {
@@ -1275,7 +1324,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "neighborhood": {
@@ -1333,6 +1383,11 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -1381,7 +1436,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "region": {
@@ -1461,6 +1517,11 @@
     "pending": 0,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -1529,7 +1590,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "rewound": {
@@ -1602,6 +1664,11 @@
     "pending": 4,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -1664,7 +1731,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "universe": {
@@ -1762,6 +1830,11 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -1848,7 +1921,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "galaxy": {
@@ -1946,6 +2020,11 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -2032,7 +2111,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   },
   "galaxyCleared": {
@@ -2130,6 +2210,11 @@
     "pending": 18,
     "rerollsUsed": 0
    },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
+   },
    "pickups": [],
    "placementsGone": [],
    "stats": {
@@ -2216,7 +2301,8 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0
    }
   }
  }

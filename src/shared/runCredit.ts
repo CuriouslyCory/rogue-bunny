@@ -32,6 +32,8 @@ export const CREDIT_STATS_BOUNDS = {
   radius: SCORE_TIER_MIN_RADII[SCORE_TIER_MIN_RADII.length - 1]! * 10,
   areas: 16,
   id: 40,
+  /** Lint left at the end of a Run (src/data/currency.ts): far above any Floor's earnings. */
+  currency: 1_000_000,
 } as const;
 
 /** One Area of the Run, as `fluffRadiusTerm` (src/meta/fluff.ts) reads it. */
@@ -62,6 +64,8 @@ export interface CreditStats {
   galaxyCleared?: boolean;
   universeCleared?: boolean;
   areas?: CreditAreaStats[];
+  /** Lint left at the end of the Run (`RunStats.currency`; it adds to the Fluff). */
+  currency?: number;
 }
 
 const CLEARED_FLAGS = ['houseCleared', 'neighborhoodCleared', 'cityCleared', 'regionCleared', 'continentCleared', 'globeCleared', 'solarSystemCleared', 'galaxyCleared', 'universeCleared'] as const;
@@ -114,6 +118,10 @@ export function pickCreditStats(raw: unknown): CreditStats | null {
   if (id(raw.difficulty)) out.difficulty = raw.difficulty;
   if (id(raw.area)) out.area = raw.area;
   for (const flag of CLEARED_FLAGS) if (raw[flag] === true) out[flag] = true;
+  if (raw.currency !== undefined) {
+    if (!isNum(raw.currency, CREDIT_STATS_BOUNDS.currency)) return null;
+    out.currency = raw.currency;
+  }
   if (Array.isArray(raw.areas)) {
     if (raw.areas.length > CREDIT_STATS_BOUNDS.areas) return null;
     const areas: CreditAreaStats[] = [];
@@ -147,6 +155,7 @@ export function salvageCreditStats(raw: unknown): CreditStats {
   if (id(src.difficulty)) out.difficulty = src.difficulty;
   if (id(src.area)) out.area = src.area;
   for (const flag of CLEARED_FLAGS) if (src[flag] === true) out[flag] = true;
+  if (src.currency !== undefined) out.currency = num(src.currency, CREDIT_STATS_BOUNDS.currency);
   if (Array.isArray(src.areas)) {
     const areas: CreditAreaStats[] = [];
     for (const a of src.areas as unknown[]) {
