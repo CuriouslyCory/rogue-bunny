@@ -129,6 +129,7 @@ for (const [id, glyph] of [
   ['glutton', '🍪'],
   ['lucky_find', '🍀'],
   ['regrowth', '🌱'],
+  ['collector', '🗃️'],
 ] as const)
   registerHudIcon('perk', id, { glyph });
 

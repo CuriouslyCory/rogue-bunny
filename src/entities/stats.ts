@@ -127,7 +127,7 @@ export interface StatModifier {
   stat: StatKey;
   op: 'add' | 'mul';
   value: number;
-  /** Who added it, e.g. 'perk:aerodynamic', 'pickup:sugar_rush', 'upgrade:fast_feet'. */
+  /** Who added it, e.g. 'perk:aerodynamic', 'pickup:sugar_rush', 'upgrade:wide_choice'. */
   source: string;
   /** Lower runs first. Defaults: add = 100, mul = 200. */
   priority?: number;
