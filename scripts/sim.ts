@@ -53,6 +53,17 @@
  * boss fight: the Run starts just past the Robo-Vac's arrival size (fresh Bunny, four random
  * Perks) and stops when the Robo-Vac 9000 is beaten, so `wins` there is the boss win rate.
  *
+ * Boss parity (docs/design.md, "Bosses"; BOSS_PARITY in src/data/floor.ts): --parity plays, per
+ * Character and seed (s1 … s20 unless seeds are given), the House boss fight twice from the Boss
+ * Room's arrival size (as --boss), once with a break-only bot (it eats only until a Dash hurts the
+ * boss, then only any-size Debris; the boss cannot be absorbed) and once with a grow-only bot (it
+ * eats until it can absorb the boss, keeps a narrower berth, heads away along the floor when the
+ * boss closes in, never Dashes it, Amasses in its lane or Discharges at it; damage a dodge deals is
+ * undone and counted as stray hits). It prints each policy's average fight time (arrival → fall,
+ * wins only) and win rate per Character and exits non-zero when either pair differs by more than
+ * the band. --policy=break|grow gives the main bot one of these policies (with --boss, to read a
+ * single fight's log).
+ *
  * Keepsakes: --loadout=<type>:<rarity>,<type>:<rarity> tucks those Keepsakes in for the Character
  * they belong to (the other Characters play without); --loadout=max gives every Character its
  * MAX_LOADOUTS pair at mythic (the strongest legal pair: any boss can drop mythic, see MAX_LOADOUTS).
@@ -72,6 +83,7 @@
  *                 [--radius=R]   start the Bunny at radius R in the start Area's units (unranked)
  *                 [--difficulty=casual|arcade|hardcore]
  *                 [--loadout=type:rarity,type:rarity | --loadout=max] [--validate]
+ *                 [--parity] [--policy=break|grow]
  *   --seeds=N plays seeds s1 … sN when no seed is given (default: alpha … echo).
  */
 import { getAbilitySystem, type AmassAbility, type DecoyAbility, type DischargeAbility } from '../src/abilities';
@@ -80,7 +92,7 @@ import { EventBus } from '../src/core/events';
 import type { InputSource, InputState } from '../src/core/input';
 import { Rng } from '../src/core/rng';
 import { AREAS } from '../src/data/areas';
-import { FLOOR_CLEAR_BANDS, roomTitle, type RoomKind } from '../src/data/floor';
+import { BOSS_PARITY, FLOOR_CLEAR_BANDS, roomTitle, type RoomKind } from '../src/data/floor';
 import { TIERS } from '../src/data/tiers';
 import { formatLength } from '../src/data/units';
 import { AREA_ORDER, nextArea, type AreaId } from '../src/world/types';
@@ -90,6 +102,7 @@ import { createRun } from '../src/game/assembly';
 import type { Run } from '../src/game/run';
 import { itemKey } from '../src/game/trader';
 import type { Hazard } from '../src/hazards';
+import type { BossWinPath } from '../src/hazards/events';
 import { RoboVac9000 } from '../src/hazards/robovac';
 import { GammaRayBurst, inBurst } from '../src/hazards/gammaRayBurst';
 import { TheExpansion } from '../src/hazards/theExpansion';
@@ -117,6 +130,33 @@ import { passesUnder } from '../src/systems/collision';
 import { reachableBy } from '../src/systems/spawner';
 import { wrapWidth } from '../src/world/wrap';
 
+/**
+ * The planner's flood from the Bunny reaching fewer cells than this means it is boxed in on the grid
+ * (pressed into a wall or a corner, its start cell blocked): it then heads straight for its target.
+ * It was 8 until a boss's wide berth started pinning a feeding bot to the Boss Room's walls (21 cells).
+ */
+const BOXED_IN_CELLS = 64;
+
+/** Policy 'grow': the berth (Bunny radii past the boss's body) the bot keeps while it feeds for the whole fight. */
+const GROW_BERTH_RADII = 4;
+
+/** Policy 'grow': within this many Bunny radii of the boss's body, the bot heads away along the floor before it eats on. */
+const ESCAPE_RADII = 2;
+
+/** While feeding near a boss, the bot leaves Debris within this many of its radii of the boss's body, or past it. */
+const BOSS_SHY_RADII = 3;
+
+/** Distance from (px, pz) to the segment (ax, az)–(bx, bz). */
+function segmentGap(ax: number, az: number, bx: number, bz: number, px: number, pz: number): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const l2 = vx * vx + vz * vz;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2)) : 0;
+  return Math.hypot(ax + vx * t - px, az + vz * t - pz);
+}
+
+/** Seconds the bot heads for one Pickup (or its Decoy) before leaving it (for 3 × as long): one past a Hazard it keeps away from stalled it. */
+const DETOUR_GIVE_UP = 6;
 /** The bot goes after a Hazard (not a boss) only while its hit pips show at most this many Dashes. */
 const CHASE_MAX_DASHES = 3;
 
@@ -181,6 +221,15 @@ const seedCount = Number(opt('seeds') ?? 0);
 if (seeds.length === 0 && seedCount > 0) for (let i = 1; i <= seedCount; i++) seeds.push(`s${i}`);
 if (seeds.length === 0) seeds.push('alpha', 'bravo', 'charlie', 'delta', 'echo');
 const validate = args.includes('--validate') && !bossOnly && !startArea;
+/** --policy=break|grow: how the bot fights a boss with a health pool (BossPolicy; default 'mixed'), e.g. with --boss to read single fights. */
+const mainPolicy: BossPolicy = opt('policy') === 'break' || opt('policy') === 'grow' ? (opt('policy') as BossPolicy) : 'mixed';
+/**
+ * --parity: the boss parity check instead of Floor Runs (BOSS_PARITY: s1 … s20 unless seeds are
+ * given), with the House's boss and nothing that changes the fight's start or its stakes.
+ */
+const parityOnly = args.includes('--parity');
+const parity = parityOnly && withHazards && !startArea && !bossOnly && !noBoss && !god && startRadius === undefined;
+const paritySeeds = args.some((a) => !a.startsWith('--')) || seedCount > 0 ? seeds : Array.from({ length: BOSS_PARITY.seeds }, (_, i) => `s${i + 1}`);
 
 /**
  * --loadout=max: the strongest legal pair per Character, at mythic. Chosen by playing every pair
@@ -408,6 +457,15 @@ class Planner {
   }
 }
 
+/**
+ * How the bot fights a boss with a health pool (the Robo-Vac 9000; docs/design.md "Bosses"):
+ * 'mixed' (the default: Dash it while stunned, eat whatever is best meanwhile, absorb it if it grows
+ * that big), 'break' (break it only: eat until a Dash hurts it, then only any-size Debris, Tufts and
+ * scrap, and never absorb it) or 'grow' (outgrow it only: eat until it can be absorbed, never Dash
+ * it, Amass into its charge lane or Discharge at it).
+ */
+type BossPolicy = 'mixed' | 'break' | 'grow';
+
 class Bot implements InputSource {
   private target: Debris | null = null;
   private replan = 0;
@@ -425,8 +483,17 @@ class Bot implements InputSource {
   private chaseTime = 0;
   private readonly nearDanger: Array<{ x: number; z: number }> = [];
   private readonly chaseGiveUp = new Map<number, number>();
+  /** Policy 'grow': heading away from the boss along the floor (`escape`), so the Hazards' push is eased off. */
+  private escaping = false;
+  /** The Pickup or Decoy being headed for, since when, and the ones given up on (until a Run time). */
+  private detour: object | null = null;
+  private detourSince = 0;
+  private readonly detourGiveUp = new Map<object, number>();
 
-  constructor(private readonly run: Run) {
+  constructor(
+    private readonly run: Run,
+    private readonly policy: BossPolicy = 'mixed',
+  ) {
     this.rng = new Rng(`${run.config.seed}:bot`);
     this.planner = new Planner(run);
   }
@@ -444,6 +511,8 @@ class Bot implements InputSource {
     this.nearDanger.length = 0;
     // Against the Expansion every second counts: only chase absorbable Hazards close by, else eat Debris.
     const chaseRange = viewRadiusFor(r, this.run.tier) * (hazards.hazards.some((h) => h instanceof TheExpansion && !h.dead) ? 0.3 : 1);
+    // Feeding while a boss with health is about: too small for a Dash to hurt it, or growing it out (policy 'grow').
+    const bossFeeding = hazards.hazards.some((h) => h.def.boss && !h.dead && h.health && (healthDashes(r, h.health) === null || (this.policy === 'grow' && !canAbsorb(r, ratio, h.size))));
     for (const h of hazards.hazards) {
       // The Expansion is no body: nothing to dodge or ram (the bot just keeps absorbing).
       if (h.dead || h.intangible) continue;
@@ -452,16 +521,17 @@ class Bot implements InputSource {
       const d = Math.hypot(dx, dz) || 1;
       const boss = h instanceof RoboVac9000 ? h : null;
       const hp = h.health;
-      const feeding = !!(h.def.boss && hp && healthDashes(r, hp) === null);
+      const feeding = !!(h.def.boss && hp) && bossFeeding;
       const reach = (h.shape.kind === 'circle' ? h.shape.radius : Math.max(h.shape.halfW, h.shape.halfD)) + r;
       // A stunned boss takes one hit per stun: once it has landed, back off before it recovers.
       // A Hazard with health is chased while a Dash would hurt it: a stunned boss, a Roomba's rear.
-      const absorbable = (!h.health || h.health.opts.absorbable) && canAbsorb(r, ratio, h.size);
-      if (absorbable || (boss?.hittable && !boss.health) || this.breakable(h)) {
+      // A pure policy goes for the boss by its own path only (break: never absorb it; grow: never Dash it).
+      const absorbable = (!h.health || h.health.opts.absorbable) && canAbsorb(r, ratio, h.size) && !(h.def.boss && this.policy === 'break');
+      if (absorbable || (boss?.hittable && !boss.health) || (this.breakable(h) && !(h.def.boss && this.policy === 'grow'))) {
         // A stunned boss a Dash would hurt is worth crossing the Room for (the stun is short), and
         // comes before anything nearer (its minis).
         const key = h.def.boss && h.health ? -1 : d;
-        if (key < chaseD && (d < chaseRange || (h.def.boss && h.health))) {
+        if (key < chaseD && (d < chaseRange || (h.def.boss && h.health)) && (h.def.boss || !this.pastBoss(h.x, h.z, bossFeeding))) {
           chase = h;
           chaseD = key;
         }
@@ -547,17 +617,72 @@ class Bot implements InputSource {
         continue;
       }
       // Real cm floors (30 cm) are divided by the Area's unit (10 m per unit in the Region). A boss
-      // the Bunny is too small to hurt is given a wide berth while it feeds.
-      const danger = reach + Math.max(30 / this.run.unit, r * (feeding ? 8 : 3));
+      // the Bunny is too small to hurt is given a wide berth while it feeds (a narrower one while it
+      // grows the boss out: it feeds for the whole fight, and the wide one pinned it to the walls).
+      const danger = reach + Math.max(30 / this.run.unit, r * (feeding ? (this.policy === 'grow' ? GROW_BERTH_RADII : 8) : 3));
       if (d < danger) this.nearDanger.push({ x: -dx / d, z: -dz / d });
       if (d < danger) {
         const w = (danger - d) / (danger - reach * 0.9);
         x += (dx / d) * w * 4;
         z += (dz / d) * w * 4;
         if (d < reach + r) urgent = true;
+        if (boss && feeding && this.policy === 'grow') {
+          // Kite round it towards the middle of the house rather than straight back into a wall.
+          const bd = this.run.house.bounds;
+          const cx = (bd.minX + bd.maxX) / 2 - bunny.x;
+          const cz = (bd.minZ + bd.maxZ) / 2 - bunny.z;
+          const side = -dz * cx + dx * cz >= 0 ? 1 : -1;
+          x += (-dz / d) * side * w * 3;
+          z += (dx / d) * side * w * 3;
+          if (d < reach + r * 2.5) urgent = true;
+        }
       }
     }
     return { x, z, urgent, chase, near: this.nearDanger };
+  }
+
+  /**
+   * Policy 'grow', with the boss within ESCAPE_RADII of it: steer for open floor (on the planner's
+   * grid, so round walls and furniture rather than into them) that gets furthest from the boss for
+   * the path it takes. False when the boss is further off or no point is reachable.
+   */
+  private escape(boss: Hazard): boolean {
+    const b = this.run.bunny;
+    const r = b.radius;
+    const gap = Math.hypot(boss.x - b.x, boss.z - b.z) - bodyRadius(boss) - r;
+    if (gap > r * ESCAPE_RADII) return false;
+    let best: { x: number; z: number } | null = null;
+    let bestScore = -Infinity;
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const x = b.x + Math.cos(a) * r * 5;
+      const z = b.z + Math.sin(a) * r * 5;
+      const path = this.planner.pathTo(x, z, r * 0.5);
+      if (path < 0) continue;
+      const score = Math.hypot(x - boss.x, z - boss.z) - path * 0.5;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, z };
+      }
+    }
+    const steer = best && this.planner.steerTo(best.x, best.z, r * 0.5);
+    if (!steer) return false;
+    this.steer = steer;
+    this.target = null;
+    this.escaping = true;
+    return true;
+  }
+
+  /**
+   * While it feeds (`feeding`) with a boss about that is not stunned, (x, z) lies beside the boss
+   * (within BOSS_SHY_RADII Bunny radii of its body) or past it: left alone, since the bot keeps the
+   * boss at a distance (hazardSteer) and would stall between the two.
+   */
+  private pastBoss(x: number, z: number, feeding: boolean): boolean {
+    if (!feeding) return false;
+    const b = this.run.bunny;
+    const boss = this.run.hazards.hazards.find((h) => h.def.boss && !h.dead && h.health && !isStunned(h));
+    return !!boss && segmentGap(b.x, b.z, x, z, boss.x, boss.z) < bodyRadius(boss) + b.radius * BOSS_SHY_RADII;
   }
 
   /**
@@ -580,15 +705,23 @@ class Bot implements InputSource {
     const ratio = bunny.stats.get('absorbRatio');
     this.planner.ensure();
     this.planner.flood();
-    // Too small for a Dash to hurt the boss: feed, looking further and putting Tufts and scrap first (they don't last).
-    const feed = this.run.hazards.hazards.some((h) => h.def.boss && !h.dead && h.health && healthDashes(r, h.health) === null);
+    // Too small for a Dash to hurt the boss: feed, looking further and putting Tufts and scrap first
+    // (they don't last). Growing it out (policy 'grow'): feed until it can be absorbed. Breaking it
+    // (policy 'break'): once a Dash hurts it, only any-size Debris (Tufts, scrap, its parts).
+    const healthBoss = this.run.hazards.hazards.find((h) => h.def.boss && !h.dead && h.health);
+    const feed = !!healthBoss && (this.policy === 'grow' ? !canAbsorb(r, ratio, healthBoss.size) : healthDashes(r, healthBoss.health!) === null);
+    const anySizeOnly = !!healthBoss && this.policy === 'break' && !feed;
+    const pastBoss = (x: number, z: number) => this.pastBoss(x, z, feed);
+    // Growing it out with the boss closing in: get away along the floor first.
+    this.escaping = false;
+    if (feed && this.policy === 'grow' && healthBoss && !isStunned(healthBoss) && this.escape(healthBoss)) return;
     const near = debris.query(bunny.x, bunny.z, viewRadiusFor(r, this.run.tier) * sight * (feed ? 1.5 : 1));
     // Against Sagittarius A*, leave star clusters for it to choke on (two quickly stun it).
     const sgr = this.run.hazards.hazards.find((h): h is SagittariusA => h instanceof SagittariusA && !h.dead && !canAbsorb(r, ratio, h.size));
     let best: Debris | null = null;
     let bestScore = 0;
     for (const d of near) {
-      if (!canAbsorbDebris(bunny, d) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time || !reachableBy(house, d.x, d.z, d.size, r)) continue;
+      if (!canAbsorbDebris(bunny, d) || (anySizeOnly && !d.anySize) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time || !reachableBy(house, d.x, d.z, d.size, r) || pastBoss(d.x, d.z)) continue;
       const crow = Math.hypot(d.x - bunny.x, d.z - bunny.z);
       const worth = (eatNear ? 1 : (d.size / r) ** 3 * d.type.mass) * (feed && d.anySize ? 3 : 1);
       const quick = worth / (crow + r);
@@ -605,22 +738,29 @@ class Bot implements InputSource {
     const detour = this.run.hazards.hazards.some((h) => h instanceof TheExpansion && !h.dead) ? 0.2 : 0.6;
     // Lint's Decoy holds 3 % of its volume: once it has had DECOY_LURE_TIME s to draw the threat, roll back over it.
     const decoy = (getAbilitySystem(this.run)?.controller as DecoyAbility | undefined)?.decoy;
-    if (decoy && decoy.armed && decoy.age >= DECOY_LURE_TIME) {
-      const path = this.planner.pathTo(decoy.x, decoy.z, r + decoy.radius);
-      if (path >= 0 && path < viewRadiusFor(r, this.run.tier) * detour) {
-        this.steer = this.planner.steerTo(decoy.x, decoy.z, r + decoy.radius);
-        this.target = null;
-        return;
-      }
-    }
-    for (const p of this.run.pickups.floor) {
+    const detours: Array<{ key: object; x: number; z: number; radius: number }> = [];
+    if (decoy && decoy.armed && decoy.age >= DECOY_LURE_TIME) detours.push({ key: decoy, x: decoy.x, z: decoy.z, radius: decoy.radius });
+    for (const p of this.run.pickups.floor) detours.push({ key: p, x: p.x, z: p.z, radius: p.radius });
+    for (const p of detours) {
+      if (pastBoss(p.x, p.z)) continue;
+      // One it has headed for a while without getting there (past a Hazard it keeps away from, like a
+      // Decoy a boss is clogged on): leave it for a bit.
+      if ((this.detourGiveUp.get(p.key) ?? 0) > this.run.time) continue;
       const path = this.planner.pathTo(p.x, p.z, r + p.radius);
       if (path >= 0 && path < viewRadiusFor(r, this.run.tier) * detour) {
+        if (this.detour !== p.key) {
+          this.detour = p.key;
+          this.detourSince = this.run.time;
+        } else if (this.run.time - this.detourSince > DETOUR_GIVE_UP) {
+          this.detourGiveUp.set(p.key, this.run.time + DETOUR_GIVE_UP * 3);
+          continue;
+        }
         this.steer = this.planner.steerTo(p.x, p.z, r + p.radius);
         this.target = null;
         return;
       }
     }
+    this.detour = null;
     if (traceAt !== undefined && this.run.time > traceAt && this.run.time < traceAt + 1) {
       const ab = near.filter((d) => canAbsorb(r, ratio, d.size) && !debrisLocked(bunny, d));
       const reach = ab.filter((d) => reachableBy(house, d.x, d.z, d.size, r));
@@ -629,9 +769,9 @@ class Bot implements InputSource {
       for (const d of reach.slice(0, 5)) console.log(`    ${d.type.id} s=${d.size.toFixed(1)} (${d.x.toFixed(0)},${d.z.toFixed(0)})`);
     }
     // Boxed in on the grid (the flood reached next to nothing): head straight for the best Debris in view.
-    if (!best && this.planner.reached < 8) {
+    if (!best && this.planner.reached < BOXED_IN_CELLS) {
       for (const d of near) {
-        if (!canAbsorbDebris(bunny, d) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time) continue;
+        if (!canAbsorbDebris(bunny, d) || (anySizeOnly && !d.anySize) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time || pastBoss(d.x, d.z)) continue;
         const worth = (d.size / r) ** 3 * d.type.mass * (feed && d.anySize ? 3 : 1);
         const score = worth / (Math.hypot(d.x - bunny.x, d.z - bunny.z) + r);
         if (score > bestScore) {
@@ -757,20 +897,26 @@ class Bot implements InputSource {
     }
     if (sys.data.id === 'amass') {
       const ctl = sys.controller as AmassAbility;
-      const lane = bosses.some((b) => (b.state === 'telegraph' || b.state === 'charge') && this.laneCrosses(b));
-      const feed = amassPolicy === 'feed' && (this.swallowNear() || this.debrisRich());
+      const crossed = bosses.some((b) => (b.state === 'telegraph' || b.state === 'charge') && this.laneCrosses(b));
+      // Outgrowing the boss: no Amass in its charge lane (the crash deals a Dash of damage), and let go if one crosses.
+      const lane = this.policy !== 'grow' && crossed;
+      const dodge = this.policy === 'grow' && crossed;
+      // Breaking the boss: once a Dash hurts it, no gravity wells for Debris (growth is the other path).
+      const breakOnly = this.policy === 'break' && bosses.some((b) => b.health && healthDashes(bunny.radius, b.health) !== null);
+      const feed = amassPolicy === 'feed' && !dodge && !breakOnly && (this.swallowNear() || this.debrisRich());
       // Suction pulls harder while channelling: let go (or don't start) when a vacuum cone is about to catch us.
       const vacuum = this.imminentHit(VACUUM_HITS);
       if (ctl.active) {
         // Hold through a boss charge; when feeding, hold to the end unless a vacuum threatens.
-        const keep = lane || (amassPolicy === 'feed' && !vacuum);
+        const keep = lane || (amassPolicy === 'feed' && !vacuum && !dodge && !breakOnly);
         return { ability: false, abilityHeld: keep };
       }
       const go = (lane || (feed && !vacuum)) && ctl.canStart;
       return { ability: go, abilityHeld: go };
     }
     const ctl = sys.controller as DischargeAbility;
-    return { ability: ctl.ready && ctl.target !== null, abilityHeld: false };
+    // Outgrowing the boss: no Discharge at it (2 Dashes of damage).
+    return { ability: ctl.ready && ctl.target !== null && !(this.policy === 'grow' && ctl.target.def.boss), abilityHeld: false };
   }
 
   sample(): InputState {
@@ -795,13 +941,15 @@ class Bot implements InputSource {
       const c = avoid.chase;
       // Come at a Hazard's weak point (its rear and sides, the ends of a Lint Roller, a Broom head's
       // sides: `weakPointBearing`), unless it is stunned or its whole body is one.
-      const weak = weakPointBearing(c, bunny.x, bunny.z, bunny.weakPointWiden);
+      // A boss it can absorb is simply touched: head for its middle, not round to its rear.
+      const swallow = !!c.def.boss && (!c.health || c.health.opts.absorbable) && canAbsorb(bunny.radius, bunny.stats.get('absorbRatio'), c.size);
+      const weak = swallow ? null : weakPointBearing(c, bunny.x, bunny.z, bunny.weakPointWiden);
       const off = bodyRadius(c) + bunny.radius * 1.2;
       const tx = weak === null ? c.x : c.x + Math.sin(weak) * off;
       const tz = weak === null ? c.z : c.z + Math.cos(weak) * off;
       chaseSteer = this.planner.steerTo(tx, tz, weak === null ? bunny.radius + bodyRadius(c) : bunny.radius);
       // Boxed in on the grid (see pickTarget): head straight for it.
-      if (!chaseSteer && this.planner.reached < 8) chaseSteer = { x: tx, z: tz };
+      if (!chaseSteer && this.planner.reached < BOXED_IN_CELLS) chaseSteer = { x: tx, z: tz };
       this.chaseTime += dt;
       if (!chaseSteer || this.chaseTime > 12) {
         this.chaseGiveUp.set(avoid.chase.id, this.run.time + 8);
@@ -818,7 +966,7 @@ class Bot implements InputSource {
         const c = avoid.chase;
         // A Hazard with health: Dash once the Bunny is close and on its weak point (or it is stunned).
         const gap = Math.hypot(c.x - bunny.x, c.z - bunny.z) - bodyRadius(c) - bunny.radius;
-        const strike = !!c.health && gap < bunny.radius * 2.5 && (isStunned(c) || (c.inWeakPoint?.(bunny.x, bunny.z, bunny.weakPointWiden) ?? false));
+        const strike = !!c.health && !(c.def.boss && this.policy === 'grow') && gap < bunny.radius * 2.5 && (isStunned(c) || (c.inWeakPoint?.(bunny.x, bunny.z, bunny.weakPointWiden) ?? false));
         if (strike) {
           const sx = c.x - bunny.x;
           const sz = c.z - bunny.z;
@@ -871,8 +1019,10 @@ class Bot implements InputSource {
         mz -= dot * n.z;
       }
     }
-    mx += avoid.x;
-    mz += avoid.z;
+    // Escaping along the planner's path: the Hazards' push only nudges (it pressed the bot into walls).
+    const push = this.escaping ? 0.5 : 1;
+    mx += avoid.x * push;
+    mz += avoid.z * push;
     // A Room's open Door: keep off it until the bot means to go through (it skips the walk then).
     const f = this.run.floor;
     const exit = this.run.house.exit;
@@ -927,7 +1077,23 @@ function validateRun(run: Run, v: Validation, label: string): void {
   }
 }
 
-for (const characterId of chars) {
+/** --boss and the boss parity check: a House Run straight into the Boss Room, at the size its Doors would let through with a maximum (they have none). */
+function enterBossRoom(run: Run): void {
+  if (!run.floor) {
+    run.bunny.setRadius(bossArrivalRadius('house', run.bunny.stats.get('absorbRatio')) * 1.02);
+    return;
+  }
+  while (run.floor && !run.floor.isBossRoom) {
+    run.floor.goalProgress = run.floor.goalTarget;
+    run.bunny.setRadius(run.floor.window.min);
+    run.openDoor();
+    run.passDoor();
+  }
+  const into = run.floor.graph.windows[run.floor.row]!;
+  run.bunny.setRadius(into.min * run.floor.graph.plan.windowWidth * 0.95);
+}
+
+for (const characterId of parityOnly ? [] : chars) {
   const loadout = loadoutFor(characterId);
   const sum = (summary[characterId] = {
     tiers: TIERS.map((): number[] => []),
@@ -1067,22 +1233,12 @@ for (const characterId of chars) {
     events.on('bunnyDied', () => {
       if (expansionAt >= 0) sum.expansionDeaths++;
     });
-    const bot = new Bot(run);
+    const bot = new Bot(run, mainPolicy);
     run.input = bot;
     let bossWon = false;
     if (bossOnly) {
       events.on('bossDefeated', () => (bossWon = true));
-      if (run.floor) {
-        // Straight to the Boss Room, at the size its Doors would let through with a maximum (they have none).
-        while (run.floor && !run.floor.isBossRoom) {
-          run.floor.goalProgress = run.floor.goalTarget;
-          run.bunny.setRadius(run.floor.window.min);
-          run.openDoor();
-          run.passDoor();
-        }
-        const into = run.floor.graph.windows[run.floor.row]!;
-        run.bunny.setRadius(into.min * run.floor.graph.plan.windowWidth * 0.95);
-      } else run.bunny.setRadius(bossArrivalRadius('house', run.bunny.stats.get('absorbRatio')) * 1.02);
+      enterBossRoom(run);
     }
     const perkRng = new Rng(`${seed}:perks`);
     let hits = 0;
@@ -1238,7 +1394,7 @@ const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.fl
  * do not fail it: they are part of the design.
  */
 let floorFailed = false;
-console.log(`\nMedian Tier times (runs reaching it), ${difficulty}${withAbility ? '' : ', no Abilities'}${opt('loadout') ? `, loadout ${opt('loadout')}` : ''}:`);
+if (!parityOnly) console.log(`\nMedian Tier times (runs reaching it), ${difficulty}${withAbility ? '' : ', no Abilities'}${opt('loadout') ? `, loadout ${opt('loadout')}` : ''}:`);
 for (const [id, s] of Object.entries(summary)) {
   console.log(
     `  ${id.padEnd(7)} ${TIERS.map((t) => `T${t.index} ${fmt(med(s.tiers[t.index - 1]!))}(${s.tiers[t.index - 1]!.length})`).join('  ')}  win ${fmt(med(s.ends))}  fluff ${Math.min(...s.fluff)}–${med(s.fluff)}–${Math.max(...s.fluff)}  wins ${s.wins}/${s.n} deaths ${s.deaths}`,
@@ -1292,4 +1448,101 @@ if (validate && Object.values(summary).some((s) => s.v.rejected.length)) process
 if (floorFailed) {
   console.log(`\nFloor FAIL: a Character's Floor Runs timed out, or cleared less often than the ${difficulty} band (${Math.round(FLOOR_CLEAR_BANDS[difficulty] * 100)}%).`);
   process.exitCode = 1;
+}
+
+/** One boss fight of the parity check. */
+interface BossFight {
+  /** The boss fell, and how; seconds from its arrival to its fall (or to the death or the time limit). */
+  won: boolean;
+  how?: BossWinPath;
+  seconds: number;
+  died: boolean;
+  /** Grow-only: Dashes (or Abilities) that still damaged the boss (a dodge that ran into its rear), undone at once. */
+  strayHits: number;
+}
+
+/**
+ * The boss parity check's fight: a House Run straight into the Boss Room (`enterBossRoom`, as
+ * --boss), Perk drafts picked at random and the first Trinket offered (as the Floor Runs), the bot
+ * fighting by `policy` until the boss falls, the Bunny dies or BOSS_PARITY.fightSeconds pass after
+ * the boss arrives. Each path is kept pure: in a break-only fight the boss cannot be absorbed (the
+ * bot still rolls over Debris on its way), and in a grow-only fight any damage a dodge happens to
+ * deal it is undone at once (and counted).
+ */
+function bossFight(characterId: string, seed: string, policy: BossPolicy): BossFight {
+  const events = new EventBus();
+  const run = createRun(events, { seed, characterId, difficulty, modifiers, unlocks, perks: fixedPerks, trinkets: fixedTrinkets, loadout: loadoutFor(characterId) }, { hazards: true, pickups: true, abilities: withAbility });
+  const perkRng = new Rng(`${seed}:perks`);
+  const pick = () => {
+    while (run.perkDraft.active) {
+      const { perks } = run.perkDraft.offer;
+      const p = perks[Math.floor(perkRng.next() * perks.length)];
+      if (!p || !run.perkDraft.choose(p.id)) break;
+    }
+    while (run.trinketPick.active) if (!run.trinketPick.choose(run.trinketPick.offer.trinkets[0]!.id)) break;
+  };
+  events.on('roomRewarded', pick);
+  events.on('tierUp', pick);
+  enterBossRoom(run);
+  pick();
+  let arrived = -1;
+  let fell: { how: BossWinPath; at: number } | null = null;
+  let strayHits = 0;
+  let boss: Hazard | undefined;
+  events.on('bossSpawned', (e) => {
+    arrived = run.time;
+    boss = run.hazards.hazards.find((h) => h.id === e.hazardId);
+    if (boss?.health && policy === 'break') (boss.health.opts as { absorbable?: boolean }).absorbable = false;
+  });
+  events.on('bossDefeated', (e) => (fell = { how: e.how, at: run.time }));
+  events.on('hazardDamaged', (e) => {
+    if (e.boss && e.damage > 0 && policy === 'grow') strayHits++;
+  });
+  run.input = new Bot(run, policy);
+  const entered = run.time;
+  const dt = 1 / 60;
+  // The boss arrives a few seconds after the Bunny enters (its intro); give up on it after a minute.
+  while (!run.ended && !fell && (arrived < 0 ? run.time - entered < 60 : run.time - arrived < BOSS_PARITY.fightSeconds)) {
+    run.update(dt);
+    if (policy === 'grow' && boss?.health && !boss.dead) boss.health.damage = 0;
+  }
+  const end = fell as { how: BossWinPath; at: number } | null;
+  const from = arrived < 0 ? entered : arrived;
+  return { won: !!end, how: end?.how, seconds: (end?.at ?? run.time) - from, died: run.endReason === 'died', strayHits };
+}
+
+/**
+ * The boss parity check (docs/design.md, "Bosses"; BOSS_PARITY): per Character, every seed fought
+ * once by a break-only and once by a grow-only bot. Prints each policy's average fight time (wins)
+ * and win rate, and how close the two are; fails the sim when either pair is out of the band.
+ */
+let parityFailed = false;
+if (parity && chars.length) {
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const close = (a: number, b: number) => (Math.max(a, b) > 0 ? Math.min(a, b) / Math.max(a, b) : 1);
+  const floorBand = 1 - BOSS_PARITY.band;
+  console.log(`\nBoss parity, ${difficulty}${withAbility ? '' : ', no Abilities'}: break-only vs grow-only from the Boss Room's arrival size, ${paritySeeds.length} seeds, ${BOSS_PARITY.fightSeconds} s limit (pass: average fight time and win rate each ≥ ${pct(floorBand)} of the other's)`);
+  for (const characterId of chars) {
+    const t0 = performance.now();
+    const rows = (['break', 'grow'] as const).map((policy) => {
+      const fights = paritySeeds.map((seed) => bossFight(characterId, seed, policy));
+      const wins = fights.filter((f) => f.won);
+      const mean = wins.length ? wins.reduce((a, f) => a + f.seconds, 0) / wins.length : undefined;
+      const offPath = wins.filter((f) => f.how !== (policy === 'break' ? 'broken' : 'absorbed')).length;
+      const stray = fights.reduce((a, f) => a + f.strayHits, 0);
+      const died = fights.filter((f) => f.died).length;
+      const text = `${policy} ${fmt(mean)} avg, ${wins.length}/${fights.length} wins (died ${died}, timed out ${fights.length - wins.length - died}${offPath ? `, ${offPath} by the other path` : ''}${stray ? `, ${stray} stray hits` : ''})`;
+      return { mean, rate: wins.length / fights.length, text };
+    });
+    const [b, g] = rows as [(typeof rows)[0], (typeof rows)[0]];
+    const time = b.mean !== undefined && g.mean !== undefined ? close(b.mean, g.mean) : 0;
+    const rate = close(b.rate, g.rate);
+    const ok = time >= floorBand && rate >= floorBand;
+    if (!ok) parityFailed = true;
+    console.log(`  ${characterId.padEnd(7)} ${ok ? 'PASS' : 'FAIL'}: ${b.text} · ${g.text} · time ${pct(time)}, win rate ${pct(rate)}  (${((performance.now() - t0) / 1000).toFixed(1)}s)`);
+  }
+  if (parityFailed) {
+    console.log(`\nBoss parity FAIL: a Character's break-only and grow-only fights differ by more than ${pct(BOSS_PARITY.band)} in average fight time or win rate.`);
+    process.exitCode = 1;
+  }
 }
