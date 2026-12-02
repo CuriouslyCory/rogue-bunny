@@ -311,15 +311,15 @@ class Planner {
 
   constructor(private readonly run: Run) {}
 
-  /** Rebuilds occupancy when the Bunny has grown noticeably (or every few seconds for Debris). */
-  ensure(): void {
+  /** Rebuilds occupancy when the Bunny has grown noticeably (or every few seconds for Debris). True if it rebuilt (the grid then needs a flood). */
+  ensure(): boolean {
     const r = this.run.bunny.radius;
     // Walls and furniture block a Bunny of its static-collision radius (the game's squeeze rule for pockets).
     const sr = this.run.bunny.staticRadius;
     const house = this.run.house;
     // Ordinary growth keeps the 8 % tolerance; the pocket cap taking hold, changing or letting go rebuilds at once.
     const pocket = this.run.bunny.pocketRadius;
-    if (this.builtLayout === house && this.builtFor > 0 && r < this.builtFor * 1.08 && r > this.builtFor * 0.92 && pocket === this.builtPocket && this.run.time - this.builtAt < 4) return;
+    if (this.builtLayout === house && this.builtFor > 0 && r < this.builtFor * 1.08 && r > this.builtFor * 0.92 && pocket === this.builtPocket && this.run.time - this.builtAt < 4) return false;
     this.builtFor = r;
     this.builtPocket = pocket;
     this.builtAt = this.run.time;
@@ -371,6 +371,7 @@ class Planner {
     const rim = Math.ceil(sr / this.cell);
     const side = this.lapW ? -1 : rim;
     for (let row = 0; row < this.rows; row++) for (let c = 0; c < this.cols; c++) if (row < rim || c < side || row >= this.rows - rim || c >= this.cols - side) this.blocked[row * this.cols + c] = 1;
+    return true;
   }
 
   /** x in the grid's frame: [0, lap) on a wrapping map (any lap), plain x otherwise. */
@@ -998,8 +999,8 @@ class Bot implements InputSource {
     const avoid: ReturnType<Bot['hazardSteer']> = withHazards ? this.hazardSteer() : { x: 0, z: 0, urgent: false, chase: null, near: [] };
     let chaseSteer: { x: number; z: number } | null = null;
     if (avoid.chase && (this.chaseGiveUp.get(avoid.chase.id) ?? 0) <= this.run.time) {
-      this.planner.ensure();
-      if (this.replan <= 0) {
+      // A rebuilt grid has no flood yet (its dist/parent are zeros): flood it before steering on it.
+      if (this.planner.ensure() || this.replan <= 0) {
         this.replan = 0.3;
         this.planner.flood();
       }
