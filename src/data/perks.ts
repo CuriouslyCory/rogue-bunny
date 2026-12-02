@@ -38,7 +38,7 @@ export const PERKS = {
 export const CHARACTER_PERKS = {
   // Lint
   well_rounded: { id: 'well_rounded', name: 'Well-Rounded', icon: '🧦', description: "Raises Lint's caps: speed +0.1, damage reduction +5%, magnet +0.25, knockback resistance +0.1", maxStacks: 3, character: 'lint' },
-  smother: { id: 'smother', name: 'Smother', icon: '🫧', description: 'Touch a clogged Hazard up to 1.1× your absorb limit to absorb it', unique: true, character: 'lint' },
+  smother: { id: 'smother', name: 'Smother', icon: '🫧', description: 'Touching a clogged Hazard counts as a Dash into its weak point (once per clog)', unique: true, character: 'lint' },
   loose_threads: { id: 'loose_threads', name: 'Loose Threads', icon: '🪢', description: 'A Hazard drops 1 / 2 / 3 fibre pieces when its clog ends', maxStacks: 3, character: 'lint' },
   lint_trail: { id: 'lint_trail', name: 'Lint Trail', icon: '🌀', description: 'Dashing leaves a 2 s fluff streak that clogs the first Hazard to cross it', maxStacks: 3, character: 'lint' },
   unnoticed: { id: 'unnoticed', name: 'Unnoticed', icon: '👻', description: 'A Hazard ignores you for 1.5 / 2 / 2.5 s after its clog ends', maxStacks: 3, character: 'lint' },
@@ -51,8 +51,8 @@ export const CHARACTER_PERKS = {
   // Zap
   emergency_discharge: { id: 'emergency_discharge', name: 'Emergency Discharge', icon: '⚡', description: 'A full meter negates a hit and stuns Hazards within 2 / 3 / 4 r (6 / 5 / 4 s cooldown)', maxStacks: 3, character: 'zap' },
   hyper_charge: { id: 'hyper_charge', name: 'Hyper Charge', icon: '⚡', description: 'Dashing fills the Static meter 3× / 4× / 5× (instead of 2×)', maxStacks: 3, character: 'zap' },
-  thunderstruck: { id: 'thunderstruck', name: 'Thunderstruck', icon: '🌩️', description: 'Discharge kills leave a 3 s static patch (1 / 1.5 / 2 r) that stuns Hazards entering it', maxStacks: 3, character: 'zap' },
-  recharge_snack: { id: 'recharge_snack', name: 'Recharge Snack', icon: '🍬', description: 'Discharge scrap refunds 4 / 7 / 10% of the meter per piece (up to 50%)', maxStacks: 3, character: 'zap' },
+  thunderstruck: { id: 'thunderstruck', name: 'Thunderstruck', icon: '🌩️', description: 'Hazards a Discharge breaks leave a 3 s static patch (1 / 1.5 / 2 r) that stuns Hazards entering it', maxStacks: 3, character: 'zap' },
+  recharge_snack: { id: 'recharge_snack', name: 'Recharge Snack', icon: '🍬', description: 'Scrap from Hazards a Discharge breaks refunds 4 / 7 / 10% of the meter per piece (up to 50%)', maxStacks: 3, character: 'zap' },
   capacitor: { id: 'capacitor', name: 'Capacitor', icon: '🔋', description: 'The meter only drains after 2 / 3 / 4 s below 20% speed', maxStacks: 3, character: 'zap' },
 } satisfies Record<string, PerkData>;
 
@@ -60,7 +60,7 @@ export const CHARACTER_PERKS = {
 export const CHARACTER_PERK_EFFECTS = {
   /** Well-Rounded: added to Lint's caps per stack (it grants none of these stats). */
   wellRoundedCaps: { speed: 0.1, damageReduction: 0.05, magnetRadius: 0.25, knockbackResistance: 0.1 },
-  /** Smother: a clogged non-boss Hazard up to this × Lint's absorb limit is absorbed on touch. */
+  /** Smother: past the House, a clogged non-boss Hazard without health up to this × Lint's absorb limit is absorbed on touch. */
   smotherRatio: 1.1,
   /** Loose Threads: fibre pieces a Hazard drops when its clog ends, each this size (r), landing up to looseThreadsSpread r beyond its edge. */
   looseThreadsPieces: [1, 2, 3],

@@ -65,7 +65,7 @@ function abilityToasts(hud: Hud, game: Game): void {
   ev.on('amassCollapsed', (e) => {
     if (e.hit > 0) hud.toast('💥 Collapse!', { key: 'ability:collapse', tone: 'good' });
   });
-  ev.on('hazardShorted', (e) => hud.toast(e.boss ? '⚡ Boss shorted out! Ram it!' : '⚡ Shorted out!', { key: 'ability:short', tone: 'good' }));
+  ev.on('hazardShorted', (e) => hud.toast(e.broken ? '⚡ Shorted out!' : e.boss ? '⚡ Boss zapped! Ram it!' : '⚡ Zapped! Ram it!', { key: 'ability:short', tone: 'good' }));
 }
 
 /** The desktop widget (hidden on touch layouts, where the touch button takes over), plus Ability toasts. */

@@ -10,6 +10,10 @@ import type { RoboVac9000 } from '../hazards/robovac';
 import type { SprayBottle } from '../hazards/sprayBottle';
 import { maxSpeedFor } from '../systems/movement';
 import { Rng } from '../core/rng';
+import { HAZARD_HEALTH } from '../data/massHealth';
+import type { Debris } from '../entities/debris';
+import { hazardDashes } from '../hazards/readout';
+import { amassSwallows } from './amass';
 import { addAbilityParamsModifier, baseAbilityParams, getAbilitySystem, type AmassAbility, type DecoyAbility, type DischargeAbility } from './index';
 
 /** A Run with no spawning (only the Hazards a test places) and a scriptable input. */
@@ -92,21 +96,33 @@ describe('Ability params', () => {
 });
 
 describe('Lint · Decoy', () => {
-  it('sheds a still Decoy at no volume cost, lasts 4 s, then cools down 16 s', () => {
+  it('sheds a still Decoy from 3% of the volume, lasts 4 s, then cools down 16 s; its remains give the volume back', () => {
     const { run, input, sys, events } = setup('lint');
     const ctl = sys.controller as DecoyAbility;
+    const b = run.bunny;
     const used = collect(events, 'abilityUsed');
     const ended = collect(events, 'abilityEnded');
-    const r0 = run.bunny.radius;
+    const r0 = b.radius;
+    const v0 = r0 ** 3;
     input.ability = true;
     run.update(1 / 60);
     expect(ctl.decoy).not.toBeNull();
     expect(ctl.decoy!.radius).toBeCloseTo(DECOY.radius * r0);
-    expect(run.bunny.radius).toBe(r0);
+    expect(b.radius ** 3 / v0).toBeCloseTo(1 - DECOY.cost, 6);
+    expect(ctl.decoy!.volume / v0).toBeCloseTo(DECOY.cost, 6);
     expect(used).toHaveLength(1);
+    // Lint steps away, so it can't take the Decoy back by sitting on it.
+    b.teleport(b.x + 300, b.z);
     step(run, DECOY.duration + 0.05);
     expect(ctl.decoy).toBeNull();
     expect(ended).toMatchObject([{ ability: 'decoy', reason: 'expired' }]);
+    // Its remains: pieces absorbable at any size, worth exactly what it cost.
+    const remains: Debris[] = [];
+    run.debris.forEach((d) => d.tuft && remains.push(d));
+    expect(remains).toHaveLength(DECOY.remainsPieces);
+    expect(remains.every((d) => d.anySize && d.tuft!.expires === Infinity)).toBe(true);
+    for (const d of remains) run.absorbDebris(d);
+    expect(b.radius ** 3 / v0).toBeCloseTo(1, 6);
     input.ability = true;
     run.update(1 / 60);
     expect(ctl.decoy).toBeNull();
@@ -116,6 +132,50 @@ describe('Lint · Decoy', () => {
     input.ability = true;
     run.update(1 / 60);
     expect(ctl.decoy).not.toBeNull();
+  });
+
+  it('rolling back over the Decoy (after leaving it) takes the volume back and ends it, with no remains', () => {
+    const { run, input, sys, events } = setup('lint');
+    const ctl = sys.controller as DecoyAbility;
+    const b = run.bunny;
+    const ended = collect(events, 'abilityEnded');
+    const v0 = b.radius ** 3;
+    input.ability = true;
+    run.update(1 / 60);
+    const d = ctl.decoy!;
+    // Still sitting on it after shedding: nothing happens.
+    step(run, 0.5);
+    expect(ctl.decoy).toBe(d);
+    b.teleport(d.x + b.radius * 4, d.z);
+    run.update(1 / 60);
+    b.teleport(d.x, d.z);
+    run.update(1 / 60);
+    expect(ctl.decoy).toBeNull();
+    expect(ended).toMatchObject([{ ability: 'decoy', reason: 'reclaimed' }]);
+    expect(b.radius ** 3 / v0).toBeCloseTo(1, 6);
+    let tufts = 0;
+    run.debris.forEach((x) => x.tuft && tufts++);
+    expect(tufts).toBe(0);
+    expect(ctl.cooldownLeft).toBeCloseTo(DECOY.cooldown, 1);
+  });
+
+  it('cannot be shed when its cost would take Lint below the Core; one left behind with the Room is lost', () => {
+    const { run, input, sys } = setup('lint');
+    const ctl = sys.controller as DecoyAbility;
+    const b = run.bunny;
+    b.coreRealRadius = b.realRadius * Math.cbrt(1 - DECOY.cost / 2);
+    expect(ctl.canShed).toBe(false);
+    input.ability = true;
+    run.update(1 / 60);
+    expect(ctl.decoy).toBeNull();
+    b.coreRealRadius = b.realRadius * 0.5;
+    input.ability = true;
+    run.update(1 / 60);
+    expect(ctl.decoy).not.toBeNull();
+    ctl.areaChanged();
+    let tufts = 0;
+    run.debris.forEach((x) => x.tuft && tufts++);
+    expect(tufts).toBe(0);
   });
 
   it('lures aim while inside a Hazard range, not beyond it', () => {
@@ -282,14 +342,17 @@ describe('Tumble · Amass', () => {
     expect([big.x, big.z]).toEqual([bigX, bigZ]);
   });
 
-  it('swallows a small Hazard too big to absorb normally: scrap, and a shockwave stuns its neighbours', () => {
+  it('swallows a non-boss Hazard down to its last pip: Broken, its scrap collected at once, and a shockwave stuns its neighbours', () => {
     const { run, input, events } = setup('tumble');
     const b = run.bunny;
     const swallowed = collect(events, 'hazardSwallowed');
     const removed = collect(events, 'hazardRemoved');
+    const broken = collect(events, 'hazardBroken');
     const h = run.hazards.spawn('roomba', b.x, b.z + 200);
-    b.setRadius(h.size / 1);
-    expect(h.size).toBeGreaterThan(b.radius * b.stats.get('absorbRatio'));
+    // Same size: one Dash breaks it (its last pip), though it is far too big to absorb.
+    b.setRadius(h.size);
+    expect(hazardDashes(run, h)).toBe(1);
+    expect(amassSwallows(b.radius, h, AMASS.absorbRatio)).toBe(true);
     amass(run, input);
     const other = run.hazards.spawn('roomba', b.x + b.radius * 2 + h.size, b.z);
     const r0 = b.radius;
@@ -298,11 +361,38 @@ describe('Tumble · Amass', () => {
     h.z = b.z - b.radius - h.size + 2;
     run.update(1 / 60);
     expect(swallowed).toMatchObject([{ hazardId: h.id, defId: 'roomba' }]);
-    expect(removed).toMatchObject([{ hazardId: h.id, absorbed: true }]);
+    expect(broken).toMatchObject([{ hazardId: h.id, cause: 'amass' }]);
+    expect(removed).toMatchObject([{ hazardId: h.id, absorbed: false }]);
+    // Its scrap (30 % of its mass) went straight into Tumble: none left on the floor.
     expect(b.radius).toBeGreaterThan(r0);
-    expect(run.debris.count - debris0).toBeGreaterThan(0);
+    expect(b.radius ** 3 - r0 ** 3).toBeGreaterThan(0.2 * h.size ** 3);
+    expect(run.debris.count).toBe(debris0);
     expect(other.stunnedFor).toBeGreaterThan(AMASS.shockwaveStun - 0.05);
     expect(b.alive).toBe(true);
+  });
+
+  it('a pulled-in Hazard with more than one pip left is stunned on contact, not swallowed, and does not hurt', () => {
+    const { run, input } = setup('tumble');
+    const b = run.bunny;
+    const h = run.hazards.spawn('roomba', b.x, b.z + 200);
+    b.setRadius(h.size / 1.2); // pulled (≤ 1.25 r), but 2 Dashes from breaking
+    expect(hazardDashes(run, h)).toBe(2);
+    expect(amassSwallows(b.radius, h, AMASS.absorbRatio)).toBe(false);
+    amass(run, input);
+    const r0 = b.radius;
+    h.x = b.x;
+    h.z = b.z + b.radius + h.size - 2;
+    (h as { yaw: number }).yaw = Math.PI; // facing Tumble: its dangerous front
+    run.update(1 / 60);
+    expect(h.dead).toBeFalsy();
+    expect(h.stunnedFor).toBeGreaterThan(AMASS.pullStun - 0.05);
+    expect(b.radius).toBe(r0);
+    // Damaged down to its last pip, the next touch swallows it.
+    h.health!.damage = h.health!.max - b.radius ** 3 * 0.9;
+    h.x = b.x;
+    h.z = b.z + b.radius + h.size - 2;
+    run.update(1 / 60);
+    expect(h.dead).toBe(true);
   });
 
   it('pulls small non-boss Hazards, never bosses or Hazards over 1.25 r', () => {
@@ -324,7 +414,7 @@ describe('Tumble · Amass', () => {
     expect([boss.x, boss.z]).toEqual([bossX, bossZ]);
   });
 
-  it('a charging boss crashes into the core: stunned with 2 more parts, Tumble unhurt; inside 6 s it hits as usual', () => {
+  it('a charging boss crashes into the core: stunned and takes one Dash of damage, never swallowed, Tumble unhurt; inside 6 s it hits as usual', () => {
     const { run, input, sys, events } = setup('tumble');
     const b = run.bunny;
     b.setRadius(30);
@@ -337,10 +427,12 @@ describe('Tumble · Amass', () => {
     const [bx, bz] = [b.x, b.z];
     run.update(1 / 60);
     expect(boss.stunCause).toBe('amass');
-    expect(boss.hitBonus).toMatchObject({ pieces: AMASS.bossHitParts });
-    // The House's boss has health, not the Hit ledger: the crash only stuns it (no Dash, no damage).
+    // The House's boss has health: the crash deals one Dash of Tumble's mass and leaves it stunned.
     expect(hits).toHaveLength(0);
-    expect(damaged).toHaveLength(0);
+    expect(damaged).toMatchObject([{ hazardId: boss.id, cause: 'amass', tooSmall: false }]);
+    expect(boss.health!.damage).toBeCloseTo(30 ** 3 * AMASS.bossCrashDashes);
+    expect(boss.dead).toBeFalsy();
+    expect(boss.state).toBe('stunned');
     expect(crashes).toHaveLength(1);
     expect(Math.hypot(b.x - bx, b.z - bz)).toBeLessThan(0.5);
     const r = b.radius;
@@ -399,14 +491,16 @@ describe('Zap · Discharge', () => {
     expect(b.staticCharge).toBe(ctl.charge);
   });
 
-  it('when full, shorts out the nearest Hazard in range into 4 scrap pieces', () => {
+  it('when full, deals 2 Dashes of damage to the nearest Hazard in range and stuns it, without destroying it', () => {
     const { run, input, sys, events } = setup('zap');
     const ctl = sys.controller as DischargeAbility;
     const b = run.bunny;
-    b.setRadius(6);
     const shorted = collect(events, 'hazardShorted');
+    const near0 = run.hazards.spawn('roomba', b.x - 200, b.z);
+    // A Roomba 1.5× Zap's size: 3.375 Dashes to break, so a Discharge (2) leaves it with 2 pips.
+    b.setRadius(near0.size / 1.5);
+    near0.x = b.x - b.radius - near0.size - 5;
     const far = run.hazards.spawn('roomba', b.x + b.radius + DISCHARGE.range * b.radius + 40, b.z);
-    const near = run.hazards.spawn('roomba', b.x - b.radius - 15, b.z);
     // Rolling keeps the meter full (it drains below 20% speed).
     const go = () => {
       b.vx = maxSpeedFor(b);
@@ -414,22 +508,67 @@ describe('Zap · Discharge', () => {
     };
     ctl.charge = 1;
     go();
-    expect(ctl.target).toBe(near);
+    expect(ctl.target).toBe(near0);
     const debris0 = run.debris.count;
     input.ability = true;
     go();
-    expect(near.dead || !run.hazards.hazards.includes(near)).toBe(true);
+    expect(near0.dead).toBeFalsy();
+    expect(near0.health!.damage).toBeCloseTo(DISCHARGE.dashes * b.radius ** 3);
+    expect(hazardDashes(run, near0)).toBe(2);
+    expect(near0.stunnedFor).toBeGreaterThan(DISCHARGE.stun - 0.1);
     expect(far.dead).toBeFalsy();
-    expect(shorted).toMatchObject([{ boss: false }]);
-    expect(run.debris.count - debris0).toBe(DISCHARGE.scrapPieces);
+    expect(far.stunnedFor ?? 0).toBe(0);
+    expect(shorted).toMatchObject([{ boss: false, broken: false }]);
+    expect(run.debris.count).toBe(debris0);
     expect(ctl.charge).toBe(0);
   });
 
-  it('stuns a boss without a hit, then Grounds it for 10 s', () => {
+  it('breaks a Hazard with 2 pips or fewer left: its usual scrap drops', () => {
     const { run, input, sys, events } = setup('zap');
     const ctl = sys.controller as DischargeAbility;
     const b = run.bunny;
-    b.setRadius(20);
+    const broken = collect(events, 'hazardBroken');
+    const h = run.hazards.spawn('roomba', b.x - 200, b.z);
+    b.setRadius(h.size / 1.2); // 1.73 Dashes: two pips
+    h.x = b.x - b.radius - h.size - 5;
+    const scrapCount = () => {
+      let n = 0;
+      run.debris.forEach((d) => d.anySize && !d.tuft && n++);
+      return n;
+    };
+    const scrap0 = scrapCount();
+    ctl.charge = 1;
+    input.ability = true;
+    b.vx = maxSpeedFor(b);
+    run.update(1 / 60);
+    expect(h.dead || !run.hazards.hazards.includes(h)).toBe(true);
+    expect(broken).toMatchObject([{ hazardId: h.id, cause: 'discharge' }]);
+    // Its scrap lands round it (Zap may already be absorbing the nearest pieces).
+    expect(scrapCount() - scrap0).toBeGreaterThan(0);
+    expect(scrapCount() - scrap0).toBeLessThanOrEqual(HAZARD_HEALTH.scrapPieces.normal);
+  });
+
+  it('a Hazard too big for a Dash to hurt takes no damage, but is still stunned', () => {
+    const { run, input, sys } = setup('zap');
+    const ctl = sys.controller as DischargeAbility;
+    const b = run.bunny;
+    const h = run.hazards.spawn('roomba', b.x - 200, b.z);
+    b.setRadius(h.size / 2.5); // 15.6 Dashes: too small
+    expect(hazardDashes(run, h)).toBeNull();
+    h.x = b.x - b.radius - h.size - 2;
+    ctl.charge = 1;
+    input.ability = true;
+    b.vx = maxSpeedFor(b);
+    run.update(1 / 60);
+    expect(h.health!.damage).toBe(0);
+    expect(h.stunnedFor).toBeGreaterThan(DISCHARGE.stun - 0.1);
+  });
+
+  it('deals a boss 2 Dashes of damage and stuns it (no Hit landed), then Grounds it for 10 s', () => {
+    const { run, input, sys, events } = setup('zap');
+    const ctl = sys.controller as DischargeAbility;
+    const b = run.bunny;
+    b.setRadius(30);
     const hits = collect(events, 'bossHit');
     const boss = run.hazards.spawn('robovac_9000', b.x + b.radius + ROBOVAC_9000.contactRadius + 30, b.z) as RoboVac9000;
     const size0 = boss.size;
@@ -441,6 +580,9 @@ describe('Zap · Discharge', () => {
     expect(boss.stunCause).toBe('discharge');
     expect(boss.size).toBe(size0);
     expect(hits).toHaveLength(0);
+    expect(boss.health!.damage).toBeCloseTo(DISCHARGE.dashes * 30 ** 3);
+    // Still stunned: the damage does not cut the stun short as a Dash's Hit does.
+    expect(boss.stunnedFor).toBeGreaterThan(DISCHARGE.bossStun - 0.1);
     expect(boss.groundedFor).toBeGreaterThan(DISCHARGE.groundedFor - 0.1);
     ctl.charge = 1;
     run.time += 7; // past the 6 s limit, still Grounded

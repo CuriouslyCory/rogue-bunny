@@ -99,6 +99,37 @@ export function scatterDebrisPieces(
   return placed;
 }
 
+/**
+ * Drops `volume` (r³, world units) of the Bunny's own mass as `count` pieces in a ring [inner,
+ * outer] round (x, z) that give back exactly that volume when absorbed, at any size, and never
+ * expire (Lint's Decoy remains). They use the Tuft mechanism (`Debris.tuft`, no growth factor or
+ * multiplier) but the Tufts System does not time them out. `type` defaults to the shed type closest
+ * in size. One piece at (x, z) if none found free floor. Returns the pieces placed.
+ */
+export function dropVolume(run: Run, rng: Rng, volume: number, x: number, z: number, count: number, inner: number, outer: number, type?: DebrisType): Debris[] {
+  const placed: Debris[] = [];
+  if (volume <= 0 || count <= 0) return placed;
+  const size = Math.cbrt(volume / count);
+  const t = type ?? pickShedType(run.debris.types, size, run.tier, run.area);
+  if (!t) return placed;
+  const index = run.debris.types.indexOf(t);
+  for (let tries = 0; placed.length < count && tries < count * 8; tries++) {
+    const a = rng.range(0, Math.PI * 2);
+    const d = rng.range(inner, outer);
+    const px = x + Math.cos(a) * d;
+    const pz = z + Math.sin(a) * d;
+    if (!isFloorFree(run.house, px, pz, size)) continue;
+    const piece = run.debris.spawn(index, px, pz, rng, { size, tuft: { volume: 0, expires: Infinity } });
+    if (piece) placed.push(piece);
+  }
+  if (placed.length === 0) {
+    const piece = run.debris.spawn(index, x, z, rng, { size: Math.cbrt(volume), tuft: { volume: 0, expires: Infinity } });
+    if (piece) placed.push(piece);
+  }
+  for (const p of placed) p.tuft!.volume = volume / placed.length;
+  return placed;
+}
+
 export const TUFTS_SYSTEM_ID = 'tufts';
 
 /**

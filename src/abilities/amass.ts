@@ -9,15 +9,24 @@
  *     it takes damageReduction less damage (the combat filter reads `bunny.amassGuard`); suction
  *     pulls suctionMul harder. The slow and the suction are timed modifiers, above the caps.
  *   - Gravity: every Debris on the map up to pullRatio × r (not locked) and every non-boss,
- *     tangible Hazard up to pullRatio × r is pulled in at pullSpeed × forceMul r/s, full strength
+ *     tangible Hazard up to pullRatio × r (or down to its last pip, `amassSwallows`) is pulled in
+ *     at pullSpeed × forceMul r/s, full strength
  *     within coreRadius r and falling off linearly to edgeFalloff at the map's farthest corner,
  *     leaning swirlDeg off straight inward. Bigger Debris and Hazards near Tumble only shake.
  *     Debris it can't absorb stops at Tumble's fur. Far Debris is moved in three interleaved
  *     slices (one per tick, three ticks' worth each) to keep the cost flat.
- *   - Contact (HazardManager.contactOverride): a non-boss Hazard up to absorbRatio × r is
- *     swallowed (absorbed as usual, plus scrap and a shockwave that stuns small Hazards nearby);
- *     a charging boss crashes as into a wall: stunned for its stunTime if the 6 s limit allows,
- *     and the hit that follows sheds bossHitParts more parts. Everything else is a normal hit.
+ *   - Contact (HazardManager.contactOverride), in Dash units (docs/design.md, "Abilities"):
+ *       a non-boss Hazard down to its last pip (one Dash from Tumble breaks it: `amassSwallows`) is
+ *       swallowed: Broken (hazardBroken, cause 'amass'), its scrap collected at once (absorbed
+ *       where it lands), and a shockwave stuns small Hazards nearby;
+ *       any other non-boss Hazard it pulls (up to pullRatio × r) is stunned for pullStun s while it
+ *       touches Tumble, so its whole body is a weak point and it does not hurt;
+ *       a charging boss crashes as into a wall: stunned for its stunTime if the 6 s limit allows
+ *       (never swallowed), and the crash deals bossCrashDashes Dashes of damage (none while a
+ *       Dash would be too small). Everything else is a normal hit.
+ *     Hazards without health (the Areas past the House) keep the size rule: up to absorbRatio × r
+ *     they are absorbed (plus scrapPieces of scrapSize × r), and a boss's next hit sheds
+ *     bossHitParts more parts.
  *
  * Keepsakes act through the params (Dense Core, Lingering Mass, Unmoved's guard) and here:
  * Collapse (release or max hold: Hazards within collapseRadius r of Tumble's surface are stunned,
@@ -31,6 +40,7 @@ import type { Run } from '../game/run';
 import type { Hazard } from '../hazards';
 import { BaseHazard } from '../hazards/base';
 import { bunnySheltered, moveCircle } from '../hazards/common';
+import { healthDashes } from '../hazards/health';
 import { scatterDebris } from '../hazards/shed';
 import { canAbsorb, debrisLocked } from '../systems/absorb';
 import type { AbilityEndReason } from './events';
@@ -64,6 +74,17 @@ interface Shake {
   d: Debris;
   ox: number;
   oz: number;
+}
+
+/**
+ * True if an Amass by a Bunny of `radius` swallows `h` on contact: a non-boss, tangible Hazard down
+ * to its last pip (one Dash breaks it: `healthDashes` is 1); one without health while it is no
+ * bigger than `absorbRatio` × radius. Never a boss. The sim's bot reads it too.
+ */
+export function amassSwallows(radius: number, h: Hazard, absorbRatio: number): boolean {
+  if (h.dead || h.intangible || h.def.boss) return false;
+  if (h.health) return healthDashes(radius, h.health) === 1;
+  return h.size <= radius * absorbRatio;
 }
 
 export class AmassAbility implements AbilityController {
@@ -235,7 +256,7 @@ export class AmassAbility implements AbilityController {
       const dist = Math.hypot(b.x - h.x, b.z - h.z);
       if (dist < 1e-6) continue;
       const hr = hazardRadius(h);
-      if (isBoss(h) || h.size > limit) {
+      if (isBoss(h) || (h.size > limit && !amassSwallows(r, h, p.absorbRatio))) {
         const shake = dist - hr < shakeReach;
         h.tension = shake ? Math.min(SHAKE_AMP * hr, SHAKE_MAX_R * r) : 0;
         if (shake) this.shakingHazards.add(h);
@@ -289,31 +310,50 @@ export class AmassAbility implements AbilityController {
   contact(run: Run, h: Hazard): boolean {
     const b = run.bunny;
     if (!b.amassing || h.intangible) return false;
+    const p = this.p;
     if (isBoss(h)) {
       if (!h.charging || h.stunned || bunnySheltered(run, h.cfg.height)) return false;
       // Inside the 6 s Ability-stun limit it hits Tumble as usual.
       if (!run.hazards.status.stun(h, h.cfg.stunTime, 'amass')) return false;
       run.events.emit('bossCrashedIntoAmass', { hazardId: h.id });
-      h.hitBonus = { hold: 0, pieces: this.p.bossHitParts };
+      if (h.health) {
+        // Never swallowed: the crash deals Dash damage, and the stun stays for Tumble's Dashes.
+        run.hazards.damageHazard(h, p.bossCrashDashes, 'amass');
+        if (!h.dead) h.separate(run);
+        return true;
+      }
+      h.hitBonus = { hold: 0, pieces: p.bossHitParts };
       // Stunned now, so this contact lands the hit.
       h.onContact(run);
       return true;
     }
-    if (h.size > b.radius * this.p.absorbRatio) return false;
-    this.swallow(run, h);
-    return true;
+    if (amassSwallows(b.radius, h, p.absorbRatio)) {
+      this.swallow(run, h);
+      return true;
+    }
+    // A Hazard it pulls in is stunned on contact: the weak-point contact then holds it off unhurt.
+    if (h.health && h.size <= b.radius * p.pullRatio) run.hazards.status.stun(h, p.pullStun, 'amass');
+    return false;
   }
 
-  /** Swallows a non-boss Hazard: absorbed as usual, plus scrap and the micro-shockwave. */
+  /**
+   * Swallows a non-boss Hazard (see file header): Broken and its scrap collected at once (without
+   * health: absorbed, plus scrap), then the micro-shockwave.
+   */
   private swallow(run: Run, h: Hazard): void {
     const b = run.bunny;
     const p = this.p;
     const x = h.x;
     const z = h.z;
     const hr = hazardRadius(h);
-    run.hazards.absorb(h);
-    if (run.ended) return;
-    scatterDebris(run, this.system.rng, x, z, p.scrapPieces, p.scrapSize * b.radius, b.radius * 0.3, hr + b.radius * 1.2);
+    if (h.health) {
+      for (const d of run.hazards.breakHazard(h, 'amass')) if (d.alive) run.absorbDebris(d);
+      if (run.ended) return;
+    } else {
+      run.hazards.absorb(h);
+      if (run.ended) return;
+      scatterDebris(run, this.system.rng, x, z, p.scrapPieces, p.scrapSize * b.radius, b.radius * 0.3, hr + b.radius * 1.2);
+    }
     const reach = p.shockwaveRadius * b.radius;
     let stunned = 0;
     for (const o of run.hazards.hazards) {

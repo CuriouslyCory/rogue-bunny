@@ -5,8 +5,13 @@
  *   Well-Rounded   apply() raises Lint's `max` caps by stacks × wellRoundedCaps (speed, damageReduction,
  *                  magnetRadius, knockbackResistance) with StatBlock.setCapBonus; no stat is granted.
  *                  The System re-syncs it from run.perkStacks each tick.
- *   Smother        a contactOverride (chained before any earlier one): a clogged non-boss Hazard up
- *                  to smotherRatio × Lint's absorb limit is absorbed on touch (HazardManager.absorb).
+ *   Smother        a contactOverride (chained before any earlier one): touching a clogged Hazard
+ *                  with health (bosses too) counts as a Dash into its weak point (docs/design.md,
+ *                  "Abilities"): HazardManager.landDash with cause 'smother' (Dash damage from
+ *                  Lint's mass, nothing while too small, the bounce, onDamaged), once per clog (a new
+ *                  clog, hazardClogged, arms it again). A real Dash into it lands as usual instead.
+ *                  A clogged non-boss Hazard without health (past the House) up to smotherRatio ×
+ *                  Lint's absorb limit is absorbed on touch, as before.
  *   Loose Threads  when a clog ends, the Hazard (bosses too) drops 1 / 2 / 3 absorbable fibre pieces
  *                  (`lint_ball`, else the closest shed type) of looseThreadsSize r around its edge.
  *   Lint Trail     while Lint dashes it lays a streak (lintTrailWidth r wide) along its path; the
@@ -77,6 +82,8 @@ export class LintPerks implements System {
   readonly id = LINT_PERKS_SYSTEM_ID;
   readonly order = 295;
   readonly streaks: Streak[] = [];
+  /** Hazards clogged since Lint last smothered them (Smother lands once per clog). */
+  private readonly smotherArmed = new Set<number>();
   private readonly rng: Rng;
   private area: string;
 
@@ -89,6 +96,7 @@ export class LintPerks implements System {
         if (h) this.clogEnded(run, h);
       }),
     );
+    run.disposables.add(run.events.on('hazardClogged', (e) => this.smotherArmed.add(e.hazardId)));
     // Smother, ahead of any earlier override (Lint has no Amass, but keep the chain).
     const prev = run.hazards.contactOverride;
     run.hazards.contactOverride = (r, h) => this.smother(r, h) || (prev?.(r, h) ?? false);
@@ -117,13 +125,21 @@ export class LintPerks implements System {
     if (ignore && !h.def.boss) run.hazards.status.ignoreBunny(h, ignore);
   }
 
-  /** Smother: true if it absorbed the (clogged, non-boss, small enough) Hazard Lint touched. */
+  /** Smother: true if Lint's touch on a clogged Hazard landed as a Dash (or absorbed one without health). */
   private smother(run: Run, h: Hazard): boolean {
-    if (run.perkStacks('smother') <= 0 || h.def.boss || !isClogged(h)) return false;
+    if (run.perkStacks('smother') <= 0 || !isClogged(h)) return false;
     const b = run.bunny;
-    if (h.size > FX.smotherRatio * b.radius * b.stats.get('absorbRatio')) return false;
-    run.hazards.absorb(h);
-    return true;
+    if (!h.health) {
+      if (h.def.boss || h.size > FX.smotherRatio * b.radius * b.stats.get('absorbRatio')) return false;
+      run.hazards.absorb(h);
+      return true;
+    }
+    // A real Dash lands through the weak-point contact; one touch per clog.
+    if (b.dashing || !this.smotherArmed.delete(h.id)) return false;
+    run.hazards.landDash(h, 'smother');
+    if (h.dead) return true;
+    // Clogged means stunned: the weak-point contact separates the bodies without hurting Lint.
+    return false;
   }
 
   /** Lint Trail: lays, ages and checks the streaks. */
