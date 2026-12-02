@@ -160,6 +160,26 @@ export const MINI_ROOMBA: RoombaTuning = {
   suctionStrength: 0.3,
 };
 
+/**
+ * The start Room's teaching Hazard (docs/design.md, "Reading it at a glance": the first Room shows
+ * "same size, one Dash"): a Roomba drawn for a 1 cm Bunny and, when it spawns, scaled by the
+ * Bunny's radius (lengths and speeds alike; `sizeOfBunny` × it), so one Dash into its rear or sides
+ * breaks it. Slower than the Bunny, with a weak pull; its hit sheds HIT.share like any Hazard's at
+ * equal size. The start Room's spawn table brings it first (`TierSpawnTable.first`).
+ */
+export const MICRO_ROOMBA: RoombaTuning & { readonly sizeOfBunny: number } = {
+  ...ROOMBA,
+  size: 1,
+  height: 0.6,
+  knockbackCm: 1,
+  knockbackRadii: 2.5,
+  speed: [2.5, 3, 3.5, 4, 4.5],
+  suctionReach: 1,
+  suctionStrength: 0.15,
+  modelSize: 17,
+  sizeOfBunny: 1,
+};
+
 /** Lane patrol (Lint Roller, Lawn Mower). */
 export interface LaneTuning {
   size: number;
@@ -2480,6 +2500,11 @@ export const THE_EXPANSION: ExpansionTuning = {
 };
 
 export interface TierSpawnTable {
+  /**
+   * Hazards spawned in this order before any weighted draw (still within the budget, but past the
+   * caps): the start Room's teaching Hazard (MICRO_ROOMBA).
+   */
+  readonly first?: readonly string[];
   /** Alive Hazard budget at the start / end of the Tier (ramps with Tier progress). */
   budget: readonly [number, number];
   /** Seconds between spawns at the start / end of the Tier. */

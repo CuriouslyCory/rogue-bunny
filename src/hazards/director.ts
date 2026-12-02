@@ -78,11 +78,17 @@ export function pickHazardType(
   return rng.weighted(ids, (id) => weights[id]!) ?? null;
 }
 
-/** pickHazardType for a Floor Room's own spawn table (src/data/floor.ts) instead of the Tier tables. */
-export function pickFromTable(table: TierSpawnTable, progress: number, alive: Readonly<Record<string, number>>, rng: Rng, exclude: readonly string[] = DIRECTOR_EXCLUDE, budgetScale = 1): string | null {
+/**
+ * pickHazardType for a Floor Room's own spawn table (src/data/floor.ts) instead of the Tier tables.
+ * The table's `first` Hazards come before any weighted draw, in order: `spawned` is how many the
+ * director has spawned in this Room so far.
+ */
+export function pickFromTable(table: TierSpawnTable, progress: number, alive: Readonly<Record<string, number>>, rng: Rng, exclude: readonly string[] = DIRECTOR_EXCLUDE, budgetScale = 1, spawned = 0): string | null {
   const total = Object.entries(alive).reduce((n, [id, c]) => (exclude.includes(id) ? n : n + c), 0);
   const p = Math.min(1, Math.max(0, progress));
   if (total >= Math.round(lerp(table.budget[0], table.budget[1], p) * budgetScale)) return null;
+  const first = table.first?.[spawned];
+  if (first) return first;
   const ids = Object.keys(table.types).filter((id) => (alive[id] ?? 0) < table.types[id]!.max);
   return rng.weighted(ids, (id) => table.types[id]!.weight) ?? null;
 }
@@ -105,6 +111,8 @@ export class HazardDirector {
   private area: AreaId = 'house';
   /** The Floor Room the director last set up for (-1: none, off a Floor). */
   private room = -1;
+  /** Hazards the director has spawned in this Room (its table's `first` come first). */
+  private roomSpawns = 0;
 
   constructor(
     private readonly rng: Rng,
@@ -145,13 +153,15 @@ export class HazardDirector {
     for (const h of mgr.hazards) if (!h.dead) alive[h.def.id] = (alive[h.def.id] ?? 0) + 1;
     const table = run.floor?.room.hazards;
     if (table) this.spawnTimer = lerp(table.interval[0], table.interval[1], progress) * d.spawnInterval;
-    const id = table ? pickFromTable(table, progress, alive, this.rng, DIRECTOR_EXCLUDE, d.hazardBudget) : pickHazardType(run.tier, progress, alive, this.rng, DIRECTOR_EXCLUDE, run.area, d.hazardBudget);
+    const id = table ? pickFromTable(table, progress, alive, this.rng, DIRECTOR_EXCLUDE, d.hazardBudget, this.roomSpawns) : pickHazardType(run.tier, progress, alive, this.rng, DIRECTOR_EXCLUDE, run.area, d.hazardBudget);
     if (!id) return;
     const def = hazardRegistry.require(id);
     const fp = def.footprint;
     const [inner, outer] = spawnRing(viewR, fp.radius, run.unit);
     const spot = this.findSpot(run, fp.radius, fp.height, inner, outer, def.spawnZones);
-    if (spot) mgr.spawn(id, spot.x, spot.z);
+    if (!spot) return;
+    mgr.spawn(id, spot.x, spot.z);
+    this.roomSpawns++;
   }
 
   /**
@@ -181,6 +191,7 @@ export class HazardDirector {
   private enterArea(area: AreaId, run?: Run): void {
     this.area = area;
     this.room = run?.floor?.roomIndex ?? -1;
+    this.roomSpawns = 0;
     this.spawnTimer = (run?.floor?.room.graceSeconds ?? AREA_DIRECTORS[area].graceSeconds) * this.difficulty.graceSeconds;
     this.farTime.clear();
     this.bossSpawned = false;

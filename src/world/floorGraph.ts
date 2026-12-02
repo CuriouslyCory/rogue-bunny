@@ -195,7 +195,7 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
           // The Lint Trader's Room is stocked from the Core: a Bunny that paid with mass down to it can grow back.
           reach: { from: entry, to: windowTop(plan, windows[row + 1]!), ...(kind === 'trader' ? { fromCore: true } : {}) },
         },
-        hazards: kind === 'ambush' || kind === 'trader' ? plan.quietHazards : stage.hazards,
+        hazards: kind === 'ambush' || kind === 'trader' ? plan.quietHazards : first ? (f.startHazards ?? stage.hazards) : stage.hazards,
         graceSeconds: stage.graceSeconds,
       });
     }

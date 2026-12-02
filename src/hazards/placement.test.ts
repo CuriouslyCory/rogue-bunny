@@ -28,6 +28,7 @@ import {
   LINT_ROLLER,
   LITTER_VACUUM,
   MINI_MOWER,
+  MICRO_ROOMBA,
   MINI_ROOMBA,
   MINI_SCRUBBER,
   MOP,
@@ -67,6 +68,7 @@ import {
   THE_EXPANSION,
 } from '../data/hazards';
 import { areaUnit } from '../data/areas';
+import { HOUSE_FLOOR } from '../data/floor';
 import { getTier } from '../data/tiers';
 import { getHazardDirector, installGameplay } from '../game/assembly';
 import { Run } from '../game/run';
@@ -146,6 +148,8 @@ const ENVELOPES: Record<string, HazardFootprint> = {
   ...Object.fromEntries(Object.entries(BOSSES).map(([id, c]) => [id, { radius: c.contactRadius, height: c.height }])),
   // The Expansion is no body (it centres on the Bunny at once): its footprint only places its arrival.
   the_expansion: { radius: THE_EXPANSION.footprint, height: THE_EXPANSION.height },
+  // The start Room's Micro Roomba is sized to the Bunny when it spawns: a few starting Bunnies across.
+  micro_roomba: { radius: 3, height: MICRO_ROOMBA.height },
 };
 
 const AREAS: AreaId[] = ['house', 'neighborhood', 'city', 'region', 'continent', 'globe', 'solar_system', 'galaxy', 'universe'];
@@ -195,6 +199,11 @@ describe('Hazard placement knowledge', () => {
       expect(def.footprint.height, def.id).toBeGreaterThan(0);
     }
     for (const area of AREAS) for (const id of areaHazards(area)) expect(hazardRegistry.has(id), `${area}: ${id}`).toBe(true);
+    // The House Floor's own tables (src/data/floor.ts), their `first` Hazards included.
+    const f = HOUSE_FLOOR;
+    for (const t of [f.feeding.startHazards, ...f.feeding.stages.map((s) => s.hazards), f.boss.hazards]) {
+      for (const id of [...(t?.first ?? []), ...Object.keys(t?.types ?? {})]) expect(hazardRegistry.has(id), `floor: ${id}`).toBe(true);
+    }
     for (const id of DIRECTOR_EXCLUDE) expect(hazardRegistry.has(id), id).toBe(true);
   });
 

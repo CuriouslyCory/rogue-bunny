@@ -210,13 +210,15 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
       run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02);
       step(run, 60);
       expect(spawned.length).toBeGreaterThan(0);
-      for (const id of spawned) expect(Object.keys(run.floor.room.hazards.types)).toContain(id);
+      const table = run.floor.room.hazards;
+      for (const id of spawned) expect([...(table.first ?? []), ...Object.keys(table.types)]).toContain(id);
       expect(bosses).toEqual([]);
       run.enterRoom(run.floor.roomCount - 1);
       step(run, AREA_BOSSES[area].arrivalDelay + 1);
       expect(bosses).toEqual([c.bossName]);
       expect(run.hazards.count(AREA_BOSSES[area].id)).toBe(1);
-      for (const id of spawned) expect([...c.hazards, ...bossIds(area)]).toContain(id);
+      // Plus the start Room's teaching Hazard (the Micro Roomba).
+      for (const id of spawned) expect([...c.hazards, ...bossIds(area), ...(table.first ?? [])]).toContain(id);
       return;
     }
     run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 0.95);
