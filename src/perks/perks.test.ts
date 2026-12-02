@@ -472,6 +472,25 @@ describe('combat hooks', () => {
       expect(vol()).toBeCloseTo(start - first * 0.6, 9);
     });
 
+    it('Regrowth still owed survives Save & quit and Resume', () => {
+      const { run, step, hit, vol, b } = regrowthRun();
+      const start = vol();
+      const shed = hit(0.2);
+      step(1);
+      const snap = run.toSnapshot();
+      expect(snap.regrowth?.total).toBeCloseTo(shed, 9);
+      const back = createRun(new EventBus(), { seed: snap.seed, characterId: snap.characterId, modifiers: snap.modifiers, resume: snap }, { hazards: false, pickups: false, abilities: false });
+      const rb = back.bunny;
+      expect(rb.radius ** 3).toBeCloseTo(b.radius ** 3, 6);
+      for (let t = 0; t < 5 * 60; t++) {
+        back.debris.clear();
+        rb.invulnerable = 999;
+        back.update(1 / 60);
+      }
+      // The rest of the shed volume (80 %) comes back after Resume.
+      expect(rb.radius ** 3).toBeCloseTo(start, 6);
+    });
+
     it('does nothing without the Perk', () => {
       const { run } = makeRun();
       const b = run.bunny;

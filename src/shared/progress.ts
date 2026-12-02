@@ -73,7 +73,7 @@ export const PROGRESS_BOUNDS = {
 
 const UPGRADE_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const BOSS_ID = UPGRADE_ID;
-const UNLOCK_ID = UPGRADE_ID;
+export const UNLOCK_ID = UPGRADE_ID;
 
 export type ProgressValidation = { ok: true; value: Progress } | { ok: false; field: string; message: string };
 

@@ -58,7 +58,7 @@ export const magnetSystem: System = {
     // How far the Bunny moved this tick (movement and hazards run first): Dash, Sugar Rush, knockback, Hazard pushes.
     const moved = Math.hypot(bunny.x - bunny.prevX, bunny.z - bunny.prevZ);
     scratch.length = 0;
-    debris.query(bunny.x, bunny.z, Math.max(reachAll + r * debrisAbsorbRatio(bunny), reachScrap + r) + moved, scratch);
+    debris.query(bunny.x, bunny.z, Math.max(reachAll + r * debrisAbsorbRatio(bunny), reachScrap + Math.max(r, debris.maxSize)) + moved, scratch);
     // Outpace the Bunny's own movement so Debris in the field always closes in and can't be outrun.
     const step = TUNING.magnetPullSpeed * r * dt + TUNING.magnetChase * moved;
     for (const d of scratch) {

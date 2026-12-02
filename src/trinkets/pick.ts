@@ -71,9 +71,16 @@ export class TrinketPick {
     return this.run.rerollsLeft;
   }
 
-  /** Spends a reroll (the Run's shared pool) on a new offer that avoids the current one. False when none are left. */
+  /** A reroll is available and the pool holds a Trinket the current offer lacks (else a reroll would change nothing). */
+  get canReroll(): boolean {
+    if (!this.active || this.rerollsLeft <= 0) return false;
+    const shown = this.current.trinkets.map((t) => t.id);
+    return availableTrinkets(this.run).some((t) => !shown.includes(t.id));
+  }
+
+  /** Spends a reroll (the Run's shared pool) on a new offer that avoids the current one. False (nothing spent) when none are left or no different offer exists. */
   reroll(): boolean {
-    if (!this.active || !this.run.spendReroll()) return false;
+    if (!this.canReroll || !this.run.spendReroll()) return false;
     this.prepare(this.current.trinkets.map((t) => t.id));
     return true;
   }
@@ -87,9 +94,12 @@ export class TrinketPick {
 
   private prepare(exclude: readonly string[] = []): void {
     const pool = availableTrinkets(this.run);
-    // A reroll avoids the current offer; if that leaves too few, it draws from the whole pool.
+    // A reroll avoids the current offer; if that leaves too few, every other Trinket is offered and the rest is filled from it.
     const fresh = pool.filter((t) => !exclude.includes(t.id));
-    const trinkets = drawTrinkets(fresh.length >= Math.min(TRINKET_PICK_CHOICES, pool.length) ? fresh : pool, TRINKET_PICK_CHOICES, this.rng);
+    const trinkets = drawTrinkets(fresh, TRINKET_PICK_CHOICES, this.rng);
+    if (trinkets.length < Math.min(TRINKET_PICK_CHOICES, pool.length)) {
+      trinkets.push(...drawTrinkets(pool.filter((t) => !trinkets.includes(t)), TRINKET_PICK_CHOICES - trinkets.length, this.rng));
+    }
     if (trinkets.length === 0) {
       this.pending = 0;
       this.current = NO_OFFER;

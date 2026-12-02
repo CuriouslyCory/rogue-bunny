@@ -19,6 +19,7 @@
  */
 import type { KeepsakeRef } from '../data/keepsakes';
 import { DEFAULT_DIFFICULTY, isDifficultyId, type DifficultyId } from '../shared/difficulty';
+import { PROGRESS_BOUNDS, UNLOCK_ID } from '../shared/progress';
 import { isRunKey } from '../shared/runCredit';
 import { hasKeepsakes, repairLoadout, sanitizeCharacterHoard, type CharacterHoard } from './hoard';
 import { decodeVersioned, encodeVersioned, type KeyValueStorage, type Reading, type StoredFound, type StoreStatus, type VersionedFormat, VersionedStore } from './versionedStore';
@@ -112,7 +113,12 @@ function sanitizeV1(o: Record<string, unknown>): SaveData {
   const d = defaultSave();
   d.fluff = int(o.fluff);
   if (isObj(o.upgrades)) for (const [k, v] of Object.entries(o.upgrades)) if (int(v) > 0) d.upgrades[k] = int(v);
-  if (Array.isArray(o.unlocks)) for (const id of o.unlocks) if (typeof id === 'string' && !d.unlocks.includes(id)) d.unlocks.push(id);
+  if (Array.isArray(o.unlocks)) {
+    for (const id of o.unlocks) {
+      if (d.unlocks.length >= PROGRESS_BOUNDS.unlockCount) break;
+      if (typeof id === 'string' && UNLOCK_ID.test(id) && !d.unlocks.includes(id)) d.unlocks.push(id);
+    }
+  }
   d.lastCharacterId = typeof o.lastCharacterId === 'string' ? o.lastCharacterId : null;
   d.lastDifficulty = isDifficultyId(o.lastDifficulty) ? o.lastDifficulty : DEFAULT_DIFFICULTY;
   d.settings = sanitizeSettings(o.settings);

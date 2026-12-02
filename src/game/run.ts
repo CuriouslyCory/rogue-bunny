@@ -25,6 +25,7 @@ import { PerkDraft } from '../perks/draft';
 import { availableTrinkets, drawTrinkets, trinketRegistry, type TrinketSource } from '../trinkets';
 import { TrinketPick } from '../trinkets/pick';
 import { SET_BONUS_COUNT, type TrinketTag } from '../data/trinkets';
+import type { CombatSystem } from '../perks/combat';
 import { getUnlock, trinketUnlock } from '../data/unlocks';
 import { PERK_EFFECTS } from '../data/perks';
 import { pickupRegistry, PickupManager } from '../pickups';
@@ -260,7 +261,7 @@ export class Run {
     readonly config: RunConfig,
   ) {
     this.rng = new Rng(config.seed);
-    this.unlocks = new Set((config.unlocks ?? []).filter((id) => getUnlock(id)));
+    this.unlocks = new Set((config.resume?.unlocks ?? config.unlocks ?? []).filter((id) => getUnlock(id)));
     this.runKey = config.resume ? config.resume.runKey || legacyRunKey(config.resume) : newRunKey();
     this.difficulty = getDifficulty(config.difficulty);
     this.tucked = config.loadout && isLoadoutFor(config.characterId, config.loadout) ? config.loadout.map((k) => ({ ...k })) : [];
@@ -853,6 +854,7 @@ export class Run {
   /** What Save & quit keeps of the Run (see ./snapshot.ts). The Run itself is left untouched. */
   toSnapshot(): RunSnapshot {
     const b = this.bunny;
+    const regrowth = this.getSystem<CombatSystem>('combat')?.regrowth;
     return {
       version: SNAPSHOT_VERSION,
       savedAt: Date.now(),
@@ -887,6 +889,7 @@ export class Run {
       perks: Object.fromEntries(this.perks),
       perkDraft: { pending: this.perkDraft.pending },
       rerollsUsed: this.rerollsUsed,
+      ...(regrowth ? { regrowth: { ...regrowth } } : {}),
       trinkets: [...this.trinketList],
       trinketPick: { pending: this.trinketPick.pending },
       currency: { held: this.currency, earned: this.currencyEarned, spent: this.currencySpent },
@@ -985,6 +988,9 @@ export class Run {
 
     // A Trader's Room started afresh (or saved without its stall) gets a fresh one.
     if (this.floor?.room.kind === 'trader' && !this.floor.trader) this.floor.trader = stockTrader(this, this.rng.fork(`trader:${this.floor.roomIndex}`));
+    // Regrowth still owed from a hit just before the save (the Bunny's saved size already has the part regrown).
+    const combat = this.getSystem<CombatSystem>('combat');
+    if (combat && s.regrowth && this.perkStacks('regrowth') > 0) combat.regrowth = { ...s.regrowth };
     this.areasDone = s.areasDone.map((a) => ({ ...a }));
     if (s.areaStart?.area === s.area) this.areaStart = { ...s.areaStart };
     else this.beginArea();

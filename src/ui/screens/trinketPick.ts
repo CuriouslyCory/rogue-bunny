@@ -72,7 +72,7 @@ export function registerTrinketPickScreen(): void {
           }),
         );
         reroll.hidden = pick.rerolls <= 0;
-        reroll.disabled = pick.rerollsLeft <= 0;
+        reroll.disabled = !pick.canReroll;
         reroll.textContent = `🎲 Reroll (${pick.rerollsLeft}) · R`;
         (document.activeElement as HTMLElement | null)?.blur?.();
       };

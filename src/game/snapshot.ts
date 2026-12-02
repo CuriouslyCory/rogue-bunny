@@ -95,6 +95,8 @@ export interface RunSnapshot {
   perkDraft: { pending: number };
   /** Rerolls spent this Run (shared by the Perk draft and the Trinket pick). */
   rerollsUsed: number;
+  /** Regrowth still running when saved: the volume the hit shed, how much has come back and the seconds since (src/perks/combat.ts). */
+  regrowth?: { total: number; credited: number; elapsed: number };
   /** Trinket ids in the order taken, and the Stash picks still to make (the offer is drawn again on resume). */
   trinkets: string[];
   trinketPick: { pending: number };
@@ -211,6 +213,8 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   if (!isNumRecord(s.perks)) return null;
   const d = s.perkDraft;
   if (!isObj(d) || !isNum(d.pending) || !isNum(s.rerollsUsed)) return null;
+  const rg = s.regrowth;
+  if (rg !== undefined && !(isObj(rg) && [rg.total, rg.credited, rg.elapsed].every((v) => isNum(v) && v >= 0))) return null;
   if (!Array.isArray(s.trinkets) || s.trinkets.length > 64 || !s.trinkets.every(isStr)) return null;
   const tp = s.trinketPick;
   if (!isObj(tp) || !isNum(tp.pending)) return null;

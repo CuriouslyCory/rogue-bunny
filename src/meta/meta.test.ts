@@ -155,6 +155,11 @@ describe('save data', () => {
     expect(parseSave(null)).toEqual({ data: defaultSave(), status: 'empty', lostCreditedRuns: false });
   });
 
+  it('drops stored unlock ids the cloud contract would reject', () => {
+    const raw = JSON.stringify({ version: SAVE_VERSION, unlocks: ['Bad Id', 'safety_pin', 'safety_pin', 7] });
+    expect(parseSave(raw).data.unlocks).toEqual(['safety_pin']);
+  });
+
   it('round-trips through SaveStore', () => {
     const storage = memStorage();
     const a = new SaveStore(storage);

@@ -212,6 +212,19 @@ describe('each Trinket', () => {
     }
   });
 
+  it('Paper Clip: scrap larger than the Bunny is pulled once its edge is within reach', () => {
+    const run = make({ trinkets: ['paper_clip'] });
+    const b = run.bunny;
+    const type = run.debris.types.findIndex((t) => !t.lockedUntilTier);
+    const size = b.radius * 2;
+    // Centre beyond reach + one Bunny radius, edge inside reach.
+    const gap = b.radius * (1 + FX.paperClipReach) + size * 0.9;
+    const d = run.debris.spawn(type, b.x + gap, b.z, new Rng(1), { size, anySize: true })!;
+    const x0 = d.x;
+    magnetSystem.update(DT, run);
+    expect(d.x).toBeLessThan(x0);
+  });
+
   it('Static Sock: Dash cooldown 20% shorter; Duct Tape: knockback resistance +0.2, both within the cap', () => {
     const plain = make();
     const sock = make({ trinkets: ['static_sock'] });
@@ -465,6 +478,9 @@ describe('Trinket sources', () => {
     expect(s.unlocks).toEqual(['safety_pin']);
     const back = createRun(new EventBus(), { seed: s.seed, characterId: s.characterId, unlocks: s.unlocks, resume: s }, { hazards: false, pickups: false, abilities: false });
     expect(back.trinketUnlocked('safety_pin')).toBe(true);
+    // createRun given only `resume` takes the unlocks from the snapshot.
+    const bare = createRun(new EventBus(), { seed: s.seed, characterId: s.characterId, resume: s }, { hazards: false, pickups: false, abilities: false });
+    expect(bare.trinketUnlocked('safety_pin')).toBe(true);
   });
 
   it('Reroll: one reroll per Run, for a Trinket pick or a Perk draft, avoiding the current offer', () => {
@@ -494,6 +510,27 @@ describe('Trinket sources', () => {
     expect(s.rerollsUsed).toBe(1);
     const back = createRun(new EventBus(), { seed: s.seed, characterId: s.characterId, modifiers: s.modifiers, resume: s }, { hazards: false, pickups: false, abilities: false });
     expect(back.rerollsLeft).toBe(0);
+  });
+
+  it('Reroll: not spent when the pool holds nothing the offer lacks', () => {
+    const all = startingPool();
+    const run = make({ modifiers: upgradeModifiers({ reroll: 1 }), trinkets: all.slice(3) });
+    const pick = run.trinketPick;
+    pick.queue();
+    const ids = pick.offer.trinkets.map((t) => t.id).sort();
+    expect(ids).toEqual(all.slice(0, 3).sort());
+    expect(pick.canReroll).toBe(false);
+    expect(pick.reroll()).toBe(false);
+    expect(run.rerollsLeft).toBe(1);
+    // One more Trinket in the pool: a reroll changes the offer and keeps three choices.
+    const more = make({ modifiers: upgradeModifiers({ reroll: 1 }), trinkets: all.slice(4) });
+    more.trinketPick.queue();
+    const before = more.trinketPick.offer.trinkets.map((t) => t.id).sort();
+    expect(more.trinketPick.canReroll).toBe(true);
+    expect(more.trinketPick.reroll()).toBe(true);
+    const after = more.trinketPick.offer.trinkets.map((t) => t.id).sort();
+    expect(after).toHaveLength(3);
+    expect(after).not.toEqual(before);
   });
 
   it('a Stash offers 3 Trinkets the Run does not have; picking one takes it', () => {
