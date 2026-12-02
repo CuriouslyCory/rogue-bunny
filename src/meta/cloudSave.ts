@@ -62,6 +62,7 @@ export function progressOf(d: SaveData, creditedRunsKnown = true): Progress {
   return {
     fluff: d.fluff,
     upgrades: { ...d.upgrades },
+    unlocks: [...d.unlocks],
     characters,
     loadouts,
     stats: { runs, wins, bestRadius, bestTier, totalFluffEarned, keepsakesEarned },
@@ -188,6 +189,7 @@ export function createCloudSave(meta: MetaProgress, account: AccountClient, opts
       // The credits this Fluff accounts for come with it (docs/adr/0003); unknown on an older copy: the device's set stays.
       meta.adoptCreditedRuns(d, p.creditedRuns, replace);
       d.upgrades = { ...p.upgrades };
+      d.unlocks = [...p.unlocks];
       // Device-only stats (feltings) survive; the synced ones come from the server.
       d.stats = { ...d.stats, ...p.stats };
       d.characters = {};

@@ -1,5 +1,5 @@
 /**
- * Cloud save for signed-in players (Vercel Node function): Fluff, Upgrade levels, each Character's
+ * Cloud save for signed-in players (Vercel Node function): Fluff, Upgrade levels, unlocks, each Character's
  * Keepsake Hoard and bosses beaten (`characters`), each Character's remembered Loadout
  * (`loadouts`), and lifetime stats.
  *
@@ -31,11 +31,12 @@ import { errorResponse, HttpError, json, readJson } from '../server/http.js';
 /** Up to 3 Characters × 50 Hoard cells fit in about 4 KB; the rest is headroom. */
 const MAX_BODY_BYTES = 16_384;
 
-const COLUMNS = 'fluff, upgrades, stats, characters, loadouts, universes, credited_runs, updated_at';
+const COLUMNS = 'fluff, upgrades, unlocks, stats, characters, loadouts, universes, credited_runs, updated_at';
 
 interface Row {
   fluff: number;
   upgrades: unknown;
+  unlocks: unknown;
   stats: unknown;
   characters: unknown;
   loadouts: unknown;
@@ -49,6 +50,7 @@ function toProgress(row: Row): { progress: Progress | null; updatedAt: string } 
   const v = validateProgress({
     fluff: row.fluff,
     upgrades: row.upgrades,
+    unlocks: row.unlocks ?? [],
     stats: row.stats,
     characters: row.characters ?? {},
     loadouts: row.loadouts ?? undefined,
@@ -89,10 +91,10 @@ async function put(request: Request): Promise<Response> {
   const total = `(player_progress.stats->>'totalFluffEarned')::bigint`;
   const runs = `(player_progress.stats->>'runs')::bigint`;
   const [stored] = await query<Row>(
-    `INSERT INTO player_progress AS player_progress (user_id, fluff, upgrades, stats, characters, loadouts, universes, credited_runs, updated_at)
-       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $8::jsonb, $7, $10::jsonb, now())
+    `INSERT INTO player_progress AS player_progress (user_id, fluff, upgrades, unlocks, stats, characters, loadouts, universes, credited_runs, updated_at)
+       VALUES ($1, $2, $3::jsonb, $12::jsonb, $4::jsonb, $5::jsonb, $8::jsonb, $7, $10::jsonb, now())
      ON CONFLICT (user_id) DO UPDATE
-       SET fluff = EXCLUDED.fluff, upgrades = EXCLUDED.upgrades,
+       SET fluff = EXCLUDED.fluff, upgrades = EXCLUDED.upgrades, unlocks = EXCLUDED.unlocks,
            stats = CASE WHEN $6::boolean
              THEN EXCLUDED.stats || jsonb_build_object('keepsakesEarned', COALESCE(player_progress.stats->'keepsakesEarned', '0'::jsonb))
              ELSE EXCLUDED.stats END,
@@ -116,6 +118,7 @@ async function put(request: Request): Promise<Response> {
       keepLoadouts,
       keepCredited ? null : JSON.stringify(p.creditedRuns),
       keepCredited,
+      JSON.stringify(p.unlocks),
     ],
   );
   if (stored) return json(200, { accepted: true, ...toProgress(stored) });

@@ -8,6 +8,7 @@
  */
 import type { DifficultyId } from '../data/difficulty';
 import { FELT_INPUT, feltCeiling, feltCost, getKeepsakeType, HOARD_STACK_MAX, MAX_RARITY, shedValue, type KeepsakeRef, type Loadout } from '../data/keepsakes';
+import { getUnlock } from '../data/unlocks';
 import { getUpgrade } from '../data/upgrades';
 import type { StatModifier } from '../entities/stats';
 import type { RunEndReason } from '../game/runStats';
@@ -28,6 +29,8 @@ declare module '../core/events' {
      */
     fluffAwarded: { runKey: string; amount: number; total: number; reason: RunEndReason; pending: boolean };
     upgradePurchased: { upgradeId: string; level: number; cost: number; fluffLeft: number };
+    /** An unlock was bought in the Shop (src/data/unlocks.ts). */
+    unlockPurchased: { unlockId: string; cost: number; fluffLeft: number };
   }
 }
 
@@ -222,6 +225,32 @@ export class MetaProgress {
   /** Stat modifiers from owned Upgrades, for game.nextRunConfig.modifiers. */
   runModifiers(): StatModifier[] {
     return upgradeModifiers(this.store.data.upgrades);
+  }
+
+  /** Unlocks bought (known ids only), for game.nextRunConfig.unlocks. */
+  get unlocks(): string[] {
+    return this.store.data.unlocks.filter((id) => getUnlock(id));
+  }
+
+  unlocked(unlockId: string): boolean {
+    return this.store.data.unlocks.includes(unlockId);
+  }
+
+  /** Buys an unlock once (src/data/unlocks.ts): `maxed` if already owned, `poor` without the Fluff. */
+  buyUnlock(unlockId: string): BuyResult {
+    const u = getUnlock(unlockId);
+    if (!u) return { ok: false, reason: 'unknown' };
+    let result: BuyResult = { ok: false, reason: 'poor' };
+    this.store.updateIf((d) => {
+      if (d.unlocks.includes(unlockId)) result = { ok: false, reason: 'maxed' };
+      else if (d.fluff >= u.cost) {
+        d.fluff -= u.cost;
+        d.unlocks.push(unlockId);
+        result = { ok: true, level: 1, cost: u.cost };
+      }
+      return result.ok;
+    });
+    return result;
   }
 
   /** Universe victories so far (the title shows "Universe N" with N = universes + 1). */

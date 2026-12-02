@@ -14,6 +14,7 @@ const memStorage = (init: Record<string, string> = {}): KeyValueStorage & { map:
 const prog = (fluff: number, totalFluffEarned: number, runs: number, upgrades: Record<string, number> = {}, universes = 0, creditedRuns: string[] = []): Progress => ({
   fluff,
   upgrades,
+  unlocks: [],
   characters: {},
   loadouts: {},
   universes,
@@ -195,12 +196,12 @@ describe('cloud save', () => {
     const s = setup(prog(200, 200, 5));
     await s.signIn('u1');
     s.server.puts.length = 0;
-    s.meta.buy('fast_feet');
-    s.meta.buy('magnetism');
+    s.meta.buyUnlock('paper_clip');
+    s.meta.buyUnlock('duct_tape');
     expect(s.server.puts).toEqual([]); // debounced
     await vi.advanceTimersByTimeAsync(150);
     expect(s.server.puts).toHaveLength(1);
-    expect(s.server.rows.get('u1')?.upgrades).toEqual({ fast_feet: 1, magnetism: 1 });
+    expect(s.server.rows.get('u1')?.unlocks).toEqual(['paper_clip', 'duct_tape']);
   });
 
   it("uploads another tab's changes merged with this tab's, not a stale copy", async () => {
@@ -222,9 +223,9 @@ describe('cloud save', () => {
     await vi.advanceTimersByTimeAsync(150);
     expect(server.rows.get('u1')).toMatchObject({ fluff: 80, upgrades: { wide_choice: 1 } });
     // Tab A's own change builds on it.
-    tabA.buy('fast_feet');
+    tabA.buyUnlock('paper_clip');
     await vi.advanceTimersByTimeAsync(150);
-    expect(server.rows.get('u1')).toMatchObject({ fluff: 40, upgrades: { wide_choice: 1, fast_feet: 1 } });
+    expect(server.rows.get('u1')).toMatchObject({ fluff: 40, upgrades: { wide_choice: 1 }, unlocks: ['paper_clip'] });
   });
 
   it("doesn't adopt a refused upload's copy over progress another tab saved meanwhile", async () => {
@@ -239,7 +240,7 @@ describe('cloud save', () => {
     await vi.runAllTimersAsync();
     server.rows.set('u1', prog(500, 500, 10)); // another device got further
     const release = server.hold();
-    tabA.buy('fast_feet');
+    tabA.buyUnlock('paper_clip');
     await vi.advanceTimersByTimeAsync(150); // the upload is in flight
     // Tab B ends a big Run before tab A has heard of it (its storage event not delivered yet).
     new MetaProgress(shared).store.update((d) => Object.assign(d, { fluff: 900, stats: prog(900, 900, 20).stats }));
@@ -254,7 +255,7 @@ describe('cloud save', () => {
     const tabA = new MetaProgress(shared);
     tabA.store.update((d) => Object.assign(d, { fluff: 200, stats: prog(200, 200, 5).stats }));
     const server = fakeServer();
-    server.rows.set('u1', prog(150, 200, 5, { magnetism: 1 })); // another device spent: same counters
+    server.rows.set('u1', { ...prog(150, 200, 5), unlocks: ['duct_tape'] }); // another device spent: same counters
     let releaseGet!: () => void;
     const getGate = new Promise<void>((r) => (releaseGet = r));
     const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -267,11 +268,11 @@ describe('cloud save', () => {
     acct.signIn('u1');
     await vi.advanceTimersByTimeAsync(0); // the download is in flight
     // Tab B buys before tab A has heard of it: a change neither counter shows.
-    expect(new MetaProgress(shared).buy('fast_feet').ok).toBe(true);
+    expect(new MetaProgress(shared).buyUnlock('paper_clip').ok).toBe(true);
     releaseGet();
     await vi.runAllTimersAsync();
-    expect(parseSave(shared.map.get(SAVE_KEY)).data.upgrades).toEqual({ fast_feet: 1 });
-    expect(server.rows.get('u1')).toMatchObject({ fluff: 160, upgrades: { fast_feet: 1 } });
+    expect(parseSave(shared.map.get(SAVE_KEY)).data.unlocks).toEqual(['paper_clip']);
+    expect(server.rows.get('u1')).toMatchObject({ fluff: 160, unlocks: ['paper_clip'] });
   });
 
   it('syncs Keepsake Hoards, and Felting / shedding upload like spending (marked dirty, no counter change)', async () => {
@@ -453,7 +454,7 @@ describe('cloud save', () => {
     s.server.signIn('u2');
     s.acct.signIn('u2');
     await vi.advanceTimersByTimeAsync(10);
-    s.meta.buy('fast_feet'); // a change while disconnected must not trigger a blind upload
+    s.meta.buyUnlock('paper_clip'); // a change while disconnected must not trigger a blind upload
     s.server.setDown(false);
     await vi.advanceTimersByTimeAsync(1100);
     expect(s.server.puts).toEqual([]);
@@ -464,14 +465,14 @@ describe('cloud save', () => {
     const s = setup(prog(500, 500, 5));
     await s.signIn('u1');
     const release = s.server.hold();
-    s.meta.buy('fast_feet');
+    s.meta.buyUnlock('paper_clip');
     await vi.advanceTimersByTimeAsync(150); // upload of "A" starts and waits
-    s.meta.buy('magnetism'); // "B" while it is in flight
+    s.meta.buyUnlock('duct_tape'); // "B" while it is in flight
     release();
     await vi.runAllTimersAsync();
-    expect(s.meta.level('fast_feet')).toBe(1);
-    expect(s.meta.level('magnetism')).toBe(1);
-    expect(s.server.rows.get('u1')?.upgrades).toEqual({ fast_feet: 1, magnetism: 1 });
+    expect(s.meta.unlocked('paper_clip')).toBe(true);
+    expect(s.meta.unlocked('duct_tape')).toBe(true);
+    expect(s.server.rows.get('u1')?.unlocks).toEqual(['paper_clip', 'duct_tape']);
     expect(s.storage.map.get(CLOUD_DIRTY_KEY)).toBe('');
   });
 
@@ -482,10 +483,10 @@ describe('cloud save', () => {
     s.server.signIn('u1');
     s.acct.signIn('u1');
     await vi.advanceTimersByTimeAsync(10); // guest upload waiting
-    s.meta.buy('fast_feet');
+    s.meta.buyUnlock('paper_clip');
     release();
     await vi.runAllTimersAsync();
-    expect(s.server.rows.get('u1')?.upgrades).toEqual({ fast_feet: 1 });
+    expect(s.server.rows.get('u1')?.unlocks).toEqual(['paper_clip']);
   });
 
   it('on a tie, uploads only if this device has unsynced changes', async () => {
@@ -507,7 +508,7 @@ describe('cloud save', () => {
     const s = setup(prog(500, 500, 5));
     await s.signIn('u1');
     s.server.setDown(true);
-    s.meta.buy('fast_feet');
+    s.meta.buyUnlock('paper_clip');
     await vi.advanceTimersByTimeAsync(150);
     expect(s.cloud.status).toBe('error');
     expect(s.storage.map.get(CLOUD_DIRTY_KEY)).toBe('u1');
@@ -517,7 +518,7 @@ describe('cloud save', () => {
     const s = setup(prog(50, 100, 3));
     await s.signIn('u1');
     s.server.signOut(); // session revoked server-side
-    s.meta.buy('fast_feet');
+    s.meta.buyUnlock('paper_clip');
     await vi.advanceTimersByTimeAsync(150);
     expect(s.acct.refresh).toHaveBeenCalled();
     const calls = (s.server.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
@@ -549,9 +550,9 @@ describe('cloud save', () => {
   it('flush reports whether the server has everything', async () => {
     const s = setup(prog(50, 100, 3));
     await s.signIn('u1');
-    s.meta.buy('fast_feet');
+    s.meta.buyUnlock('paper_clip');
     expect(await s.cloud.flush()).toBe(true);
-    expect(s.server.rows.get('u1')?.upgrades).toEqual({ fast_feet: 1 });
+    expect(s.server.rows.get('u1')?.unlocks).toEqual(['paper_clip']);
     s.server.setDown(true);
     s.meta.store.update((d) => {
       d.fluff += 5;
@@ -566,7 +567,7 @@ describe('cloud save', () => {
     s.acct.signOut();
     expect(s.cloud.status).toBe('off');
     const before = s.server.puts.length;
-    s.meta.buy('fast_feet');
+    s.meta.buyUnlock('paper_clip');
     await vi.runAllTimersAsync();
     expect(s.server.puts.length).toBe(before);
   });

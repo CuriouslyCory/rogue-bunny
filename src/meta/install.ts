@@ -44,9 +44,10 @@ export function installRoguelike(game: Game): void {
     game.nextRunConfig.characterId = last;
   }
   game.nextRunConfig.difficulty ??= meta.data.lastDifficulty;
-  // Upgrades and the Character's Loadout (repaired against its Hoard after Felting or shedding).
+  // Upgrades, unlocks and the Character's Loadout (repaired against its Hoard after Felting or shedding).
   const syncUpgrades = () => {
     game.nextRunConfig.modifiers = meta.runModifiers();
+    game.nextRunConfig.unlocks = meta.unlocks;
     game.nextRunConfig.loadout = meta.lastLoadout(game.nextRunConfig.characterId ?? DEFAULT_CHARACTER_ID);
   };
   syncUpgrades();
