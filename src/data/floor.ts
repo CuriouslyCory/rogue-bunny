@@ -175,8 +175,10 @@ export interface FloorPlan {
   readonly growth: { readonly firstMin: number; readonly bossMin: number };
   /** A Door's maximum as a multiple of its minimum (the Boss Room's Doors have none). */
   readonly windowWidth: number;
-  /** Every Room but the Boss Room is drawn from these (no template twice in a row while there are enough). */
+  /** Every Room but the start and Boss Rooms is drawn from these (no template twice in a row while there are enough). */
   readonly templates: readonly FloorTemplate[];
+  /** The start Room's template: the Bunny wakes up under the couch (docs/design.md premise), where the intro is staged. */
+  readonly startTemplate: FloorTemplate;
   /** How the middle rows' Room types are drawn. */
   readonly kinds: Readonly<Record<Exclude<RoomKind, 'boss'>, RoomKindRule>>;
   /**
@@ -253,6 +255,7 @@ export const HOUSE_FLOOR: FloorPlan = {
   // The Boss Room's Doors open from 22 cm and have no maximum; the Room before it is stocked to about 35 cm (1.6×), big enough to hurt the boss (from about 80 % of its size).
   growth: { firstMin: 3, bossMin: 22 },
   windowWidth: 1.6,
+  startTemplate: { template: 'living', name: 'Living room', width: 680, depth: 420 },
   templates: [
     { template: 'living', name: 'Living room', width: 680, depth: 420 },
     { template: 'kitchen', name: 'Kitchen', width: 660, depth: 440 },
