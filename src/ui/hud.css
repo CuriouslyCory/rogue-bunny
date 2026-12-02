@@ -76,7 +76,7 @@
   box-shadow: 0 6px 16px rgba(20, 10, 5, 0.25);
 }
 
-/* ── Floor card (Room, goal, Door window) ───────────────────── */
+/* ── Floor card (Room, mass bar, goal) ───────────────────── */
 .room-card {
   min-width: 190px;
   display: flex;
@@ -87,6 +87,77 @@
 .room-card-title {
   font-weight: 800;
   font-size: 0.95rem;
+}
+
+/* The mass bar: radius (fill), the Core (red line) and the Doors' fit window (green band). */
+.mass-bar {
+  position: relative;
+  height: 12px;
+  margin: 2px 0;
+  border-radius: 6px;
+  background: rgba(20, 12, 8, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 220, 0.12);
+}
+
+.mass-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(108, 196, 161, 0.35);
+  border-left: 2px solid var(--mint);
+  border-right: 2px solid var(--mint);
+  box-sizing: border-box;
+}
+
+.mass-fill {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 0;
+  border-radius: 4px;
+  background: #f3e6d4;
+  transition: width var(--dur-med), background var(--dur-med);
+}
+
+.mass-bar.in-window .mass-fill {
+  background: #bff3b0;
+}
+
+.mass-bar.near-core .mass-fill {
+  background: var(--danger);
+}
+
+.mass-core {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--danger);
+  box-shadow: 0 0 0 1px rgba(20, 10, 5, 0.6);
+}
+
+.mass-labels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mass-radius {
+  font-weight: 800;
+}
+
+.mass-core-label {
+  color: #ffb3a8;
+}
+
+.mass-doors {
+  color: #bff3b0;
 }
 
 .room-card-bar {
@@ -869,6 +940,10 @@
   }
   .room-card {
     min-width: 150px;
+  }
+  .mass-labels {
+    font-size: 0.7rem;
+    column-gap: 6px;
   }
   .hud-counter {
     font-size: var(--fs-md);

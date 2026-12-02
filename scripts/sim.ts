@@ -19,7 +19,7 @@
  * policy); in the Boss Room it breaks the boss by Dashing into it while it is stunned (or outgrows
  * it), then leaves through the front door, which wins the Run. It Dashes into Roombas' weak points
  * (rear and sides) once a Dash would hurt them. The summary prints one line per Character: Floors
- * cleared, deaths (with the Room type each happened in), timeouts, the map rows reached, the median
+ * cleared, deaths (with the map row and Room type each happened in, also printed per Run), timeouts, the map rows reached, the median
  * time per row, Room types visited and Ambush waves survived / broken, against the 8–12 minute House
  * target, and Lint earned, spent and left per Run. At a Lint Trader the bot buys the cheapest Perk it
  * can pay for with Lint, while any is affordable, and on leaving its Room with mass too while that
@@ -823,7 +823,7 @@ interface Validation {
 }
 const summary: Record<
   string,
-  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[]; kinds: Record<string, number>; deathKinds: Record<string, number>; waves: { survived: number; broken: number }; perks: number[]; lintEarned: number[]; lintSpent: number[]; lintLeft: number[]; bought: number[]; boughtMass: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
+  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[]; kinds: Record<string, number>; deathKinds: Record<string, number>; deathRows: Record<string, number>; waves: { survived: number; broken: number }; perks: number[]; lintEarned: number[]; lintSpent: number[]; lintLeft: number[]; bought: number[]; boughtMass: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
 > = {};
 const BOSS_IDS = AREA_ORDER.map((a) => AREA_BOSSES[a].id);
 const modifiers = upgradeModifiers(upgrades);
@@ -856,8 +856,8 @@ for (const characterId of chars) {
     wins: 0,
     deaths: 0,
     n: 0,
-    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per row and in the Boss Room (clears), rows per Floor, Rooms entered by type, deaths by Room type, Ambush waves survived / broken, Perks picked per Run. */
-    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[], kinds: {} as Record<string, number>, deathKinds: {} as Record<string, number>, waves: { survived: 0, broken: 0 }, perks: [] as number[], lintEarned: [] as number[], lintSpent: [] as number[], lintLeft: [] as number[], bought: [] as number[], boughtMass: [] as number[] },
+    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per row and in the Boss Room (clears), rows per Floor, Rooms entered by type, deaths by Room type and by map row ("row/rows"), Ambush waves survived / broken, Perks picked per Run. */
+    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[], kinds: {} as Record<string, number>, deathKinds: {} as Record<string, number>, deathRows: {} as Record<string, number>, waves: { survived: 0, broken: 0 }, perks: [] as number[], lintEarned: [] as number[], lintSpent: [] as number[], lintLeft: [] as number[], bought: [] as number[], boughtMass: [] as number[] },
     fights: {} as Record<string, number>,
     kills: {} as Record<string, number>,
     abilityUses: 0,
@@ -1101,6 +1101,8 @@ for (const characterId of chars) {
       sum.ends.push(run.time);
     }
     if (run.endReason === 'died') sum.deaths++;
+    // The map row a death happened in ("row/rows"; the last row is the Boss Room's): the design's check that deaths come late in the Floor.
+    const deathRow = run.endReason === 'died' && run.floor ? `${run.floor.row + 1}/${run.floor.rowCount}` : undefined;
     if (onFloor && !bossOnly) {
       const fl = sum.floor;
       fl.runs++;
@@ -1109,6 +1111,7 @@ for (const characterId of chars) {
         fl.died++;
         const k = route[route.length - 1]!;
         fl.deathKinds[k] = (fl.deathKinds[k] ?? 0) + 1;
+        if (deathRow) fl.deathRows[deathRow] = (fl.deathRows[deathRow] ?? 0) + 1;
       } else fl.timeout++;
       for (const k of route) fl.kinds[k] = (fl.kinds[k] ?? 0) + 1;
       fl.perks.push(perksPicked);
@@ -1128,7 +1131,7 @@ for (const characterId of chars) {
     if (quiet) continue;
     const tiers = TIERS.map((t) => `${t.name} ${fmt(run.tierTimes[t.index])}`).join(' | ');
     console.log(
-      `${characterId} seed=${seed} end=${run.endReason ?? 'timeout'}@${fmt(run.time)} r=${formatLength(run.bunny.realRadius)} hits=${hits} absorbed=${run.debrisAbsorbed}+${run.hazardsAbsorbed}h debris=${run.debris.count} starved=${bot.starved.toFixed(0)}s fluff=${fluff} sim=${(ms / 1000).toFixed(1)}s\n  ${tiers}\n  supply (r / reachable absorbables in view): ${supply.join(' ')}`,
+      `${characterId} seed=${seed} end=${run.endReason ?? 'timeout'}@${fmt(run.time)}${deathRow ? ` in row ${deathRow} (${route[route.length - 1]})` : ''} r=${formatLength(run.bunny.realRadius)} hits=${hits} absorbed=${run.debrisAbsorbed}+${run.hazardsAbsorbed}h debris=${run.debris.count} starved=${bot.starved.toFixed(0)}s fluff=${fluff} sim=${(ms / 1000).toFixed(1)}s\n  ${tiers}\n  supply (r / reachable absorbables in view): ${supply.join(' ')}`,
     );
     if (log.length) console.log(`  ${log.join('\n  ')}`);
   }
@@ -1151,7 +1154,8 @@ for (const [id, s] of Object.entries(summary)) {
     if (verdict === 'FAIL') floorFailed = true;
     const shapes = [4, 5].map((n) => `${n} rows ×${fl.rows.filter((r) => r === n).length}`).join(', ');
     const deaths = Object.entries(fl.deathKinds).map(([k, n]) => `${k} ${n}`).join(', ');
-    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}${deaths ? ` (in ${deaths})` : ''}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per row, then the Boss Room (median) ${rooms}`);
+    const deathRows = Object.entries(fl.deathRows).sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => `${k} ×${n}`).join(', ');
+    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}${deaths ? ` (in ${deaths}; rows ${deathRows})` : ''}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per row, then the Boss Room (median) ${rooms}`);
     const target = med(fl.cleared);
     const vs = target === undefined ? '' : target < HOUSE_TARGET_MIN * 60 ? 'under' : target > HOUSE_TARGET_MAX * 60 ? 'over' : 'within';
     const kinds = (['feeding', 'ambush', 'trader', 'stash', 'boss'] as const).map((k) => `${k} ${fl.kinds[k] ?? 0}`).join(', ');
