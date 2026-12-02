@@ -218,16 +218,30 @@ export interface FloorPlan {
 export const FLOOR_CLEAR_BANDS: Readonly<Record<DifficultyId, number>> = { casual: 0.8, arcade: 0.65, hardcore: 0.5 };
 
 /**
- * `pnpm sim --parity`, the boss parity check (docs/design.md, "Bosses": the pure break and outgrow
- * paths stay about equally hard). Per Character, a break-only and a grow-only bot each fight the
- * House boss from the Boss Room's usual arrival size, once per seed (`seeds`: s1 … sN unless the
- * command names its own); a fight still going after `fightSeconds` is a loss. The two policies'
- * average fight time (over wins) and win rate must each be within `band` of the other's: the
- * smaller at least (1 − band) × the larger, or the sim exits non-zero. Starting values: the band is
- * the loose end of the design's 10–20 % while the bot is the only player, and fewer than about 20
- * seeds swing by more than the band between nearly identical tunings.
+ * `pnpm sim --parity` / `pnpm sim:parity`, the boss parity gate (docs/design.md, "Bosses": the pure
+ * break and outgrow paths stay about equally hard). Per Character, a break-only and a grow-only bot
+ * each fight the House boss from the Boss Room's usual arrival size, once per seed s1 … s`seeds`
+ * (paired: the same start for both); a fight still going after `fightSeconds` is a loss, and a loss
+ * counts as `fightSeconds` in the time statistic. The gate passes when:
+ *   - time (in a pass with `time`): the geometric mean of the per-seed ratios t_break / t_grow lies
+ *     in `timeRatio` (compared unrounded);
+ *   - win rate (every pass): the two policies' win rates are within `winGap` (a share: 0.1 = 10
+ *     points) of each other and each is at least `minWin`.
+ * `passes`: the Difficulties it runs at. A smaller seed list prints "partial sample" and its verdict
+ * does not fail the sim. Starting values: 60 seeds, because the fight times have long tails and
+ * 20-seed means swung by more than the band between seed sets.
  */
-export const BOSS_PARITY = { band: 0.2, fightSeconds: 300, seeds: 20 } as const;
+export const BOSS_PARITY = {
+  seeds: 60,
+  fightSeconds: 300,
+  timeRatio: [0.8, 1.25] as readonly [number, number],
+  winGap: 0.1,
+  minWin: 0.8,
+  passes: [
+    { difficulty: 'casual', time: true },
+    { difficulty: 'hardcore', time: false },
+  ] as ReadonlyArray<{ readonly difficulty: DifficultyId; readonly time: boolean }>,
+} as const;
 
 /** The House: 7–9 Rooms in 4–5 rows from the House's room templates, the whole House as the Boss Room. */
 export const HOUSE_FLOOR: FloorPlan = {

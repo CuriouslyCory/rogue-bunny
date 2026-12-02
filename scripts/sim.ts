@@ -48,21 +48,22 @@
  * when a Hazard it can swallow (down to its last pip) is close, or when enough absorbable Debris
  * lies around it (--amass=boss: boss lanes
  * only); it lets go early when a vacuum cone is about to catch it (suction pulls harder while
- * channelling). Zap discharges at the nearest Hazard in range once the Static meter is full (2 Dashes of damage and a stun). --no-ability plays without Abilities (for comparison).
+ * channelling). Zap discharges at the nearest Hazard in range once the Static meter is full (2 Dashes of damage and a stun; a boss is only stunned). --no-ability plays without Abilities (for comparison).
  * The summary also counts boss fights and boss kills per Character. --boss plays only the house
  * boss fight: the Run starts just past the Robo-Vac's arrival size (fresh Bunny, four random
  * Perks) and stops when the Robo-Vac 9000 is beaten, so `wins` there is the boss win rate.
  *
- * Boss parity (docs/design.md, "Bosses"; BOSS_PARITY in src/data/floor.ts): --parity plays, per
- * Character and seed (s1 … s20 unless seeds are given), the House boss fight twice from the Boss
- * Room's arrival size (as --boss), once with a break-only bot (it eats only until a Dash hurts the
- * boss, then only any-size Debris; the boss cannot be absorbed) and once with a grow-only bot (it
- * eats until it can absorb the boss, keeps a narrower berth, heads away along the floor when the
- * boss closes in, never Dashes it, Amasses in its lane or Discharges at it; damage a dodge deals is
- * undone and counted as stray hits). It prints each policy's average fight time (arrival → fall,
- * wins only) and win rate per Character and exits non-zero when either pair differs by more than
- * the band. --policy=break|grow gives the main bot one of these policies (with --boss, to read a
- * single fight's log).
+ * Boss parity gate (docs/design.md, "Bosses"; BOSS_PARITY in src/data/floor.ts): --parity
+ * (`pnpm sim:parity`) plays, per Character and seed (s1 … s60 unless seeds are given), the House
+ * boss fight twice from the Boss Room's arrival size (as --boss), once with a break-only bot (it eats
+ * only until a Dash hurts the boss, then only any-size Debris; the boss cannot be absorbed) and once
+ * with a grow-only bot (it eats until it can absorb the boss, keeps a narrower berth, heads away
+ * along the floor when the boss closes in, never Dashes it, and uses an Ability on it only when that
+ * deals no damage: the Decoy and Discharge yes, Amass in its charge lane no; damage a dodge deals is
+ * undone and counted as stray hits). It runs a Casual pass (time ratio and win rates) and a
+ * Hardcore pass (win rates; time printed), or only the pass --difficulty names, and exits non-zero
+ * when the full sample fails either (see the gate below). --policy=break|grow gives the main bot
+ * one of these policies (with --boss, to read a single fight's log).
  *
  * Keepsakes: --loadout=<type>:<rarity>,<type>:<rarity> tucks those Keepsakes in for the Character
  * they belong to (the other Characters play without); --loadout=max gives every Character its
@@ -111,7 +112,7 @@ import { inCone, UprightVacuum as UprightVacuumClass, type UprightVacuum } from 
 import { Broom as BroomClass, type Broom } from '../src/hazards/broom';
 import { inBeam, Pulsar } from '../src/hazards/pulsar';
 import { SagittariusA } from '../src/hazards/sagittariusA';
-import { getDifficulty } from '../src/data/difficulty';
+import { getDifficulty, type DifficultyId } from '../src/data/difficulty';
 import { AREA_BOSSES, bossAbsorbRadius, bossArrivalRadius, BROOM, tierValue } from '../src/data/hazards';
 import { getHazardDirector } from '../src/game/assembly';
 import { getKeepsakeType, isLoadoutFor, MAX_RARITY, rarityFromId, type KeepsakeRef, type KeepsakeTypeId, type Loadout } from '../src/data/keepsakes';
@@ -237,7 +238,7 @@ const validate = args.includes('--validate') && !bossOnly && !startArea;
 /** --policy=break|grow: how the bot fights a boss with a health pool (BossPolicy; default 'mixed'), e.g. with --boss to read single fights. */
 const mainPolicy: BossPolicy = opt('policy') === 'break' || opt('policy') === 'grow' ? (opt('policy') as BossPolicy) : 'mixed';
 /**
- * --parity: the boss parity check instead of Floor Runs (BOSS_PARITY: s1 … s20 unless seeds are
+ * --parity: the boss parity gate instead of Floor Runs (BOSS_PARITY: s1 … s60 unless seeds are
  * given), with the House's boss and nothing that changes the fight's start or its stakes.
  */
 const parityOnly = args.includes('--parity');
@@ -289,6 +290,8 @@ class Planner {
   private dist = new Int32Array(0);
   private parent = new Int32Array(0);
   private builtFor = -1;
+  /** The static-collision radius it was built for (smaller while the Bunny is cut off in a pocket, src/systems/pocket.ts). */
+  private builtStatic = -1;
   private builtAt = -1;
   /** Cells the last flood reached (1: the Bunny is boxed in on the grid, e.g. shrunk among Debris now too big to roll over). */
   reached = 0;
@@ -298,9 +301,12 @@ class Planner {
   /** Rebuilds occupancy when the Bunny has grown noticeably (or every few seconds for Debris). */
   ensure(): void {
     const r = this.run.bunny.radius;
+    // Walls and furniture block a Bunny of its static-collision radius (the game's squeeze rule for pockets).
+    const sr = this.run.bunny.staticRadius;
     const house = this.run.house;
-    if (this.builtLayout === house && this.builtFor > 0 && r < this.builtFor * 1.08 && r > this.builtFor * 0.92 && this.run.time - this.builtAt < 4) return;
+    if (this.builtLayout === house && this.builtFor > 0 && r < this.builtFor * 1.08 && r > this.builtFor * 0.92 && sr === this.builtStatic && this.run.time - this.builtAt < 4) return;
     this.builtFor = r;
+    this.builtStatic = sr;
     this.builtAt = this.run.time;
     this.builtLayout = house;
     const bd = house.bounds;
@@ -333,9 +339,9 @@ class Planner {
       for (let row = r0; row <= r1; row++) for (let c = c0; c <= c1; c++) this.blocked[row * this.cols + c] = 1;
     };
     for (const o of house.obstacles) {
-      if (passesUnder(r, o)) continue;
+      if (passesUnder(sr, o)) continue;
       // A big Bunny squeezes through doorways (see wallRadiusAt).
-      pad = o.kind === 'wall' ? Math.min(r * 0.95, 36) : r * 0.95;
+      pad = o.kind === 'wall' ? Math.min(sr * 0.95, 36) : sr * 0.95;
       mark(o.rect.minX, o.rect.minZ, o.rect.maxX, o.rect.maxZ);
     }
     pad = r * 0.95;
@@ -347,7 +353,7 @@ class Planner {
       mark(d.x - s, d.z - s, d.x + s, d.z + s);
     });
     // Keep the outer rim blocked (bounds clamp).
-    const rim = Math.ceil(r / this.cell);
+    const rim = Math.ceil(sr / this.cell);
     const side = this.lapW ? -1 : rim;
     for (let row = 0; row < this.rows; row++) for (let c = 0; c < this.cols; c++) if (row < rim || c < side || row >= this.rows - rim || c >= this.cols - side) this.blocked[row * this.cols + c] = 1;
   }
@@ -475,7 +481,8 @@ class Planner {
  * 'mixed' (the default: Dash it while stunned, eat whatever is best meanwhile, absorb it if it grows
  * that big), 'break' (break it only: eat until a Dash hurts it, then only any-size Debris, Tufts and
  * scrap, and never absorb it) or 'grow' (outgrow it only: eat until it can be absorbed, never Dash
- * it, Amass into its charge lane or Discharge at it).
+ * it, and use an Ability on it only when that deals it no damage: Lint's Decoy and Zap's Discharge
+ * (stun only, `bossDashes` 0) yes, Tumble's Amass in its charge lane no, since the crash deals a Dash).
  */
 type BossPolicy = 'mixed' | 'break' | 'grow';
 
@@ -936,9 +943,11 @@ class Bot implements InputSource {
     if (sys.data.id === 'amass') {
       const ctl = sys.controller as AmassAbility;
       const crossed = bosses.some((b) => (b.state === 'telegraph' || b.state === 'charge') && this.laneCrosses(b));
-      // Outgrowing the boss: no Amass in its charge lane (the crash deals a Dash of damage), and let go if one crosses.
-      const lane = this.policy !== 'grow' && crossed;
-      const dodge = this.policy === 'grow' && crossed;
+      // Outgrowing the boss: no Amass in its charge lane while the crash deals damage (bossCrashDashes,
+      // 1 Dash), and let go if one crosses. A pure policy may use what deals the boss no damage.
+      const crashHurts = sys.params.amass.bossCrashDashes > 0;
+      const lane = crossed && (this.policy !== 'grow' || !crashHurts);
+      const dodge = this.policy === 'grow' && crossed && crashHurts;
       // Breaking the boss: once a Dash hurts it, no gravity wells for Debris (growth is the other path).
       const breakOnly = this.policy === 'break' && bosses.some((b) => b.health && healthDashes(bunny.radius, b.health) !== null);
       const feed = amassPolicy === 'feed' && !dodge && !breakOnly && (this.swallowNear() || this.debrisRich());
@@ -953,8 +962,10 @@ class Bot implements InputSource {
       return { ability: go, abilityHeld: go };
     }
     const ctl = sys.controller as DischargeAbility;
-    // Outgrowing the boss: no Discharge at it (2 Dashes of damage).
-    return { ability: ctl.ready && ctl.target !== null && !(this.policy === 'grow' && ctl.target.def.boss), abilityHeld: false };
+    // Outgrowing the boss: no Discharge at it while it deals damage (bossDashes). At 0 it only stuns
+    // a boss, a defensive tool the grow-only bot uses like the break-only one.
+    const hurtsBoss = sys.params.discharge.bossDashes > 0;
+    return { ability: ctl.ready && ctl.target !== null && !(this.policy === 'grow' && ctl.target.def.boss && hurtsBoss), abilityHeld: false };
   }
 
   sample(): InputState {
@@ -1498,26 +1509,31 @@ if (floorFailed) {
 
 /** One boss fight of the parity check. */
 interface BossFight {
-  /** The boss fell, and how; seconds from its arrival to its fall (or to the death or the time limit). */
+  seed: string;
+  /** The boss fell (by the policy's own path; a fall by the other path throws). */
   won: boolean;
-  how?: BossWinPath;
+  /** Seconds from the boss's arrival to its fall, or to the death or the time limit. */
   seconds: number;
   died: boolean;
   /** Grow-only: Dashes (or Abilities) that still damaged the boss (a dodge that ran into its rear), undone at once. */
   strayHits: number;
+  /** Seconds the Bunny spent cut off in a pocket (the squeeze rule, src/systems/pocket.ts). */
+  squeezed: number;
 }
 
 /**
  * The boss parity check's fight: a House Run straight into the Boss Room (`enterBossRoom`, as
  * --boss), Perk drafts picked at random and the first Trinket offered (as the Floor Runs), the bot
  * fighting by `policy` until the boss falls, the Bunny dies or BOSS_PARITY.fightSeconds pass after
- * the boss arrives. Each path is kept pure: in a break-only fight the boss cannot be absorbed (the
- * bot still rolls over Debris on its way), and in a grow-only fight any damage a dodge happens to
- * deal it is undone at once (and counted).
+ * the boss arrives. Both policies start from the same state for a seed (the Run, the Room and the
+ * Perk draws are seeded alike). Each path is kept pure: in a break-only fight the boss cannot be
+ * absorbed (the bot still rolls over Debris on its way), and in a grow-only fight any damage a dodge
+ * happens to deal it is undone at once (and counted). A fall by the other path is a fault in this
+ * harness, so it throws.
  */
-function bossFight(characterId: string, seed: string, policy: BossPolicy): BossFight {
+function bossFight(characterId: string, seed: string, policy: 'break' | 'grow', fightDifficulty: DifficultyId): BossFight {
   const events = new EventBus();
-  const run = createRun(events, { seed, characterId, difficulty, modifiers, unlocks, perks: fixedPerks, trinkets: fixedTrinkets, loadout: loadoutFor(characterId) }, { hazards: true, pickups: true, abilities: withAbility });
+  const run = createRun(events, { seed, characterId, difficulty: fightDifficulty, modifiers, unlocks, perks: fixedPerks, trinkets: fixedTrinkets, loadout: loadoutFor(characterId) }, { hazards: true, pickups: true, abilities: withAbility });
   const perkRng = new Rng(`${seed}:perks`);
   const pick = () => {
     while (run.perkDraft.active) {
@@ -1534,6 +1550,7 @@ function bossFight(characterId: string, seed: string, policy: BossPolicy): BossF
   let arrived = -1;
   let fell: { how: BossWinPath; at: number } | null = null;
   let strayHits = 0;
+  let squeezed = 0;
   let boss: Hazard | undefined;
   events.on('bossSpawned', (e) => {
     arrived = run.time;
@@ -1551,44 +1568,119 @@ function bossFight(characterId: string, seed: string, policy: BossPolicy): BossF
   while (!run.ended && !fell && (arrived < 0 ? run.time - entered < 60 : run.time - arrived < BOSS_PARITY.fightSeconds)) {
     run.update(dt);
     if (policy === 'grow' && boss?.health && !boss.dead) boss.health.damage = 0;
+    if (run.bunny.pocketRadius !== null) squeezed += dt;
   }
   const end = fell as { how: BossWinPath; at: number } | null;
+  if (end && end.how !== (policy === 'break' ? 'broken' : 'absorbed')) {
+    throw new Error(`Boss parity harness error: ${characterId} ${seed} ${fightDifficulty}: the ${policy}-only fight ended with the boss ${end.how}.`);
+  }
   const from = arrived < 0 ? entered : arrived;
-  return { won: !!end, how: end?.how, seconds: (end?.at ?? run.time) - from, died: run.endReason === 'died', strayHits };
+  return { seed, won: !!end, seconds: (end?.at ?? run.time) - from, died: run.endReason === 'died', strayHits, squeezed };
+}
+
+/** One policy's fights for one Character and pass, summed up. */
+interface PolicySummary {
+  fights: BossFight[];
+  winRate: number;
+  /** Arithmetic mean and median over every fight, a loss counted as BOSS_PARITY.fightSeconds. */
+  mean: number;
+  median: number;
+  /** 90th percentile of the winning fights' times (undefined without a win). */
+  p90Win: number | undefined;
+  died: number;
+  timedOut: number;
+  stray: number;
+  /** Fights with time cut off in a pocket, and the seconds in all. */
+  squeezedFights: number;
+  squeezed: number;
+}
+
+/** A fight's time for the time statistic: a loss (death or time limit) counts as the whole limit, so losing a slow fight never looks fast. */
+const fightTime = (f: BossFight) => (f.won ? f.seconds : BOSS_PARITY.fightSeconds);
+const quantile = (xs: number[], q: number) => {
+  const s = [...xs].sort((a, b) => a - b);
+  if (!s.length) return undefined;
+  const at = (s.length - 1) * q;
+  const lo = Math.floor(at);
+  return s[lo]! + (s[Math.min(s.length - 1, lo + 1)]! - s[lo]!) * (at - lo);
+};
+/** Geometric mean of the per-seed paired ratios t_break / t_grow: exp(mean(ln t_b − ln t_g)). */
+const pairedRatio = (b: BossFight[], g: BossFight[]) => Math.exp(b.reduce((a, f, i) => a + Math.log(fightTime(f)) - Math.log(fightTime(g[i]!)), 0) / Math.max(1, b.length));
+
+function summarize(fights: BossFight[]): PolicySummary {
+  const times = fights.map(fightTime);
+  const wins = fights.filter((f) => f.won);
+  const died = fights.filter((f) => f.died).length;
+  return {
+    fights,
+    winRate: wins.length / fights.length,
+    mean: times.reduce((a, t) => a + t, 0) / times.length,
+    median: quantile(times, 0.5)!,
+    p90Win: quantile(wins.map((f) => f.seconds), 0.9),
+    died,
+    timedOut: fights.length - wins.length - died,
+    stray: fights.reduce((a, f) => a + f.strayHits, 0),
+    squeezedFights: fights.filter((f) => f.squeezed > 0).length,
+    squeezed: fights.reduce((a, f) => a + f.squeezed, 0),
+  };
 }
 
 /**
- * The boss parity check (docs/design.md, "Bosses"; BOSS_PARITY): per Character, every seed fought
- * once by a break-only and once by a grow-only bot. Prints each policy's average fight time (wins)
- * and win rate, and how close the two are; fails the sim when either pair is out of the band.
+ * The boss parity gate (docs/design.md, "Bosses"; BOSS_PARITY): per Character and pass (Casual,
+ * Hardcore), every seed fought once break-only and once grow-only from the same start.
+ *   - Time (Casual): the geometric mean of the per-seed ratios t_break / t_grow (a loss counts as the
+ *     whole limit) must lie in BOSS_PARITY.timeRatio.
+ *   - Win rate (both passes): the two policies' win rates within BOSS_PARITY.winGap of each other, and
+ *     each at least BOSS_PARITY.minWin.
+ * Only the full sample (s1 … s{BOSS_PARITY.seeds}) gives a verdict; a smaller or other seed list
+ * prints "partial sample" and its verdict does not fail the sim. Also printed: arithmetic means and
+ * medians, the 90th percentile of winning fights, deaths and time-outs, each 20-seed block's ratio
+ * and the seeds with the most lopsided ratios (layouts that favour one path), and each policy's
+ * slowest seeds (for play-testing).
  */
 let parityFailed = false;
 if (parity && chars.length) {
   const pct = (x: number) => `${Math.round(x * 100)}%`;
-  const close = (a: number, b: number) => (Math.max(a, b) > 0 ? Math.min(a, b) / Math.max(a, b) : 1);
-  const floorBand = 1 - BOSS_PARITY.band;
-  console.log(`\nBoss parity, ${difficulty}${withAbility ? '' : ', no Abilities'}: break-only vs grow-only from the Boss Room's arrival size, ${paritySeeds.length} seeds, ${BOSS_PARITY.fightSeconds} s limit (pass: average fight time and win rate each ≥ ${pct(floorBand)} of the other's)`);
-  for (const characterId of chars) {
-    const t0 = performance.now();
-    const rows = (['break', 'grow'] as const).map((policy) => {
-      const fights = paritySeeds.map((seed) => bossFight(characterId, seed, policy));
-      const wins = fights.filter((f) => f.won);
-      const mean = wins.length ? wins.reduce((a, f) => a + f.seconds, 0) / wins.length : undefined;
-      const offPath = wins.filter((f) => f.how !== (policy === 'break' ? 'broken' : 'absorbed')).length;
-      const stray = fights.reduce((a, f) => a + f.strayHits, 0);
-      const died = fights.filter((f) => f.died).length;
-      const text = `${policy} ${fmt(mean)} avg, ${wins.length}/${fights.length} wins (died ${died}, timed out ${fights.length - wins.length - died}${offPath ? `, ${offPath} by the other path` : ''}${stray ? `, ${stray} stray hits` : ''})`;
-      return { mean, rate: wins.length / fights.length, text };
-    });
-    const [b, g] = rows as [(typeof rows)[0], (typeof rows)[0]];
-    const time = b.mean !== undefined && g.mean !== undefined ? close(b.mean, g.mean) : 0;
-    const rate = close(b.rate, g.rate);
-    const ok = time >= floorBand && rate >= floorBand;
-    if (!ok) parityFailed = true;
-    console.log(`  ${characterId.padEnd(7)} ${ok ? 'PASS' : 'FAIL'}: ${b.text} · ${g.text} · time ${pct(time)}, win rate ${pct(rate)}  (${((performance.now() - t0) / 1000).toFixed(1)}s)`);
+  const [lo, hi] = BOSS_PARITY.timeRatio;
+  const full = paritySeeds.length === BOSS_PARITY.seeds && paritySeeds.every((s, i) => s === `s${i + 1}`);
+  const range = (seeds: readonly string[]) => (seeds.length > 1 ? `${seeds[0]}–${seeds[seeds.length - 1]}` : (seeds[0] ?? ''));
+  // Both passes, unless --difficulty names one.
+  const passes = opt('difficulty') ? [{ difficulty, time: difficulty !== 'hardcore' }] : BOSS_PARITY.passes;
+  for (const pass of passes) {
+    console.log(
+      `\nBoss parity, ${pass.difficulty}${withAbility ? '' : ', no Abilities'}: break-only vs grow-only from the Boss Room's arrival size, ${paritySeeds.length} seeds (${range(paritySeeds)}), ${BOSS_PARITY.fightSeconds} s limit, a loss counted as the limit.` +
+        `\n  Pass: ${pass.time ? `time ratio (geometric mean of the per-seed t_break / t_grow) in [${lo}, ${hi}]; ` : 'time printed only; '}win rates within ${Math.round(BOSS_PARITY.winGap * 100)} points, each ≥ ${pct(BOSS_PARITY.minWin)}.` +
+        (full ? '' : `\n  Partial sample: the verdict needs s1–s${BOSS_PARITY.seeds} and is informational here.`),
+    );
+    for (const characterId of chars) {
+      const t0 = performance.now();
+      const [b, g] = (['break', 'grow'] as const).map((policy) => summarize(paritySeeds.map((seed) => bossFight(characterId, seed, policy, pass.difficulty)))) as [PolicySummary, PolicySummary];
+      const ratio = pairedRatio(b.fights, g.fights);
+      const timeOk = !pass.time || (ratio >= lo && ratio <= hi);
+      const gap = Math.abs(b.winRate - g.winRate);
+      const winOk = gap <= BOSS_PARITY.winGap + 1e-9 && b.winRate >= BOSS_PARITY.minWin && g.winRate >= BOSS_PARITY.minWin;
+      const ok = timeOk && winOk;
+      if (!ok && full) parityFailed = true;
+      const verdict = full ? (ok ? 'PASS' : 'FAIL') : ok ? 'pass (partial sample)' : 'fail (partial sample)';
+      const wins = (s: PolicySummary) => `${s.fights.filter((f) => f.won).length}/${s.fights.length}`;
+      console.log(`  ${characterId.padEnd(7)} ${verdict}: time ratio ${ratio.toFixed(3)}${pass.time ? (timeOk ? '' : ' (out of band)') : ' (info)'} · wins break ${wins(b)}, grow ${wins(g)} (gap ${Math.round(gap * 100)} points${winOk ? '' : ', out of band'})  (${((performance.now() - t0) / 1000).toFixed(1)}s)`);
+      for (const [name, s] of [['break', b], ['grow', g]] as const) {
+        const slow = [...s.fights].sort((x, y) => fightTime(y) - fightTime(x)).slice(0, 3).map((f) => `${f.seed} ${f.won ? fmt(f.seconds) : f.died ? 'died' : 'timed out'}`);
+        console.log(`          ${name.padEnd(5)} mean ${fmt(s.mean)}, median ${fmt(s.median)}, p90 win ${fmt(s.p90Win)}, died ${s.died}, timed out ${s.timedOut}${s.stray ? `, ${s.stray} stray hits` : ''}${s.squeezedFights ? `, squeezed in ${s.squeezedFights} (${Math.round(s.squeezed)} s)` : ''}; slowest ${slow.join(', ')}`);
+      }
+      const blocks: string[] = [];
+      for (let i = 0; i < paritySeeds.length; i += 20) blocks.push(`${range(paritySeeds.slice(i, i + 20))} ${pairedRatio(b.fights.slice(i, i + 20), g.fights.slice(i, i + 20)).toFixed(2)}`);
+      if (blocks.length > 1) console.log(`          blocks (info): ${blocks.join(', ')}`);
+      const worst = b.fights
+        .map((f, i) => ({ seed: f.seed, tb: fightTime(f), tg: fightTime(g.fights[i]!) }))
+        .sort((x, y) => Math.abs(Math.log(y.tb / y.tg)) - Math.abs(Math.log(x.tb / x.tg)))
+        .slice(0, 5)
+        .map((w) => `${w.seed} ${(w.tb / w.tg).toFixed(2)} (${fmt(w.tb)} / ${fmt(w.tg)})`);
+      console.log(`          most lopsided seeds (t_break / t_grow): ${worst.join(', ')}`);
+    }
   }
   if (parityFailed) {
-    console.log(`\nBoss parity FAIL: a Character's break-only and grow-only fights differ by more than ${pct(BOSS_PARITY.band)} in average fight time or win rate.`);
+    console.log(`\nBoss parity FAIL: a Character's time ratio left [${lo}, ${hi}] or its win rates differ by more than ${pct(BOSS_PARITY.winGap)} points or fell below ${pct(BOSS_PARITY.minWin)}.`);
     process.exitCode = 1;
-  }
+  } else if (full) console.log('\nBoss parity PASS.');
 }

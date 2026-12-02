@@ -153,7 +153,7 @@ A boss follows the same health rule at toughness 3.5: four Dashes into its weak 
 - **Break it**: run its health out.
 - **Outgrow it**: absorb it at its absorb size, possible because the Boss Room has no maximum.
 
-The paths overlap, because every bit of growth also makes each Dash hit harder, so most fights will mix them. The pure versions should be about equally hard: `pnpm sim --parity` runs each Character with a break-only and a grow-only policy, and the average fight time and win rate of one must stay within 20 % of the other's (`BOSS_PARITY`). Toughness, the boss's absorb size and the Boss Room's Debris are the levers. With the Boss Room opened up, toughness 3.5, absorb size 33 cm and 1200 scattered Debris pass at 20 seeds (s1–s20 and s21–s40).
+The paths overlap, because every bit of growth also makes each Dash hit harder, so most fights will mix them. The pure versions should be about equally hard: `pnpm sim:parity` (`pnpm sim --parity`) fights each Character's boss once break-only and once grow-only per seed, from the same start, on seeds s1–s60 (`BOSS_PARITY`). The **typical fight time** (the geometric mean of the paired per-seed ratios t_break / t_grow over the 60 seeds, a lost fight counted as the 300 s limit) must lie between 0.8 and 1.25 at Casual. At Casual and at Hardcore the two **win rates** must be within 10 points of each other, and each path must win at least 80 % of its fights. A pure policy may use an Ability on the boss that deals it no damage (Lint's Decoy, Zap's Discharge), not one that does (Tumble's Amass crash). Toughness, the boss's absorb size and the Boss Room's Debris are the global levers; a Character that alone fails is tuned only through its own Ability's effect on bosses. With the Boss Room opened up, toughness 3.5, absorb size 33 cm and 1200 scattered Debris pass for all three Characters.
 
 The House boss is HOMEBASE fighting through the Robo-Vac 9000; breaking or absorbing it unplugs the hub.
 
@@ -300,7 +300,7 @@ The inherited Continent has no place in this arc yet. Inherited bosses past the 
 - HOMEBASE boss with both win paths.
 - 8 Trinkets over 4 tags (Sharp, Magnetic, Charged, Sticky), set bonuses, and a reworked House Perk pool.
 - Fusing at the end of the Run, shared Keepsakes in the Loadout, Stitching and the recipe book.
-- A route-choosing policy for the sim bot, and a sim check that the boss's two win paths stay within 10–20 % of each other.
+- A route-choosing policy for the sim bot, and a sim gate that the boss's two win paths stay about equally hard (`pnpm sim:parity`, see Bosses).
 
 **How we'll know it works:**
 
