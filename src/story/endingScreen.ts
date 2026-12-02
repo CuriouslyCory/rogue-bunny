@@ -64,7 +64,7 @@ export function registerEndingScreen(): void {
         result = null;
         close();
         game.input.sample(); // drop a Dash queued by the Space that skipped
-        if (r) game.go('results', r);
+        if (r) game.go(game.resultsScreen(r), r);
       };
       const skippable = (): boolean => cards.index >= 0 && canSkipEnding(cards.index + offset);
       const trySkip = (): void => {

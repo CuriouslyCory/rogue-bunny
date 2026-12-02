@@ -14,7 +14,8 @@ import { TUNING } from '../data/tuning';
 import { CORE, HIT } from '../data/massHealth';
 import { coreRadius, roomCore } from '../hazards/health';
 import { Tufts } from '../hazards/shed';
-import { isLoadoutFor, LOADOUT_SLOTS, type KeepsakeRef, type Loadout } from '../data/keepsakes';
+import { copyRef, isLoadoutFor, LOADOUT_SLOTS, type KeepsakeRef, type Loadout } from '../data/keepsakes';
+import { loadoutRules } from '../data/sharedKeepsakes';
 import { tierForRadius } from '../data/tiers';
 import { Bunny } from '../entities/bunny';
 import { DebrisField, type Debris } from '../entities/debris';
@@ -249,6 +250,8 @@ export class Run {
   /** Which Areas are cleared and when each was entered (`areaProgress`; changed only through `changeAreas`). */
   private readonly areaState = new AreaProgress();
   private readonly tucked: KeepsakeRef[];
+  /** Trinket rules the Loadout's shared Keepsakes carry (`hasTrinketRule`). */
+  private keepsakeRules: ReadonlySet<string> = new Set();
   private perks = new Map<string, number>();
   /** Trinket ids in the order taken (each at most once). */
   private trinketList: string[] = [];
@@ -264,7 +267,8 @@ export class Run {
     this.unlocks = new Set((config.resume?.unlocks ?? config.unlocks ?? []).filter((id) => getUnlock(id)));
     this.runKey = config.resume ? config.resume.runKey || legacyRunKey(config.resume) : newRunKey();
     this.difficulty = getDifficulty(config.difficulty);
-    this.tucked = config.loadout && isLoadoutFor(config.characterId, config.loadout) ? config.loadout.map((k) => ({ ...k })) : [];
+    this.tucked = config.loadout && isLoadoutFor(config.characterId, config.loadout) ? config.loadout.map(copyRef) : [];
+    this.keepsakeRules = loadoutRules(this.tucked);
     if (!config.area || config.area === 'house') this.floor = new Floor(generateFloorGraph(config.seed));
     this.house = this.floor ? this.roomLayout(0) : generateHouse(config.seed);
 
@@ -795,6 +799,11 @@ export class Run {
     return this.trinketList.includes(id);
   }
 
+  /** True if the Run holds Trinket `id` or a Keepsake in its Loadout carries that Trinket's rule (src/data/sharedKeepsakes.ts). */
+  hasTrinketRule(id: string): boolean {
+    return this.trinketList.includes(id) || this.keepsakeRules.has(id);
+  }
+
   /** How many of the Run's Trinkets carry `tag`. */
   tagCount(tag: TrinketTag): number {
     let n = 0;
@@ -1021,6 +1030,8 @@ export class Run {
       areas: this.areaStart ? [...this.areasDone, this.currentAreaStats(this.areaCleared)] : [...this.areasDone],
       loadout: this.loadout.map((k) => ({ ...k })),
       currency: this.currency,
+      trinkets: [...this.trinketList],
+      ...(this.floor ? { floor: { row: this.floor.row, rows: this.floor.rowCount } } : {}),
     };
   }
 
@@ -1036,9 +1047,10 @@ export class Run {
    */
   tuckIn(ref: KeepsakeRef): boolean {
     if (this.openLoadoutSlots <= 0) return false;
-    const next = [...this.tucked, { type: ref.type, rarity: ref.rarity }];
+    const next = [...this.tucked, copyRef(ref)];
     if (!isLoadoutFor(this.config.characterId, next)) return false;
     this.tucked.push(next[next.length - 1]!);
+    this.keepsakeRules = loadoutRules(this.tucked);
     this.events.emit('keepsakeTuckedIn', { characterId: this.config.characterId, ref: { ...ref }, loadout: this.tucked.map((k) => ({ ...k })) });
     return true;
   }

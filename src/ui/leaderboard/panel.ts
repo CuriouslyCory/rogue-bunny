@@ -17,6 +17,7 @@ import type { GameEvents } from '../../core/events';
 import { CHARACTERS, getCharacter } from '../../data/characters';
 import { getDifficulty, isDifficultyId } from '../../data/difficulty';
 import { keepsakeLabel, getRarity, type KeepsakeTypeId } from '../../data/keepsakes';
+import type { KeepsakeTag } from '../../data/sharedKeepsakes';
 import { getTier } from '../../data/tiers';
 import { AREAS } from '../../data/areas';
 import { formatLength } from '../../data/units';
@@ -107,7 +108,7 @@ function postLine(p: BoardPost | undefined, board: BoardId): { text: string; err
 /** Two small rarity-coloured pips for an entry's Loadout (none for entries from older clients). */
 function loadoutPips(loadout: AnyLeaderboardEntry['loadout']): HTMLElement | null {
   if (!loadout?.length) return null;
-  const labels = loadout.map((k) => keepsakeLabel({ type: k.type as KeepsakeTypeId, rarity: k.rarity }));
+  const labels = loadout.map((k) => keepsakeLabel(k.tag ? { type: k.type as KeepsakeTypeId, rarity: k.rarity, tag: k.tag as KeepsakeTag } : { type: k.type as KeepsakeTypeId, rarity: k.rarity }));
   const el = h(
     'span',
     { className: 'lb-loadout', title: `Tucked in: ${labels.join(', ')}` },

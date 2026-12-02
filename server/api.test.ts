@@ -129,9 +129,9 @@ describe.skipIf(!DB)('API integration (TEST_DATABASE_URL)', () => {
     await ensureSchema();
     const probe = async () => (await query<{ ready: boolean }>(SCHEMA_PROBE))[0]!.ready;
     expect(await probe()).toBe(true);
-    // A database from before the credit ledger, or before holder records: the probe says no, and
+    // A database from before the credit ledger, before holder records or before Fusing: the probe says no, and
     // the next instance applies the DDL.
-    for (const ddl of [`DROP INDEX run_credits_user_idx`, `DROP TABLE run_holders`]) {
+    for (const ddl of [`DROP INDEX run_credits_user_idx`, `DROP TABLE run_holders`, `ALTER TABLE player_progress DROP COLUMN recipes`]) {
       await query(ddl);
       expect(await probe()).toBe(false);
       await resetDbForTests();

@@ -328,7 +328,7 @@ export function submissionFromRun(stats: RunStats, reason: RunEndReason, name: s
     victory: reason === 'victory',
     difficulty: stats.difficulty ?? DEFAULT_DIFFICULTY,
   };
-  const loadout = (stats.loadout ?? []).map(({ type, rarity }) => ({ type, rarity }));
+  const loadout = (stats.loadout ?? []).map(({ type, rarity, tag }) => (tag ? { type, rarity, tag } : { type, rarity }));
   return { name, character: stats.characterId, ...fields, score: computeScore(fields), ...(runId ? { runId } : {}), loadout, ...(universes !== undefined ? { universes } : {}) };
 }
 
@@ -356,7 +356,7 @@ export function areaSubmission(
     ...fields,
     score: computeAreaScore(fields),
     ...(runId ? { runId } : {}),
-    loadout: loadout.map(({ type, rarity }) => ({ type, rarity })),
+    loadout: loadout.map(({ type, rarity, tag }) => (tag ? { type, rarity, tag } : { type, rarity })),
   };
 }
 

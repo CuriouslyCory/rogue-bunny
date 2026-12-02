@@ -66,4 +66,8 @@ export interface RunStats {
   loadout?: KeepsakeRef[];
   /** Lint left at the end (`run.currency`, src/data/currency.ts); it adds to the Fluff. */
   currency?: number;
+  /** Trinket ids carried at the end, in the order taken (what Fusing offers). Missing on older payloads. */
+  trinkets?: string[];
+  /** On a Floor: the row of the Room the Run ended in (0: the start Room) and the row count (the last is the Boss Room's). */
+  floor?: { row: number; rows: number };
 }

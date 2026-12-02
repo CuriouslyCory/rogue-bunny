@@ -72,9 +72,10 @@ export function screenToWorld(right: number, up: number, cameraYaw: number): Vec
   return { x: rx * right + fx * up, z: rz * right + fz * up };
 }
 
+/** A key meant for a form control (a text field, or a select's own arrows): not Bunny input. */
 const isTyping = (e: Event): boolean => {
   const t = e.target as HTMLElement | null;
-  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+  return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 };
 
 /** WASD / arrows, screen-relative to the fixed camera yaw. Space / Shift dash, E uses the Ability. */

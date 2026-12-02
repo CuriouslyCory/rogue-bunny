@@ -56,7 +56,8 @@
  * Keepsakes: --loadout=<type>:<rarity>,<type>:<rarity> tucks those Keepsakes in for the Character
  * they belong to (the other Characters play without); --loadout=max gives every Character its
  * MAX_LOADOUTS pair at mythic (the strongest legal pair: any boss can drop mythic, see MAX_LOADOUTS).
- * Rarities can be given as 1–5 or by id (--loadout=arc:epic).
+ * Rarities can be given as 1–5 or by id (--loadout=arc:epic). Shared Keepsakes (--loadout=magnetism:rare)
+ * go to every Character.
  *
  * Leaderboards: --validate builds the Run board and Area board submissions every Run would post
  * (submissionFromRun / areaSubmission) and checks them with validateSubmission /
@@ -205,7 +206,7 @@ function loadoutFor(characterId: string): Loadout {
     if (!type || !getKeepsakeType(type)) throw new Error(`--loadout: unknown Keepsake type "${type}"`);
     return { type: type as KeepsakeTypeId, rarity: g === undefined ? MAX_RARITY : (rarityFromId(g) ?? Number(g)) };
   });
-  const own = refs.filter((k) => getKeepsakeType(k.type)!.characterId === characterId);
+  const own = refs.filter((k) => [characterId, null].includes(getKeepsakeType(k.type)!.characterId));
   if (!isLoadoutFor(characterId, own)) throw new Error(`--loadout: not a legal Loadout for ${characterId}: ${spec}`);
   return own;
 }

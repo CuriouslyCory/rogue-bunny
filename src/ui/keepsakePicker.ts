@@ -9,11 +9,11 @@
  * Keys: ↑/↓ move between rows, Enter tucks one in, 1–5 pick a type (0 for all), T switches the
  * sort, Esc cancels.
  */
-import { BOSS_DROP_TABLES, describeKeepsake, getKeepsakeType, getRarity, keepsakeLabel, keepsakeTypesFor, MAX_RARITY, type KeepsakeRef, type KeepsakeTypeId } from '../data/keepsakes';
+import { BOSS_DROP_TABLES, copyRef, describeKeepsake, getKeepsakeType, getRarity, keepsakeLabel, keepsakeTypesFor, MAX_RARITY, type KeepsakeRef, type KeepsakeTypeId } from '../data/keepsakes';
 import type { CharacterDef } from '../data/characters';
 import { COMPACT_QUERY, handleMenuKeys, isCompact, segmented } from './components';
 import { rarityPip } from './keepsakeUi';
-import { pickerModel, rarityList, type PickerFilter, type PickerGroup, type PickerModel, type PickerRow, type PickerSort } from './keepsakePickerModel';
+import { pickerModel, pickerTypeOrder, rarityList, typeKeys, type PickerFilter, type PickerGroup, type PickerModel, type PickerRow, type PickerSort } from './keepsakePickerModel';
 import { h } from './screens';
 import './keepsakePicker.css';
 
@@ -227,13 +227,13 @@ export function createKeepsakePicker(): KeepsakePicker {
     const t = getKeepsakeType(r.type);
     const g = getRarity(r.rarity);
     const desc = describeKeepsake(r);
-    const b = keyed(h('button', { className: `ks-pk-row${byType ? ' by-type' : ''}${r.selected ? ' sel' : ''}`, type: 'button' }), `row:${r.type}:${r.rarity}`);
+    const b = keyed(h('button', { className: `ks-pk-row${byType ? ' by-type' : ''}${r.selected ? ' sel' : ''}`, type: 'button' }), `row:${r.type}:${r.rarity}:${r.tag ?? ''}`);
     b.style.setProperty('--rarity', g.color);
     b.disabled = r.disabled;
     b.setAttribute('aria-pressed', String(r.selected));
-    b.setAttribute('aria-label', `${keepsakeLabel(r)}, ${r.count} owned${r.tag ? `, ${r.tag.toLowerCase()}` : ''}. ${desc}`);
+    b.setAttribute('aria-label', `${keepsakeLabel(r)}, ${r.count} owned${r.slotNote ? `, ${r.slotNote.toLowerCase()}` : ''}. ${desc}`);
     const badge = h('span', { className: 'ks-pk-badge', textContent: g.name });
-    const meta = h('span', { className: 'ks-pk-meta' }, h('span', { className: 'ks-pk-cnt', textContent: `×${r.count}` }), h('span', { className: 'ks-pk-tag', textContent: r.tag }));
+    const meta = h('span', { className: 'ks-pk-meta' }, h('span', { className: 'ks-pk-cnt', textContent: `×${r.count}` }), h('span', { className: 'ks-pk-tag', textContent: r.slotNote }));
     if (byType) b.append(badge, h('span', { className: 'ks-pk-ds', textContent: desc }), meta);
     else
       b.append(
@@ -241,7 +241,7 @@ export function createKeepsakePicker(): KeepsakePicker {
         h('span', { className: 'ks-pk-txt' }, h('span', { className: 'ks-pk-nm' }, h('span', { textContent: t?.name ?? r.type }), badge), h('span', { className: 'ks-pk-ds', textContent: desc })),
         meta,
       );
-    b.onclick = () => pick({ type: r.type, rarity: r.rarity });
+    b.onclick = () => pick(copyRef(r));
     return b;
   };
 
@@ -292,7 +292,7 @@ export function createKeepsakePicker(): KeepsakePicker {
         'div',
         { className: 'ks-pk-none-text' },
         h('h3', { textContent: `${c.name} has no Keepsakes yet.` }),
-        h('p', { textContent: `Bosses leave them tangled in the fur of the Bunny that absorbs them. ${how}` }),
+        h('p', { textContent: `Bosses leave them tangled in the fur of the Bunny that absorbs them. ${how} Fusing a Run's Trinkets makes Keepsakes any Bunny can tuck in.` }),
       ),
       ...(first ? [h('div', { className: 'ks-pk-ghost' }, h('span', { className: 'ks-pk-ghost-icon', textContent: first.icon }), h('span', { textContent: `${keepsakeLabel({ type: first.id, rarity: 1 })} would go here` }))] : []),
     );
@@ -312,7 +312,7 @@ export function createKeepsakePicker(): KeepsakePicker {
       ];
     }
     if (mode === 'wide') {
-      const keys = `↑/↓ move · Enter tuck in · 1–${m.types.length - 1} type · T sort · Esc cancel`;
+      const keys = `↑/↓ move · Enter tuck in · ${typeKeys(m.types.length - 1)} type · T sort · Esc cancel`;
       return [
         h('div', { className: 'ks-pk-head' }, titles(o, mode), ...emptyButton(o, mode), closeButton()),
         h(
@@ -412,11 +412,12 @@ export function createKeepsakePicker(): KeepsakePicker {
       if (e.repeat || opts.entries.length === 0) return false;
       const digit = /^Digit(\d)$/.exec(e.code);
       if (digit) {
-        const types = keepsakeTypesFor(opts.character.id);
+        // The listed types (the model's order): the Ability Keepsakes, then the shared ones held.
+        const types = pickerTypeOrder(opts.character.id, opts.entries);
         const n = Number(digit[1]);
         if (n === 0) setType(null);
         else if (n <= types.length) {
-          const t = types[n - 1]!.id;
+          const t = types[n - 1]!;
           if (opts.entries.some((x) => x.type === t)) setType(filter.type === t ? null : t);
         }
         return true;

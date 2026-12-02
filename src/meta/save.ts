@@ -19,9 +19,9 @@
  */
 import type { KeepsakeRef } from '../data/keepsakes';
 import { DEFAULT_DIFFICULTY, isDifficultyId, type DifficultyId } from '../shared/difficulty';
-import { PROGRESS_BOUNDS, UNLOCK_ID } from '../shared/progress';
+import { PROGRESS_BOUNDS, RECIPE_KEY, UNLOCK_ID } from '../shared/progress';
 import { isRunKey } from '../shared/runCredit';
-import { hasKeepsakes, repairLoadout, sanitizeCharacterHoard, type CharacterHoard } from './hoard';
+import { hasKeepsakes, repairLoadout, sanitizeCharacterHoard, sanitizeSharedHoard, type CharacterHoard, type HoardCells } from './hoard';
 import { decodeVersioned, encodeVersioned, type KeyValueStorage, type Reading, type StoredFound, type StoreStatus, type VersionedFormat, VersionedStore } from './versionedStore';
 
 export const SAVE_KEY = 'dust-bunny:save:v1';
@@ -64,6 +64,10 @@ export interface SaveData {
   stats: SaveStats;
   /** Character id → Keepsake Hoard and bosses beaten (synced by the cloud save). */
   characters: Record<string, CharacterHoard>;
+  /** Shared Keepsakes (from Fusing and Stitching, any Character's Loadout), "type:rarity" → count (synced). */
+  sharedHoard: HoardCells;
+  /** Recipe book keys of the Fusing and Stitching results made so far, in the order found (synced). */
+  recipes: string[];
   /** Character id → the Loadout last tucked in (repaired against the Hoard; synced by the cloud save). */
   lastLoadout: Record<string, KeepsakeRef[]>;
   /** Universe victories (endings) so far; the title reads "Universe N" with N = universes + 1. */
@@ -90,6 +94,8 @@ export function defaultSave(): SaveData {
     settings: {},
     stats: { runs: 0, wins: 0, bestRadius: 0, bestTier: 0, totalFluffEarned: 0, keepsakesEarned: 0, feltings: 0 },
     characters: {},
+    sharedHoard: {},
+    recipes: [],
     lastLoadout: {},
     universes: 0,
     creditedRuns: [],
@@ -139,10 +145,17 @@ function sanitizeV1(o: Record<string, unknown>): SaveData {
       if (Object.keys(hoard.hoard).length || hoard.bossesBeaten.length) d.characters[id] = hoard;
     }
   }
+  d.sharedHoard = sanitizeSharedHoard(o.sharedHoard);
+  if (Array.isArray(o.recipes)) {
+    for (const k of o.recipes) {
+      if (d.recipes.length >= PROGRESS_BOUNDS.recipeCount) break;
+      if (typeof k === 'string' && RECIPE_KEY.test(k) && !d.recipes.includes(k)) d.recipes.push(k);
+    }
+  }
   if (isObj(o.lastLoadout)) {
     for (const [id, l] of Object.entries(o.lastLoadout)) {
       if (!hasKeepsakes(id) || !Array.isArray(l)) continue;
-      const repaired = repairLoadout(id, l, d.characters[id]);
+      const repaired = repairLoadout(id, l, d.characters[id], d.sharedHoard);
       if (repaired.length) d.lastLoadout[id] = repaired;
     }
   }

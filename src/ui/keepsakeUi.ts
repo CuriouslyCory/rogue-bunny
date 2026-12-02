@@ -6,6 +6,7 @@
 import { abilityParamsFor } from '../abilities/keepsakeParams';
 import { getAbility, type AbilityId } from '../data/abilities';
 import {
+  describeAbilityTag,
   describeKeepsake,
   getRarity,
   getKeepsakeType,
@@ -15,6 +16,7 @@ import {
   type KeepsakeTypeId,
   type Loadout,
 } from '../data/keepsakes';
+import { TAG_INFO } from '../data/sharedKeepsakes';
 import type { Game } from '../game/game';
 import { h } from './screens';
 import { captionHold, storyOn } from '../story';
@@ -58,6 +60,8 @@ export function loadoutEffects(loadout: Loadout): string[] {
     const t = getKeepsakeType(k.type);
     if (t) out.push(`${t.icon} ${t.describe((key) => loadoutValue(loadout, k.type, key))}`);
   }
+  // A stitched Ability Keepsake's tag, slot by slot.
+  for (const k of loadout) if (k.tag) out.push(`${TAG_INFO[k.tag].icon} ${describeAbilityTag(getKeepsakeType(k.type)?.characterId ?? null, k.tag, k.rarity)}`);
   return out;
 }
 

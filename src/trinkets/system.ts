@@ -1,6 +1,6 @@
 /**
  * The per-Run Trinket rules (installed once by createRun, after the Character Perks). Every rule
- * reads run.hasTrinket(id) / run.hasSetBonus(tag) when it fires, so Trinkets taken later or
+ * reads run.hasTrinketRule(id) (the Trinket, or a shared Keepsake in the Loadout carrying its rule) / run.hasSetBonus(tag) when it fires, so Trinkets taken later or
  * restored on Resume need no install step. Numbers are in src/data/trinkets.ts (TRINKET_EFFECTS).
  *
  * Hooks:
@@ -93,11 +93,11 @@ export class TrinketSystem implements System {
     );
     on(
       run.events.on('hazardBroken', (e) => {
-        if (run.hasTrinket('aa_battery') && run.bunny.dashCooldownLeft > 0) {
+        if (run.hasTrinketRule('aa_battery') && run.bunny.dashCooldownLeft > 0) {
           run.bunny.dashCooldownLeft = 0;
           run.events.emit('trinketTriggered', { trinketId: 'aa_battery' });
         }
-        if (run.hasTrinket('copper_coil')) {
+        if (run.hasTrinketRule('copper_coil')) {
           const reach = FX.coilRadius * run.bunny.radius;
           let n = 0;
           for (const o of run.hazards.hazards) {
@@ -110,7 +110,7 @@ export class TrinketSystem implements System {
     );
     on(
       run.events.on('bunnyDamaged', (e) => {
-        if (e.lethal || !run.hasTrinket('chewing_gum')) return;
+        if (e.lethal || !run.hasTrinketRule('chewing_gum')) return;
         const b = run.bunny;
         const t = this.toucher;
         if (t && this.toucherAt === run.time && !t.dead && t.def.id === e.source) {
@@ -144,7 +144,7 @@ export class TrinketSystem implements System {
 
   update(_dt: number, run: Run): void {
     const b = run.bunny;
-    const cactus = b.dashing && run.hasTrinket('cactus_spine');
+    const cactus = b.dashing && run.hasTrinketRule('cactus_spine');
     const sticky = run.hasSetBonus('sticky');
     if (cactus || sticky) {
       for (const h of run.hazards.hazards) {
@@ -160,7 +160,7 @@ export class TrinketSystem implements System {
   private cactusStun(h: Hazard): void {
     const run = this.run;
     const b = run.bunny;
-    if (!b.dashing || !run.hasTrinket('cactus_spine') || h.dead || isStunned(h)) return;
+    if (!b.dashing || !run.hasTrinketRule('cactus_spine') || h.dead || isStunned(h)) return;
     if (!this.stun(h, FX.cactusSpineStun, 'spiky')) return;
     b.invulnerable = Math.max(b.invulnerable, FX.cactusSpineIframes);
   }
@@ -180,7 +180,7 @@ export class TrinketSystem implements System {
   private readonly cactusGuard = (): boolean => {
     const run = this.run;
     const b = run.bunny;
-    if (!b.dashing || !run.hasTrinket('cactus_spine')) return false;
+    if (!b.dashing || !run.hasTrinketRule('cactus_spine')) return false;
     b.invulnerable = Math.max(b.invulnerable, FX.cactusSpineIframes);
     return true;
   };
@@ -188,7 +188,7 @@ export class TrinketSystem implements System {
   /** Balloon's hit blocker: once per Room the hit is negated and Hazards near the Bunny are stunned. */
   private readonly balloonGuard = (): boolean => {
     const run = this.run;
-    if (!this.balloonReady || !run.hasTrinket('balloon')) return false;
+    if (!this.balloonReady || !run.hasTrinketRule('balloon')) return false;
     this.balloonReady = false;
     const b = run.bunny;
     b.invulnerable = Math.max(b.invulnerable, TUNING.invulnerability);
@@ -214,7 +214,7 @@ export class TrinketSystem implements System {
     if (b.amassing) return false;
     const weak = isStunned(h) || (h.inWeakPoint?.(b.x, b.z, b.weakPointWiden) ?? false);
     if (weak) {
-      if (h.health && !b.dashing && run.hasTrinket('burr') && this.ready(this.burrAt, h, FX.burrInterval)) {
+      if (h.health && !b.dashing && run.hasTrinketRule('burr') && this.ready(this.burrAt, h, FX.burrInterval)) {
         this.burrAt.set(h.id, run.time);
         run.hazards.damageHazard(h, FX.burrDashes, 'trinket');
       }

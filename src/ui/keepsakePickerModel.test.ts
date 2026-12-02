@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { KeepsakeRef, KeepsakeTypeId } from '../data/keepsakes';
-import { pickerModel, pickerRow, rarityList, type PickerInput } from './keepsakePickerModel';
+import { pickerModel, pickerRow, pickerTypeOrder, rarityList, typeKeys, type PickerInput } from './keepsakePickerModel';
 
 const e = (type: KeepsakeTypeId, rarity: number, count: number) => ({ type, rarity, count });
 
@@ -104,14 +104,14 @@ describe('pickerModel', () => {
 
 describe('pickerRow', () => {
   it('tags the slot being filled and copies held by the other slot', () => {
-    expect(pickerRow(e('arc', 5, 4), SLOTS, 0)).toMatchObject({ selected: true, disabled: false, left: 4, tag: 'In this slot' });
+    expect(pickerRow(e('arc', 5, 4), SLOTS, 0)).toMatchObject({ selected: true, disabled: false, left: 4, slotNote: 'In this slot' });
     // The only Live Wire · Mythic is in slot 2.
-    expect(pickerRow(e('live_wire', 5, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: true, left: 0, tag: 'In slot 2' });
+    expect(pickerRow(e('live_wire', 5, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: true, left: 0, slotNote: 'In slot 2' });
     // Two copies, one in slot 2: one left.
-    expect(pickerRow(e('live_wire', 5, 2), SLOTS, 0)).toMatchObject({ disabled: false, left: 1, tag: '1 in slot 2' });
-    expect(pickerRow(e('grounding', 1, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: false, left: 1, tag: '' });
+    expect(pickerRow(e('live_wire', 5, 2), SLOTS, 0)).toMatchObject({ disabled: false, left: 1, slotNote: '1 in slot 2' });
+    expect(pickerRow(e('grounding', 1, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: false, left: 1, slotNote: '' });
     // Filling slot 2: Arc · Mythic is in slot 1.
-    expect(pickerRow(e('arc', 5, 4), SLOTS, 1)).toMatchObject({ selected: false, left: 3, tag: '1 in slot 1' });
+    expect(pickerRow(e('arc', 5, 4), SLOTS, 1)).toMatchObject({ selected: false, left: 3, slotNote: '1 in slot 1' });
   });
 });
 
@@ -121,5 +121,21 @@ describe('rarityList', () => {
     expect(rarityList([5])).toBe('Mythic');
     expect(rarityList([5, 4])).toBe('Legendary and Mythic');
     expect(rarityList([5, 2, 3])).toBe('Rare, Epic and Mythic');
+  });
+});
+
+describe('pickerTypeOrder and typeKeys (the number keys)', () => {
+  it('lists the Ability types, then the shared types held, the same order as the type options', () => {
+    const entries = [...HOARD, { type: 'magnetism' as KeepsakeTypeId, rarity: 2, count: 1 }];
+    const order = pickerTypeOrder('zap', entries);
+    expect(order).toEqual(['live_wire', 'long_reach', 'arc', 'static_cling', 'grounding', 'magnetism']);
+    expect(pickerModel(input({ entries })).types.slice(1).map((t) => t.type)).toEqual(order);
+    expect(pickerTypeOrder('zap', HOARD)).not.toContain('magnetism');
+  });
+
+  it('advertises only the keys there are', () => {
+    expect(typeKeys(1)).toBe('1');
+    expect(typeKeys(6)).toBe('1–6');
+    expect(typeKeys(14)).toBe('1–9');
   });
 });

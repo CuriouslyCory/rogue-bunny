@@ -137,4 +137,12 @@ describe('leaderboard client', () => {
     const client = createLeaderboardClient({ storage: memoryStorage(), fetch: async () => new Response('', { status: 503 }) });
     await expect(client.submitScore(submissionFromRun(stats, 'died', 'Alice'), { local: false })).rejects.toMatchObject({ code: 'unavailable' });
   });
+
+  it("keeps a stitched Keepsake's tag in Run and Area submissions", () => {
+    const loadout = [{ type: 'long_strand', rarity: 3, tag: 'charged' }, { type: 'magnetism', rarity: 2 }];
+    const expected = [{ type: 'long_strand', rarity: 3, tag: 'charged' }, { type: 'magnetism', rarity: 2 }];
+    expect(submissionFromRun({ ...stats, loadout } as RunStats, 'died', 'Alice').loadout).toEqual(expected);
+    const house = { area: 'house' as const, startSec: 0, timeSec: 400, radiusIn: 1, maxRadius: 52, debrisAbsorbed: 900, cleared: true };
+    expect(areaSubmission(house, 'lint', 'casual', 'Alice', undefined, loadout).loadout).toEqual(expected);
+  });
 });

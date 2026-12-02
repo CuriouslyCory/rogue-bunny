@@ -102,7 +102,12 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": [],
+    "floor": {
+     "row": 3,
+     "rows": 4
+    }
    }
   },
   "neighborhood": {
@@ -219,7 +224,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "region": {
@@ -378,7 +384,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "rewound": {
@@ -524,7 +531,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "universe": {
@@ -719,7 +727,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxy": {
@@ -914,7 +923,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxyCleared": {
@@ -1109,7 +1119,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   }
  },
@@ -1208,7 +1219,8 @@
    }
   ],
   "loadout": [],
-  "currency": 0
+  "currency": 0,
+  "trinkets": []
  },
  "credit": {
   "maxRadius": 8.04185e+24,
@@ -1367,7 +1379,12 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": [],
+    "floor": {
+     "row": 0,
+     "rows": 4
+    }
    }
   },
   "neighborhood": {
@@ -1484,7 +1501,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "region": {
@@ -1643,7 +1661,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "rewound": {
@@ -1789,7 +1808,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "universe": {
@@ -1984,7 +2004,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxy": {
@@ -2179,7 +2200,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxyCleared": {
@@ -2374,7 +2396,8 @@
      }
     ],
     "loadout": [],
-    "currency": 0
+    "currency": 0,
+    "trinkets": []
    }
   }
  }

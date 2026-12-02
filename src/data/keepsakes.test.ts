@@ -8,6 +8,7 @@ import {
   dropTableFor,
   effectValue,
   feltCeiling,
+  getKeepsakeType,
   getRarity,
   MAX_RARITY,
   peakRarityForBoss,
@@ -179,8 +180,19 @@ describe('stat caps and envelope', () => {
     expect(envelope('tumble', two('unmoved')).knockbackResistance).toBeCloseTo(0.9);
     expect(envelope('tumble', two('unmoved')).suctionMultiplier).toBeCloseTo(0.6);
     expect(envelope('zap', two('grounding')).suctionMultiplier).toBeCloseTo(1.2);
-    // Zap's base 0.45 + 2 × 0.6 (Magnetism left the Shop; it returns as a Keepsake).
+    // Zap's base 0.45 + 2 × 0.6.
     expect(envelope('zap', two('static_cling')).magnetRadius).toBeCloseTo(1.65);
+  });
+
+  it('keeps Zap within its magnet cap with Magnetism (the old Shop Upgrade, now a shared Keepsake) in the Loadout', () => {
+    const magnetism = effectValue(getKeepsakeType('magnetism')!, 'magnet', MAX_RARITY);
+    const zap = getCharacter('zap');
+    // Static Cling and Magnetism, both mythic; and two mythic Magnetisms.
+    const base = zap.stats.magnetRadius!;
+    expect(base + effectValue(getKeepsakeType('static_cling')!, 'magnet', MAX_RARITY) + magnetism).toBeLessThanOrEqual(zap.caps.magnetRadius!.max!);
+    expect(base + 2 * magnetism).toBeLessThanOrEqual(zap.caps.magnetRadius!.max!);
+    // Zap still pulls further than Tumble can with any Loadout.
+    expect(getCharacter('tumble').caps.magnetRadius!.max!).toBeLessThan(base + magnetism);
   });
 
   it('keeps every cap at or beyond base + maxed Shop, so no bought Upgrade loses value', () => {
