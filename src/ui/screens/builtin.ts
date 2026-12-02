@@ -26,7 +26,9 @@ import type { RunSnapshot } from '../../game/snapshot';
 import { button, fmtTime, focusFirst, focusOnControl, handleMenuKeys, isKey, menu, panel } from '../components';
 import { h, registerScreen, screenRegistry } from '../screens';
 import { settings } from '../settings';
+import { skipToNextArea } from '../areaHud';
 import { registerBossIntroScreen } from './bossIntro';
+import { registerFloorMapScreen } from './floorMap';
 import { registerMenuScreens } from './menus';
 import { registerResultsScreen } from './results';
 import '../screens.css';
@@ -268,8 +270,8 @@ export function registerBuiltinScreens(): void {
             return true;
           }
           if (!e.repeat && isKey(e, 'Enter', 'NumpadEnter')) {
-            // Area cleared: skip the walk to the exit (same as the HUD's skip button).
-            if (game.run?.leaveArea()) return true;
+            // Area cleared or doorway open: skip the walk to the exit (same as the HUD's skip button).
+            if (skipToNextArea(game)) return true;
             // Otherwise dismiss the banner on screen (same as its ✕ button), unless Enter is pressing
             // a focused control (the pause button).
             if (!focusOnControl() && game.hud.skipBanner()) return true;
@@ -321,4 +323,5 @@ export function registerBuiltinScreens(): void {
   registerResultsScreen();
   registerMenuScreens();
   registerBossIntroScreen();
+  registerFloorMapScreen();
 }

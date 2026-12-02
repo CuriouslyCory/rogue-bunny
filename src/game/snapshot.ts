@@ -43,7 +43,6 @@ import { migrateRunSnapshot, SNAPSHOT_VERSION } from '../shared/savedRun';
 import { AREA_ORDER, type AreaId } from '../world/types';
 import type { AreaStats, RunStats } from './runStats';
 import type { FloorSnapshot } from './floor';
-import { TRACER_FLOOR } from '../data/floor';
 
 export { isNewerSnapshot, SNAPSHOT_VERSION } from '../shared/savedRun';
 
@@ -95,7 +94,7 @@ export interface RunSnapshot {
   pickups: { id: string; remaining: number }[];
   /** Indexes into the Area's (or Room's) `debrisPlacements` that are gone (absorbed): not placed again. */
   placementsGone: number[];
-  /** On a Floor (a House Run): the Room it was left in, the Room goal's progress and whether its Door is open (src/game/floor.ts). */
+  /** On a Floor (a House Run): the path taken to the Room it was left in (the graph comes from the seed), the Room goal's progress and whether its doorway is open (src/game/floor.ts). */
   floor?: FloorSnapshot;
   /** The Run's stats when it was saved (the title's summary; Fluff when it is abandoned). */
   stats: RunStats;
@@ -204,7 +203,7 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   if (!Array.isArray(s.pickups) || !s.pickups.every((p) => isObj(p) && isStr(p.id) && isNum(p.remaining))) return null;
   if (!Array.isArray(s.placementsGone) || !s.placementsGone.every((i) => Number.isInteger(i) && (i as number) >= 0)) return null;
   const fl = s.floor;
-  if (fl !== undefined && !(isObj(fl) && Number.isInteger(fl.room) && (fl.room as number) >= 0 && (fl.room as number) < TRACER_FLOOR.rooms.length && isNum(fl.goalProgress) && isNum(fl.goalTarget) && typeof fl.doorOpen === 'boolean')) return null;
+  if (fl !== undefined && !(isObj(fl) && Array.isArray(fl.path) && fl.path.length > 0 && fl.path.length <= 64 && fl.path.every((i) => Number.isInteger(i) && (i as number) >= 0) && isNum(fl.goalProgress) && isNum(fl.goalTarget) && typeof fl.doorOpen === 'boolean')) return null;
   if (!isObj(s.stats) || !isStr(s.stats.seed) || !isNum(s.stats.timeSec) || !isNum(s.stats.maxRadius) || !isNum(s.stats.tierReached) || !isArea(s.stats.area)) return null;
   if (s.keepsakes !== undefined && !(isObj(s.keepsakes) && isStr(s.keepsakes.salt) && Array.isArray(s.keepsakes.drops))) return null;
   if (s.leaderboardRunId !== undefined && !isStr(s.leaderboardRunId)) return null;

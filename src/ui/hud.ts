@@ -500,7 +500,7 @@ function roomWidget(hud: Hud, game: Game): void {
       el.hidden = !run || !f;
       if (!run || !f) return;
       const cm = (v: number) => formatLength(v, 'cm');
-      set(title, `Room ${f.roomIndex + 1}/${f.roomCount} · ${f.room.name}`);
+      set(title, `Room ${f.row + 1}/${f.rowCount} · ${f.room.name}`);
       el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
       if (f.isBossRoom) {
         bar.hidden = true;
@@ -514,7 +514,7 @@ function roomWidget(hud: Hud, game: Game): void {
       const w = f.window;
       const size = run.bunny.realRadius;
       const state = f.doorOpen ? 'open' : !f.goalMet ? `eat ${Math.round(f.goalFraction * 100)}%` : size < w.min ? 'too small' : 'opening';
-      set(line, `Door ${cm(w.min)}–${cm(w.max)} · ${state}`);
+      set(line, `Doors ${Number.isFinite(w.max) ? `${cm(w.min)}–${cm(w.max)}` : `from ${cm(w.min)}`} · ${state}`);
       el.classList.toggle('door-open', f.doorOpen);
     },
   });
