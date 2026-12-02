@@ -1232,7 +1232,6 @@ for (const characterId of parityOnly ? [] : chars) {
     let minLogged = false;
     /** Room types entered this Run, in order (the start Room first), for the route and the summary. */
     const route: RoomKind[] = onFloor ? [run.floor!.room.kind] : [];
-    let perksPicked = 0;
     /** Perks taken this Run (drafts and the Trader), in order, Lint from Doors' surplus, set bonuses gained. */
     const perksTaken: string[] = [];
     events.on('perkApplied', (e) => perksTaken.push(e.perkId));
@@ -1343,7 +1342,6 @@ for (const characterId of parityOnly ? [] : chars) {
         while (run.perkDraft.active) {
           const pick = policy.pickPerk();
           if (!pick || !run.perkDraft.choose(pick)) break;
-          perksPicked++;
           log.push(`${fmt(run.time)} T${run.tier} perk ${pick}`);
         }
       };
@@ -1464,7 +1462,7 @@ for (const characterId of parityOnly ? [] : chars) {
         if (deathRow) fl.deathRows[deathRow] = (fl.deathRows[deathRow] ?? 0) + 1;
       } else fl.timeout++;
       for (const k of route) fl.kinds[k] = (fl.kinds[k] ?? 0) + 1;
-      fl.perks.push(perksPicked);
+      fl.perks.push(perksTaken.length);
       fl.trinkets.push(run.trinkets.length);
       fl.lintEarned.push(run.currencyEarned);
       fl.lintSpent.push(run.currencySpent);
@@ -1535,7 +1533,7 @@ for (const [id, s] of Object.entries(summary)) {
     const target = med(fl.cleared);
     const vs = target === undefined ? '' : target < HOUSE_TARGET_MIN * 60 ? 'under' : target > HOUSE_TARGET_MAX * 60 ? 'over' : 'within';
     const kinds = (['feeding', 'ambush', 'trader', 'stash', 'boss'] as const).map((k) => `${k} ${fl.kinds[k] ?? 0}`).join(', ');
-    console.log(`          Rooms entered: ${kinds} · Ambush waves survived ${fl.waves.survived}, broken ${fl.waves.broken} · Perks per Run (median) ${med(fl.perks) ?? 0} · Trinkets per Run (median) ${med(fl.trinkets) ?? 0}${vs ? ` · clear time ${fmt(target)} ${vs} the ${HOUSE_TARGET_MIN}–${HOUSE_TARGET_MAX} min House target` : ''}`);
+    console.log(`          Rooms entered: ${kinds} · Ambush waves survived ${fl.waves.survived}, broken ${fl.waves.broken} · Perks per Run (drafts and the Trader, median) ${med(fl.perks) ?? 0} · Trinkets per Run (median) ${med(fl.trinkets) ?? 0}${vs ? ` · clear time ${fmt(target)} ${vs} the ${HOUSE_TARGET_MIN}–${HOUSE_TARGET_MAX} min House target` : ''}`);
     const range = (xs: number[]) => `${Math.min(...xs)}–${med(xs)}–${Math.max(...xs)}`;
     const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
     const spentShare = total(fl.lintEarned) > 0 ? `${Math.round((total(fl.lintSpent) / total(fl.lintEarned)) * 100)}%` : 'n/a';
