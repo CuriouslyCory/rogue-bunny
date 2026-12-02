@@ -230,7 +230,7 @@ export const STORY: Story = {
           'HOMEBASE files the matter as resolved. The matter is under the couch, regrouping.',
         ],
         won: [
-          "HOMEBASE is unplugged and the house is open. Down the street, the homeowners' association network has noticed.",
+          "The house is open. Down the street, the homeowners' association network has noticed.",
           'The front door was built for people. It opens for dust just the same. HOMEBASE has other nodes.',
         ],
       },

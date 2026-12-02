@@ -68,6 +68,10 @@ function narratedBanner(game: Game, beats: ReadonlyArray<StoryBeat | null>, titl
   });
   const caption = parts.length ? storyCaption(parts) : undefined;
   game.hud.banner(title, caption ? { ...opts, caption, duration: Math.max(opts.duration, captionDuration(caption)) } : opts);
+  // Shown while another in-Run screen is up (a Stash's pick opens as its Room's banner shows): held
+  // until play resumes, as the screenChanged hold below does for a banner already up.
+  const run = game.run;
+  if (run && !run.ended && game.screens.current?.id !== 'playing') game.hud.holdBanner();
 }
 
 /** What the compass shows for the Run's open exit: a Room's Door, the front door, or the Area's exit. */
