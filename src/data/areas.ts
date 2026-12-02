@@ -1,6 +1,6 @@
 /**
  * Per-area tuning: which Tiers of Debris each area spawns, how densely it starts and the
- * Area's **unit** (docs/story.md, "Scale without breaking floats"). World coordinates, radii and
+ * Area's **unit** (docs/legacy/story.md, "Scale without breaking floats"). World coordinates, radii and
  * every size or distance in an Area's content are in its unit; the Run re-bases the Bunny on
  * entry so it arrives at ~1 unit and the House's Speck→Fluff curve repeats at each scale.
  */
@@ -30,7 +30,7 @@ export interface AreaTuning {
   /**
    * Smallest radius (in this Area's unit) the Bunny arrives at. Entering the Area re-bases the
    * Bunny (same real size) and then, if it is smaller, scales it up to this radius: the off-screen
-   * growth the chapter card covers (docs/design.md, "The size leap"). It is not growth earned in
+   * growth the chapter card covers (docs/legacy/design.md, "The size leap"). It is not growth earned in
    * either Area: Area stats, Fluff and scores count from the radius after the leap. Missing: no leap.
    */
   arrivalRadius?: number;
@@ -96,7 +96,7 @@ export const AREAS: Record<AreaId, AreaTuning> = {
   // ends at ≈0.03–0.05 AU (≈5e-7 ly, ≈5e-9 units), so the Bunny leaps a fourth time, to 0.85 units
   // (85 ly; stars, clusters and nebulae are drawn at play size, not to scale): Tier 18 starts at 1
   // and Tier 19 at 3. The readout is in light-years. The galactic disc is flat, round Sagittarius A*.
-  // Growth tuned so the Act takes 4–6 minutes (docs/design.md, Galaxy pacing check).
+  // Growth tuned so the Act takes 4–6 minutes (docs/legacy/design.md, Galaxy pacing check).
   galaxy: {
     name: 'The Galaxy',
     tiers: [18, 19],
@@ -114,7 +114,7 @@ export const AREAS: Record<AreaId, AreaTuning> = {
   // galaxies and clusters are drawn at play size, not to scale): Tier 20 starts at 1 and Tier 21
   // (Everything) at 3. The readout is in Mly. The cosmic web is flat; the last Area. The voids
   // are nearly empty and the sheets sparse (`zoneDensity`); growth is tuned so an `--area=` start
-  // reaches Tier 21 in about 3–4 minutes (docs/design.md, Universe pacing).
+  // reaches Tier 21 in about 3–4 minutes (docs/legacy/design.md, Universe pacing).
   universe: {
     name: 'The Universe',
     tiers: [20, 21],

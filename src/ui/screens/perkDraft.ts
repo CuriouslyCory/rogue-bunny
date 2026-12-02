@@ -29,7 +29,7 @@ export function registerPerkDraftScreen(): void {
     create(game) {
       const title = h('h2', { textContent: 'Tier up! Choose a Perk' });
       const sub = h('p', { className: 'sub' });
-      /** The narrator's Tier beat (docs/story.md): "Tier 4 · Dust Devil — line". */
+      /** The narrator's Tier beat (docs/legacy/story.md): "Tier 4 · Dust Devil — line". */
       const tierName = h('span', { className: 'story-line-tier' });
       const tierText = h('span', { className: 'story-line-text' });
       const story = h('p', { className: 'story-line' }, tierName, tierText);

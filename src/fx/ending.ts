@@ -1,5 +1,5 @@
 /**
- * The ending's pictures (browser only; docs/story.md "Ending sequence"): one Scene and camera that
+ * The ending's pictures (browser only; docs/legacy/story.md "Ending sequence"): one Scene and camera that
  * Game renders instead of the Run while the `ending` screen is up (src/story/endingScreen.ts drives
  * it shot by shot, the shots and holds are `STORY.ending`, the shared beats `ENDING_BEATS`).
  *

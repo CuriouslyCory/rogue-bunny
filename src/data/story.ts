@@ -1,5 +1,5 @@
 /**
- * Narrator lines for the storyline (docs/story.md). Data only: src/story/ picks a variant per
+ * Narrator lines for the storyline (docs/legacy/story.md). Data only: src/story/ picks a variant per
  * Run seed and decides where each beat shows. Voice: deadpan, present tense, no exclamation marks.
  *
  * A line is one caption or a sequence of captions shown one after another; every caption fits
@@ -20,7 +20,7 @@ export interface StoryPanel {
   hold: number;
 }
 
-/** The ending's shots in order (docs/story.md "Ending sequence"); src/fx/ending.ts draws each. */
+/** The ending's shots in order (docs/legacy/story.md "Ending sequence"); src/fx/ending.ts draws each. */
 export type EndingShot = 'bunny' | 'core' | 'bang' | 'planet' | 'fire' | 'stick' | 'speck' | 'the_end' | 'question' | 'fade';
 
 /**

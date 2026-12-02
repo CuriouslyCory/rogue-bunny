@@ -137,7 +137,7 @@ const validate = args.includes('--validate') && !bossOnly && !startArea;
  * (--minutes=25, default bot policies) and taking the most wins, then the fastest median win:
  * Lint Quick Shed + Reclaim (18/30 wins, base 12/30), Tumble (see below), Zap
  * Static Cling + Grounding (26/30 in 14:02, base 21/30 in 14:57). Re-run that search when
- * Keepsake values or the bot change (docs/design.md "Keepsake effects").
+ * Keepsake values or the bot change (docs/legacy/design.md "Keepsake effects").
  */
 const MAX_LOADOUTS: Record<string, readonly [KeepsakeTypeId, KeepsakeTypeId]> = {
   lint: ['quick_shed', 'reclaim'],

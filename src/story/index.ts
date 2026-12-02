@@ -1,5 +1,5 @@
 /**
- * The storyline in the browser (docs/story.md). The lines are data (src/data/story.ts) and the
+ * The storyline in the browser (docs/legacy/story.md). The lines are data (src/data/story.ts) and the
  * choice of variant is headless (./narrator.ts); this module says whether the narrator speaks
  * at all and hands a Run's line to the UI that hosts it:
  *

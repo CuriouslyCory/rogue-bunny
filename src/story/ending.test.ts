@@ -4,7 +4,7 @@ import { afterRunEnded, canSkipEnding, ENDING_AREA, ENDING_BEATS, ENDING_SKIPPAB
 import { CAPTION_FADE_OUT, readingSeconds } from './narrator';
 
 describe('ending panels', () => {
-  it('tells the ten shots in order (docs/story.md "Ending sequence")', () => {
+  it('tells the ten shots in order (docs/legacy/story.md "Ending sequence")', () => {
     const shots: EndingShot[] = ['bunny', 'core', 'bang', 'planet', 'fire', 'stick', 'speck', 'the_end', 'question', 'fade'];
     expect(STORY.ending.map((p) => p.shot)).toEqual(shots);
   });

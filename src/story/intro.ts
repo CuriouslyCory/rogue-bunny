@@ -1,5 +1,5 @@
 /**
- * The diegetic intro (docs/story.md "Intro sequence"), played inside the real Run while the
+ * The diegetic intro (docs/legacy/story.md "Intro sequence"), played inside the real Run while the
  * `intro` screen holds the simulation: the camera stands over the living-room floor, four things
  * drop onto it, a pair of slippers walks through, the camera dives under the couch to the lint
  * the Bunny is made of, its eyes open, and the camera settles into the Tier 1 gameplay camera.

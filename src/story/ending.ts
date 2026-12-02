@@ -1,5 +1,5 @@
 /**
- * The ending, headless (docs/story.md "Ending sequence"): when it plays, when it can be skipped
+ * The ending, headless (docs/legacy/story.md "Ending sequence"): when it plays, when it can be skipped
  * and the moments inside a shot that the picture (src/fx/ending.ts) and the sound
  * (src/audio/ending.ts) share. The shots, captions, holds and cues are `STORY.ending`.
  */

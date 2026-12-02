@@ -1,4 +1,4 @@
-/** Fluff (meta currency) earned per Run. Formula from docs/design.md. */
+/** Fluff (meta currency) earned per Run. Formula from docs/legacy/design.md. */
 import { AREAS } from "../data/areas";
 import { getDifficulty } from "../data/difficulty";
 import { AreaProgress, type ClearedFlag } from "../game/areaProgress";

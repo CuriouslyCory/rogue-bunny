@@ -1,5 +1,5 @@
 /**
- * The diegetic intro's sounds (docs/story.md "Intro sequence"): room tone and a clock, things
+ * The diegetic intro's sounds (docs/legacy/story.md "Intro sequence"): room tone and a clock, things
  * landing on the floor (tick · tink · thud), slippers, the hum under the couch and the bass note
  * on "Grow.". Recipes over AudioEngine; src/story/intro.ts cues them. All no-ops before unlock.
  */

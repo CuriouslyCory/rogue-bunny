@@ -1,4 +1,4 @@
-/** Starting Bunny archetypes (Characters). Lint is the default. See docs/design.md "Characters". */
+/** Starting Bunny archetypes (Characters). Lint is the default. See docs/legacy/design.md "Characters". */
 import type { BunnyStatValues, StatKey } from '../entities/stats';
 import type { AbilityId } from './abilities';
 
@@ -47,7 +47,7 @@ export interface CharacterDef {
   stats: Partial<BunnyStatValues>;
   /** The Character's Ability (unlocked from the first Run). */
   ability: AbilityId;
-  /** Stat caps that keep the archetypes apart (see docs/design.md "Stat caps"). */
+  /** Stat caps that keep the archetypes apart (see docs/legacy/design.md "Stat caps"). */
   caps: Partial<Record<StatKey, StatCap>>;
 }
 

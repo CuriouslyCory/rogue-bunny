@@ -1,5 +1,5 @@
 /**
- * Story screens: the intro (the diegetic camera move inside the new Run, docs/story.md "Intro
+ * Story screens: the intro (the diegetic camera move inside the new Run, docs/legacy/story.md "Intro
  * sequence", played by ./intro.ts) and the chapter card shown on arriving in an Area (the ending is
  * ./endingScreen.ts). All are built on `storyCards`, a caption player. Captions appear whole (no
  * typewriter): fade in, hold, fade out.

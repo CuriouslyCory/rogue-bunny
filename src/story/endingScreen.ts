@@ -1,5 +1,5 @@
 /**
- * The `ending` screen (docs/story.md "Ending sequence"): between the Universe's victory and the
+ * The `ending` screen (docs/legacy/story.md "Ending sequence"): between the Universe's victory and the
  * results. `storyCards` plays `STORY.ending` (captions at the bottom, each shot's hold); as each
  * shot starts the screen emits `storyCue` (audio plays it) and points the ending scene
  * (src/fx/ending.ts, which Game renders instead of the Run while `game.ending` is set) at it.

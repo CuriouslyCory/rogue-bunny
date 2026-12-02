@@ -1,6 +1,8 @@
 # Dust Bunny — Story
 
-Terms follow `CONTEXT.md`; Tier/Area numbers follow `docs/design.md`. This doc is the storyboard for the storyline and the plan for weaving it into play. Nothing here changes a gameplay number: the story is dressing on top of the existing loop, and every piece of it is skippable.
+> **Legacy.** This is the inherited Dust Bunny story. It still describes the storyline the current code tells, but it is not the story for Dust Bunny: Gone Rogue. That story has not been written yet; its premise is in `docs/design.md`. Use this doc to understand existing behaviour, not as the target design.
+
+Terms follow `CONTEXT.md`; Tier/Area numbers follow `docs/legacy/design.md`. This doc is the storyboard for the storyline and the plan for weaving it into play. Nothing here changes a gameplay number: the story is dressing on top of the existing loop, and every piece of it is skippable.
 
 ## Premise
 
@@ -38,7 +40,7 @@ Rules for every story element:
 | 9 | The Universe | 20–21 | The Expansion | *One Place* | Everything, then nothing, then everything |
 | — | Epilogue | — | — | *The End?* | A biped, a fire, a wrapper |
 
-All nine Acts exist, with their story in the game: Act 8 (the Galaxy) with its spiral disc, black-hole Bunny and Sagittarius A*, and Act 9 (the Universe) with the cosmic web, the Bunny as a cluster of black holes, the Expansion's tug-of-war fight and the ending sequence (`src/data/story.ts`, `src/story/`; see Story in `docs/architecture.md`; each Act's tuning is in `docs/design.md`). They were tracked as #24 (Region, with the unit re-basing and pacing groundwork), #25 (Continent), #26 (Globe), #27 (Solar System), #28 (Galaxy) and #29 (Universe and the ending); the diegetic intro is #30.
+All nine Acts exist, with their story in the game: Act 8 (the Galaxy) with its spiral disc, black-hole Bunny and Sagittarius A*, and Act 9 (the Universe) with the cosmic web, the Bunny as a cluster of black holes, the Expansion's tug-of-war fight and the ending sequence (`src/data/story.ts`, `src/story/`; see Story in `docs/architecture.md`; each Act's tuning is in `docs/legacy/design.md`). They were tracked as #24 (Region, with the unit re-basing and pacing groundwork), #25 (Continent), #26 (Globe), #27 (Solar System), #28 (Galaxy) and #29 (Universe and the ending); the diegetic intro is #30.
 
 ---
 
@@ -257,7 +259,7 @@ World units are centimetres and the Bunny ends the City at r ≈ 800 cm. Acts 4�
 | Galaxy | 100 ly | 0.85 (the fourth size leap) | 18: 1 · 19: 3 | `85 ly` → `≈ 450 ly` |
 | Universe | 10 Mly | ~1 | 20: 1 · 21: 3 | `30 Mly` → `everything` |
 
-The Region ends at ≈ 40 m, far below 1 Continent unit, so the Continent declares an arrival radius (and the Globe another: the Continent ends at ≈ 45 km, 0.045 Globe units; and the Solar System a third: the Globe ends at ≈ 4,500 km, 0.003 Solar System units; and the Galaxy a fourth: the Solar System ends at ≈ 0.045 AU, ≈ 7e-9 Galaxy units) and the Bunny leaps to it off screen behind the chapter card (`docs/design.md`, "The size leap"). Every Act after the City is "start at ~1, grow to ~3, boss at Tier +1" in its own units, which is the House's Speck→Fluff curve, so Hazard sizes, absorb ratios and camera scales all reuse the same shape. The only new code is the unit ladder for the radius readout, which is itself a running gag: the progress pill goes from `1.47 / 3 cm` to `1.47 / 3 Earths` without changing layout.
+The Region ends at ≈ 40 m, far below 1 Continent unit, so the Continent declares an arrival radius (and the Globe another: the Continent ends at ≈ 45 km, 0.045 Globe units; and the Solar System a third: the Globe ends at ≈ 4,500 km, 0.003 Solar System units; and the Galaxy a fourth: the Solar System ends at ≈ 0.045 AU, ≈ 7e-9 Galaxy units) and the Bunny leaps to it off screen behind the chapter card (`docs/legacy/design.md`, "The size leap"). Every Act after the City is "start at ~1, grow to ~3, boss at Tier +1" in its own units, which is the House's Speck→Fluff curve, so Hazard sizes, absorb ratios and camera scales all reuse the same shape. The only new code is the unit ladder for the radius readout, which is itself a running gag: the progress pill goes from `1.47 / 3 cm` to `1.47 / 3 Earths` without changing layout.
 
 ### The floor stays a floor
 
@@ -278,7 +280,7 @@ The eyes stay the whole way. That is the one visual rule: however cosmic it gets
 
 ### Hazards and bosses per new Area (sketch)
 
-Each later Area reuses one of the five existing Hazard behaviours (wanderer with pull, lane patrol, turret, trail-layer, cone blaster) and one boss state machine, reskinned. Names first; numbers later in `docs/design.md`.
+Each later Area reuses one of the five existing Hazard behaviours (wanderer with pull, lane patrol, turret, trail-layer, cone blaster) and one boss state machine, reskinned. Names first; numbers later in `docs/legacy/design.md`.
 
 | Area | Wanderer (Roomba) | Lane patrol (Lint Roller / Mower) | Turret (Spray Bottle) | Trail (Mop / Flusher) | Cone (Leaf Blower / Litter Vac) | Boss |
 |---|---|---|---|---|---|---|

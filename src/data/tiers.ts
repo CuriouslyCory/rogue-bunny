@@ -1,6 +1,6 @@
 /**
  * Tiers (growth stages). Thresholds are the Bunny's **real** radius in cm (world radius × the
- * Area's unit, `bunny.realRadius`), so Tiers stay comparable across Areas; see docs/design.md.
+ * Area's unit, `bunny.realRadius`), so Tiers stay comparable across Areas; see docs/legacy/design.md.
  */
 export interface TierDef {
   /** 1-based Tier number. */

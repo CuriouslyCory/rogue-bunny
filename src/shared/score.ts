@@ -44,7 +44,7 @@ const UNIVERSE_ARRIVAL_CM = SCORE_ARRIVAL_RADIUS.universe * UNIVERSE_UNIT_CM;
  * one Solar System unit (0.01 AU), one Galaxy unit (100 ly) and one Universe unit (10 Mly). Each Act
  * adds a band, keeping scores in plain float range.
  *
- * The size leap into the Continent (≈40 m → 8.5 km, docs/design.md) is not growth: the band from
+ * The size leap into the Continent (≈40 m → 8.5 km, docs/legacy/design.md) is not growth: the band from
  * 50 m (about the most a Region Bunny reaches; the Incinerator falls at ≈30–45 m) to the arrival
  * radius counts nothing, so arriving scores like a 50 m Region Bunny and only Continent growth
  * from 8.5 km adds. The leap into the Globe (≈45 km → 850 km) works the same way: nothing from 60 km
