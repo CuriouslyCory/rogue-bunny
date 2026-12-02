@@ -19,7 +19,8 @@
  * policy); in the Boss Room it breaks the boss by Dashing into it while it is stunned (or outgrows
  * it), then leaves through the front door, which wins the Run; while its Dash is too small to hurt
  * the boss it feeds, preferring Tufts and scrap. It Dashes into Roombas' weak points
- * (rear and sides) once a Dash would hurt them. The summary prints one line per Character: Floors
+ * (rear and sides) once their hit pips (`healthDashes`, as the HUD shows them) are at most
+ * CHASE_MAX_DASHES, and puts a stunned boss its Dash would hurt before any nearer target. The summary prints one line per Character: Floors
  * cleared and the clear rate against the Difficulty's band, deaths (with the map row and Room type
  * each happened in, also printed per Run), timeouts, the Bunny's radius ÷ the Room's Core when hits
  * landed (mean by map row), the map rows reached, the median
@@ -100,12 +101,15 @@ import { progressRadius } from '../src/shared/score';
 import { fluffForRun } from '../src/meta/fluff';
 import { upgradeModifiers } from '../src/meta/upgrades';
 import { canAbsorb, canAbsorbDebris, debrisLocked } from '../src/systems/absorb';
-import { dashHit } from '../src/hazards/health';
+import { healthDashes } from '../src/hazards/health';
 import { isStunned } from '../src/hazards/status';
 import { viewRadiusFor } from '../src/systems/camera';
 import { passesUnder } from '../src/systems/collision';
 import { reachableBy } from '../src/systems/spawner';
 import { wrapWidth } from '../src/world/wrap';
+
+/** The bot goes after a Hazard (not a boss) only while its hit pips show at most this many Dashes. */
+const CHASE_MAX_DASHES = 3;
 
 const args = process.argv.slice(2);
 const opt = (name: string) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
@@ -430,16 +434,18 @@ class Bot implements InputSource {
       const d = Math.hypot(dx, dz) || 1;
       const boss = h instanceof RoboVac9000 ? h : null;
       const hp = h.health;
-      const feeding = !!(h.def.boss && hp && dashHit(r, hp.size, hp.toughness).tooSmall);
+      const feeding = !!(h.def.boss && hp && healthDashes(r, hp) === null);
       const reach = (h.shape.kind === 'circle' ? h.shape.radius : Math.max(h.shape.halfW, h.shape.halfD)) + r;
       // A stunned boss takes one hit per stun: once it has landed, back off before it recovers.
       // A Hazard with health is chased while a Dash would hurt it: a stunned boss, a Roomba's rear.
       const absorbable = (!h.health || h.health.opts.absorbable) && canAbsorb(r, ratio, h.size);
       if (absorbable || (boss?.hittable && !boss.health) || this.breakable(h)) {
-        // A stunned boss a Dash would hurt is worth crossing the Room for (the stun is short).
-        if (d < chaseD && (d < chaseRange || (h.def.boss && h.health))) {
+        // A stunned boss a Dash would hurt is worth crossing the Room for (the stun is short), and
+        // comes before anything nearer (its minis).
+        const key = h.def.boss && h.health ? -1 : d;
+        if (key < chaseD && (d < chaseRange || (h.def.boss && h.health))) {
           chase = h;
-          chaseD = d;
+          chaseD = key;
         }
         continue;
       }
@@ -536,13 +542,18 @@ class Bot implements InputSource {
     return { x, z, urgent, chase, near: this.nearDanger };
   }
 
-  /** A Dash into `h` now would hurt it: it has health, the Dash is ready and not too small, and (a boss) it is stunned. */
+  /**
+   * Worth Dashing into `h` now (`healthDashes`, the HUD's hit pips): it has health, the Dash is
+   * ready, and it is a stunned boss a Dash would hurt, or another Hazard that breaks in at most
+   * CHASE_MAX_DASHES (a bigger one is kept away from, as a player reading its pips would).
+   */
   private breakable(h: Hazard): boolean {
     const hp = h.health;
     const b = this.run.bunny;
     if (!hp || b.dashCooldownLeft > 0.3) return false;
-    if (h.def.boss && !isStunned(h)) return false;
-    return !dashHit(b.radius, hp.size, hp.toughness).tooSmall;
+    const dashes = healthDashes(b.radius, hp);
+    if (dashes === null) return false;
+    return h.def.boss ? isStunned(h) : dashes <= CHASE_MAX_DASHES;
   }
 
   private pickTarget(): void {
@@ -552,7 +563,7 @@ class Bot implements InputSource {
     this.planner.ensure();
     this.planner.flood();
     // Too small for a Dash to hurt the boss: feed, looking further and putting Tufts and scrap first (they don't last).
-    const feed = this.run.hazards.hazards.some((h) => h.def.boss && !h.dead && h.health && dashHit(r, h.health.size, h.health.toughness).tooSmall);
+    const feed = this.run.hazards.hazards.some((h) => h.def.boss && !h.dead && h.health && healthDashes(r, h.health) === null);
     const near = debris.query(bunny.x, bunny.z, viewRadiusFor(r, this.run.tier) * sight * (feed ? 1.5 : 1));
     // Against Sagittarius A*, leave star clusters for it to choke on (two quickly stun it).
     const sgr = this.run.hazards.hazards.find((h): h is SagittariusA => h instanceof SagittariusA && !h.dead && !canAbsorb(r, ratio, h.size));
