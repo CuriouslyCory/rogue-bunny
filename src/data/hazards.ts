@@ -30,10 +30,30 @@ import type { HazardModelId } from '../hazards/models';
 import { AREA_ORDER, nextArea, type AreaId } from '../world/types';
 import { AREAS, areaUnit } from './areas';
 import { getTier } from './tiers';
-import { HAZARD_HEALTH, WEAK_POINTS } from './massHealth';
+import { HAZARD_HEALTH, WEAK_POINTS, type WeakArc } from './massHealth';
 
 /** Seconds a Roomba / Mop / Upright Vacuum holds still after landing a hit (no pinning against walls). */
 export const HAZARD_RECOIL = 1.4;
+
+/**
+ * Gone Rogue health (src/hazards/health.ts, docs/design.md "Health and damage"): health =
+ * size³ × `toughness`, Broken by Dashes into the weak point (`weakArcs`, WEAK_POINTS), dropping
+ * `scrapPieces` of scrap; never absorbed by size (a boss's outgrow path aside). A tuning without
+ * one keeps the inherited absorb rule (the Areas past the House).
+ */
+export interface HealthTuning {
+  toughness: number;
+  weakArcs: readonly WeakArc[];
+  scrapPieces: number;
+}
+
+/** A Hazard's rank: its toughness and scrap pieces (HAZARD_HEALTH). Elites come with Elite Rooms. */
+export type HazardRank = keyof typeof HAZARD_HEALTH.toughness;
+
+/** Health for a Hazard of `rank` with these weak-point arcs. */
+export function rankedHealth(weakArcs: readonly WeakArc[], rank: HazardRank = 'normal'): HealthTuning {
+  return { toughness: HAZARD_HEALTH.toughness[rank], weakArcs, scrapPieces: HAZARD_HEALTH.scrapPieces[rank] };
+}
 
 export type PerTier = readonly [number, number, number, number, number, ...number[]];
 
@@ -122,12 +142,8 @@ export interface RoombaTuning {
   pulseAxis?: 'y' | 'all';
   pulseAmount?: number;
   pulseRate?: number;
-  /**
-   * Gone Rogue health (src/hazards/health.ts): Broken by Dashes into the weak point (the Bunny more
-   * than `weakAngle` radians off its facing: the rear and sides), never absorbed by size. Without
-   * it the inherited absorb rule applies (the Areas past the House).
-   */
-  health?: { toughness: number; weakAngle: number; scrapPieces: number };
+  /** Gone Rogue health (`HealthTuning`): the House's Roombas; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const ROOMBA: RoombaTuning = {
@@ -146,7 +162,7 @@ export const ROOMBA: RoombaTuning = {
   modelSize: 17,
   spinNode: 'side_brush',
   spinRate: 14,
-  health: { toughness: HAZARD_HEALTH.toughness.normal, weakAngle: WEAK_POINTS.roomba.minAngle, scrapPieces: HAZARD_HEALTH.scrapPieces.normal },
+  health: rankedHealth(WEAK_POINTS.roomba),
 };
 
 /** Mini Roombas summoned by the boss: Roomba behaviour, smaller and faster (and its health and weak point). */
@@ -195,8 +211,6 @@ export interface LaneTuning {
   stickSeconds: number;
   /** Extra invulnerability after being released (so it can roll clear). */
   releaseInvulnerability: number;
-  /** Fraction of the Bunny's volume (r³) shed per hit. */
-  shedFraction: number;
   /** Fling on release (or knockback without sticking): max(releaseCm, releaseRadii × radius). */
   releaseCm: number;
   releaseRadii: number;
@@ -233,6 +247,8 @@ export interface LaneTuning {
    * from its ends. Otherwise the lane is planned through the spawn point as usual.
    */
   filamentReach?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Lint Roller; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const LINT_ROLLER: LaneTuning = {
@@ -246,12 +262,12 @@ export const LINT_ROLLER: LaneTuning = {
   endPause: 0.6,
   stickSeconds: 1.0,
   releaseInvulnerability: 0.8,
-  shedFraction: 0.08,
   releaseCm: 10,
   releaseRadii: 2.5,
   hitPause: 0,
   modelId: 'lint_roller',
   spinNode: 'drum',
+  health: rankedHealth(WEAK_POINTS.lint_roller),
 };
 
 export const BROOM = {
@@ -272,6 +288,8 @@ export const BROOM = {
   sweepTime: 0.45,
   /** Within this distance the broom aims its arc at the Bunny. */
   aggroRange: 170,
+  /** Gone Rogue health: Broken by Dashes into the bristle head's sides (its sweep hurts). */
+  health: rankedHealth(WEAK_POINTS.broom),
 };
 
 /** Turret (Spray Bottle, Sprinkler, Pressure Washer): aim lane telegraph, then a burst of droplets. */
@@ -312,6 +330,8 @@ export interface TurretTuning {
   dropletColor?: string;
   /** Extra peak height of a droplet's flight arc (world units; default 0: a straight fall from the nozzle). The Volcano lobs its lava bombs. */
   dropletArc?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Spray Bottle; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const SPRAY_BOTTLE: TurretTuning = {
@@ -337,6 +357,7 @@ export const SPRAY_BOTTLE: TurretTuning = {
   idleSpin: 0,
   wetSeconds: 0,
   wetMultiplier: 1,
+  health: rankedHealth(WEAK_POINTS.spray_bottle),
 };
 
 /** Patrol loop leaving a fading wet trail that slows (Mop, Street Flusher). */
@@ -382,6 +403,8 @@ export interface MopTuning {
   /** Model node that breathes (scale, ± `pulseAmount`) while it moves: the Supernova Remnant's `shell`. */
   pulseNode?: string;
   pulseAmount?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Mop; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const MOP: MopTuning = {
@@ -401,6 +424,7 @@ export const MOP: MopTuning = {
   slowMultiplier: 0.5,
   modelId: 'mop',
   modelSize: 15,
+  health: rankedHealth(WEAK_POINTS.mop),
 };
 
 /** Air cone (the Upright Vacuum and Litter Vacuum suck, the Leaf Blower blows). */
@@ -411,8 +435,6 @@ export interface AirConeTuning {
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  /** Fraction of the Bunny's volume shed on a contact hit (0: none). */
-  shedFraction: number;
   speed: PerTier;
   turnRate: number;
   /** Cone half-angle (radians) and reach (cm from the intake / nozzle). */
@@ -447,6 +469,8 @@ export interface AirConeTuning {
   warmColor?: string;
   airColor?: string;
   coneOpacity?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Upright Vacuum; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const UPRIGHT_VACUUM: AirConeTuning = {
@@ -457,7 +481,6 @@ export const UPRIGHT_VACUUM: AirConeTuning = {
   damage: 1,
   knockbackCm: 40,
   knockbackRadii: 3,
-  shedFraction: 0.06,
   speed: [10, 12, 15, 18, 26],
   turnRate: 0.9,
   coneHalfAngle: 0.5,
@@ -472,6 +495,7 @@ export const UPRIGHT_VACUUM: AirConeTuning = {
   nozzleOffset: 0.7,
   modelId: 'upright_vacuum',
   modelSize: 30,
+  health: rankedHealth(WEAK_POINTS.upright_vacuum),
 };
 
 /** Area boss (Robo-Vac 9000, Street Sweeper, Garbage Truck, Incinerator, Ice Sheet): hunt, telegraphed charges, stun + hit, summons. */
@@ -485,8 +509,6 @@ export interface BossTuning {
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  /** Mass shed by the Bunny when hit by the boss. */
-  shedFraction: number;
   introTime: number;
   huntSpeed: number;
   turnRate: number;
@@ -522,18 +544,18 @@ export interface BossTuning {
   ash?: AshTuning;
   /**
    * Gone Rogue health (the House's Robo-Vac 9000): health = size³ × toughness in place of `hits`;
-   * Dashes into its weak point (more than `weakAngle` radians off its facing: the rear dust bin) or
-   * anywhere while stunned deal damage. It can still be absorbed at its absorb size. Without it the
+   * Dashes into its weak point (`weakArcs`: the rear dust bin) or anywhere while stunned deal
+   * damage. It can still be absorbed at its absorb size. Without it the
    * inherited Hit ledger applies (`AREA_BOSSES.hits`).
    */
-  health?: { toughness: number; weakAngle: number; scrapPieces: number };
+  health?: HealthTuning;
 }
 
 /**
  * A boss's ranged volley (the Incinerator's chimney): every `interval` s while it hunts (or
  * recovers) on screen it locks an amber lane at its target for `telegraph` s, then fires `count`
- * pellets along it. A pellet hit deals `damage` with knockback and sheds `shedFraction` of the
- * Bunny's volume.
+ * pellets along it. A pellet hit deals `damage` with knockback (the hit sheds mass as any hit does:
+ * `hitShare`).
  */
 export interface AshTuning {
   interval: number;
@@ -549,7 +571,6 @@ export interface AshTuning {
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  shedFraction: number;
   /** Launch point along the boss's facing, as a fraction of its size (negative: behind the centre). */
   originOffset: number;
   /** Pellet colour and glow (default: ash grey with an ember glow; the Orbital Sweeper fires red laser bolts). */
@@ -570,7 +591,6 @@ export const ROBOVAC_9000: BossTuning = {
   damage: 1,
   knockbackCm: 70,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 2.5,
   huntSpeed: 120,
   turnRate: 2.4,
@@ -592,7 +612,7 @@ export const ROBOVAC_9000: BossTuning = {
   onDefeat: 'openExit',
   modelId: 'robovac_9000',
   modelSize: 36,
-  health: { toughness: HAZARD_HEALTH.toughness.boss, weakAngle: WEAK_POINTS.robovac_9000.minAngle, scrapPieces: HAZARD_HEALTH.scrapPieces.boss },
+  health: rankedHealth(WEAK_POINTS.robovac_9000, 'boss'),
 };
 
 // ── Neighborhood Hazards (Tiers 5–7, Bunny radius ≈ 50–250 cm) ──
@@ -639,7 +659,6 @@ export const LAWN_MOWER: LaneTuning = {
   endPause: 0.8,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.07,
   releaseCm: 120,
   releaseRadii: 3,
   hitPause: 1,
@@ -655,7 +674,6 @@ export const LEAF_BLOWER: AirConeTuning = {
   damage: 1,
   knockbackCm: 80,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: outdoorTiers(45, 60, 80),
   turnRate: 1,
   coneHalfAngle: 0.45,
@@ -712,7 +730,6 @@ export const STREET_SWEEPER: BossTuning = {
   damage: 1,
   knockbackCm: 220,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3,
   huntSpeed: 380,
   turnRate: 1.8,
@@ -810,7 +827,6 @@ export const LITTER_VACUUM: AirConeTuning = {
   damage: 1,
   knockbackCm: 300,
   knockbackRadii: 2.5,
-  shedFraction: 0.05,
   speed: cityTiers(160, 220, 300),
   turnRate: 0.8,
   coneHalfAngle: 0.5,
@@ -863,7 +879,6 @@ export const GARBAGE_TRUCK: BossTuning = {
   damage: 1,
   knockbackCm: 800,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3,
   huntSpeed: 1300,
   turnRate: 1.5,
@@ -940,7 +955,6 @@ export const SNOWPLOW: LaneTuning = {
   endPause: 0.8,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.07,
   releaseCm: 2.5,
   releaseRadii: 3.5,
   hitPause: 1,
@@ -962,7 +976,6 @@ export const FREIGHT_TRAIN: LaneTuning = {
   endPause: 1.2,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 3.5,
   hitPause: 0.5,
@@ -1031,7 +1044,6 @@ export const WATER_BOMBER: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: regionTiers(1.8, 2.6),
   turnRate: 0.7,
   coneHalfAngle: 0.42,
@@ -1068,7 +1080,6 @@ export const INCINERATOR: BossTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3,
   huntSpeed: 6,
   turnRate: 1.4,
@@ -1102,7 +1113,6 @@ export const INCINERATOR: BossTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     /** The chimney stands ≈ 600 cm behind the centre of the 1800 cm footprint. */
     originOffset: -0.33,
   },
@@ -1154,7 +1164,6 @@ export const GLACIER_TONGUE: LaneTuning = {
   endPause: 1.6,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 4,
   hitPause: 1.5,
@@ -1228,7 +1237,6 @@ export const HURRICANE: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: continentTiers(2, 2.8),
   turnRate: 0.6,
   coneHalfAngle: 0.5,
@@ -1309,7 +1317,6 @@ export const ICE_SHEET: IceSheetTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.05,
   introTime: 3.5,
   /** About half the Incinerator's (6): a Tier 13 Bunny (18 units/s) outruns it easily. */
   huntSpeed: 3.2,
@@ -1385,7 +1392,6 @@ export const SPACE_STATION: LaneTuning = {
   endPause: 1.2,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 4,
   hitPause: 1.5,
@@ -1468,7 +1474,6 @@ export const GLOBE_HURRICANE: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: globeTiers(2, 2.8),
   turnRate: 0.6,
   coneHalfAngle: 0.5,
@@ -1566,7 +1571,6 @@ export const ORBITAL_SWEEPER: OrbitalSweeperTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3.5,
   /** Below the Incinerator's (6): a Tier 15 Bunny (18 units/s) outruns it. */
   huntSpeed: 5,
@@ -1605,7 +1609,6 @@ export const ORBITAL_SWEEPER: OrbitalSweeperTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     originOffset: 0.33,
     color: '#ff8a80',
     glow: '#ff2a1a',
@@ -1668,7 +1671,6 @@ export const COMET: LaneTuning = {
   endPause: 1.2,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 4,
   hitPause: 1.2,
@@ -1750,7 +1752,6 @@ export const SOLAR_FLARE: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: solarTiers(1.8, 2.6),
   turnRate: 0.6,
   coneHalfAngle: 0.45,
@@ -1836,7 +1837,6 @@ export const THE_SUN: SunTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.05,
   introTime: 3.5,
   /** The Orbital Sweeper's: a Tier 17 Bunny (18 units/s) outruns it. */
   huntSpeed: 5,
@@ -1875,7 +1875,6 @@ export const THE_SUN: SunTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     originOffset: 0.9,
     color: '#ffd27a',
     glow: '#ff8a1a',
@@ -2142,7 +2141,6 @@ export const SAGITTARIUS_A: SagittariusTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.05,
   introTime: 3.5,
   /** Slower than the Sun (5): its pull does the hunting. */
   huntSpeed: 4.2,
@@ -2183,7 +2181,6 @@ export const SAGITTARIUS_A: SagittariusTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     originOffset: 0.5,
     color: '#e6f4ff',
     glow: '#6fd3ff',
@@ -2279,7 +2276,7 @@ export const COLLIDING_GALAXY: LaneTuning = {
  * the muzzle to the end of its range and blinks faster for `telegraph` s while the star swells.
  * Then the burst: a narrow white beam shoots along the locked lane at `beamSpeed` (it crosses the
  * whole range in about a quarter second) and stays lit for `fire` s: one hit per burst (damage,
- * knockback sideways off the lane, sheds `shedFraction`). Then `cooldown`. Dodge by stepping off
+ * knockback sideways off the lane, sheds mass like any hit). Then `cooldown`. Dodge by stepping off
  * the lane during the telegraph.
  */
 export interface BurstTuning {
@@ -2289,7 +2286,6 @@ export interface BurstTuning {
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  shedFraction: number;
   /** Beam length from the muzzle. */
   range: PerTier;
   /** Beam width (full). */
@@ -2323,7 +2319,6 @@ export const GAMMA_RAY_BURST: BurstTuning = {
   damage: 1,
   knockbackCm: 1.5,
   knockbackRadii: 1.4,
-  shedFraction: 0.03,
   /** Long: past the Pulsar's 9 / 12 and the Sunspot's bolts. */
   range: universeTiers(28, 36),
   beamWidth: 0.9,
@@ -2509,8 +2504,8 @@ export interface TierSpawnTable {
   budget: readonly [number, number];
   /** Seconds between spawns at the start / end of the Tier. */
   interval: readonly [number, number];
-  /** Relative weights and per-type caps. */
-  types: Readonly<Record<string, { weight: number; max: number }>>;
+  /** Relative weights and per-type caps; `elite`: spawned as an Elite (toughness 2, HAZARD_HEALTH; Elite Rooms, after phase 1). */
+  types: Readonly<Record<string, { weight: number; max: number; elite?: boolean }>>;
 }
 
 export const DIRECTOR = {

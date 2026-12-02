@@ -67,6 +67,8 @@ export class UprightVacuum extends BaseHazard {
     readonly cfg: AirConeTuning = UPRIGHT_VACUUM,
   ) {
     super(id, def, x, z, cfg.size, cfg.modelId);
+    // Gone Rogue health (the House's Upright Vacuum): the intake and its suction cone hurt; the rear and sides can be hit.
+    this.initHealth(cfg.health);
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     this.recoilHeight = cfg.height;
     this.yaw = rng.range(-Math.PI, Math.PI);
@@ -147,7 +149,7 @@ export class UprightVacuum extends BaseHazard {
         b.stats.removeSource(WET_SOURCE);
         b.stats.add({ stat: 'speed', op: 'mul', value: c.wetMultiplier ?? 1, source: WET_SOURCE, priority: TIMED_PRIORITY, duration: c.wetSeconds });
       }
-    } else applySuction(run, it.x, it.z, c.suctionStrength, falloff, dt);
+    } else applySuction(run, it.x, it.z, c.suctionStrength, falloff, dt, this.size);
   }
 
   /** Swells `name` by up to `amount` through the warm-up, pulses it while the air is on, rests it while off (the Solar Flare's `loop`). */

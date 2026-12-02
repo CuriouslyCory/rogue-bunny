@@ -23,7 +23,7 @@ import { canAbsorb } from '../systems/absorb';
 import { viewRadiusFor } from '../systems/camera';
 import { maxSpeedFor } from '../systems/movement';
 import { bunnyHitShare, ignoresBunny } from './common';
-import { healthDashes, onWeakSide } from './health';
+import { healthDashes, onWeakArc, onWeakPoint } from './health';
 import type { Hazard } from './index';
 import { isStunned } from './status';
 
@@ -50,14 +50,14 @@ export function hazardDashes(run: Run, h: Hazard): number | null {
 /**
  * True if a Dash from where the Bunny is, the way it is dashing (or else facing), would land on
  * `h`'s weak point within READOUT.linedUpReach Dash lengths: the Bunny's path first touches `h`'s
- * body at a point on its weak-point arc (`weakAngle`), or anywhere while `h` is stunned. Only for a
+ * body at a point on its weak point (`weakArcs`), or anywhere while `h` is stunned. Only for a
  * Hazard with health.
  */
 export function dashLinedUp(run: Run, h: Hazard): boolean {
   const b = run.bunny;
   if (!h.health || h.dead || h.intangible) return false;
   const stunned = isStunned(h);
-  if (!stunned && (h.weakAngle === undefined || h.yaw === undefined)) return false;
+  if (!stunned && (h.weakArcs === undefined || h.yaw === undefined)) return false;
   const dx = b.dashing ? b.dashDirX : Math.sin(b.heading);
   const dz = b.dashing ? b.dashDirZ : Math.cos(b.heading);
   const fx = b.x - h.x;
@@ -74,7 +74,32 @@ export function dashLinedUp(run: Run, h: Hazard): boolean {
     t = along - Math.sqrt(disc);
     if (t > dashLength(b) * READOUT.linedUpReach) return false;
   }
-  return stunned || onWeakSide(h.x, h.z, h.yaw!, h.weakAngle!, b.x + dx * t, b.z + dz * t);
+  return stunned || onWeakPoint(h.x, h.z, h.yaw!, h.weakArcs!, b.x + dx * t, b.z + dz * t);
+}
+
+/**
+ * The direction (a yaw: radians about +Y, 0 = +Z) from `h`'s centre to come at its weak point from
+ * the point (x, z): straight in if (x, z) is already on it, else the middle of the nearest arc.
+ * Null while any side will do (it is stunned, or its whole body is a weak point) or it has none.
+ * The sim's bot steers by it.
+ */
+export function weakPointBearing(h: Hazard, x: number, z: number): number | null {
+  const arcs = h.weakArcs;
+  if (!h.health || !arcs || h.yaw === undefined || isStunned(h)) return null;
+  if (arcs.some((a) => a.half >= Math.PI)) return null;
+  const here = Math.atan2(x - h.x, z - h.z);
+  if (onWeakArc(arcs, here - h.yaw)) return here;
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const a of arcs) {
+    const bearing = h.yaw + a.centre;
+    const d = Math.abs(Math.atan2(Math.sin(bearing - here), Math.cos(bearing - here)));
+    if (d < bestD) {
+      best = bearing;
+      bestD = d;
+    }
+  }
+  return best;
 }
 
 /**

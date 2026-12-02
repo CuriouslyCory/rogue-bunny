@@ -1,4 +1,6 @@
 /** Input → Bunny velocity, Dash, rolling, and Bunny timers. */
+import { clamp } from '../core/math';
+import { SIZE_COSTS } from '../data/massHealth';
 import { TUNING } from '../data/tuning';
 import type { Bunny } from '../entities/bunny';
 import type { InputState } from '../core/input';
@@ -6,6 +8,17 @@ import { SYSTEM_ORDER, type System } from '../game/system';
 
 export function maxSpeedFor(bunny: Bunny): number {
   return bunny.stats.get('speed') * TUNING.speedPerRadius * bunny.radius;
+}
+
+/**
+ * Size has costs (docs/design.md): a bigger Bunny accelerates and turns more slowly. The multiplier
+ * on its acceleration (turning runs through the same velocity blend) at `radius` (world units):
+ * 1 up to SIZE_COSTS.agility.fullRadius, then (fullRadius / radius) ^ exponent, never below `min`.
+ */
+export function agilityFor(radius: number): number {
+  const c = SIZE_COSTS.agility;
+  if (radius <= c.fullRadius) return 1;
+  return clamp((c.fullRadius / radius) ** c.exponent, c.min, 1);
 }
 
 /** Pure-ish movement step, exported for tests and bots. */
@@ -54,7 +67,8 @@ export function stepBunnyMovement(bunny: Bunny, input: InputState, dt: number, o
     bunny.vz = bunny.dashDirZ * s;
   } else {
     const hasInput = mx !== 0 || mz !== 0;
-    const rate = hasInput ? stats.acceleration * TUNING.accelRate : TUNING.friction;
+    // Steering towards the input (speeding up and turning) is slower for a bigger Bunny; letting go is not.
+    const rate = hasInput ? stats.acceleration * TUNING.accelRate * agilityFor(bunny.radius) : TUNING.friction;
     const k = Math.min(1, rate * dt);
     bunny.vx += (mx * maxSpeed - bunny.vx) * k;
     bunny.vz += (mz * maxSpeed - bunny.vz) * k;

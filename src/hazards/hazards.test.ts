@@ -151,15 +151,16 @@ describe('absorbing Hazards', () => {
     const b2 = fresh.run.bunny;
     const absorbed2: string[] = [];
     fresh.events.on('hazardAbsorbed', (e) => absorbed2.push(e.defId));
-    const bottle = fresh.run.hazards.spawn('spray_bottle', b2.x + 300, b2.z);
+    // (The Neighborhood's Sprinkler: every House Hazard has health now.)
+    const bottle = fresh.run.hazards.spawn('sprinkler', b2.x + 300, b2.z);
     expect(bottle.health).toBeUndefined();
     b2.setRadius(absorbRadiusFor(bottle.size, b2.stats.get('absorbRatio')) + 0.5);
     const r0 = b2.radius;
     bottle.x = b2.x + b2.radius;
     bottle.z = b2.z;
     fresh.run.update(1 / 60);
-    expect(absorbed2).toEqual(['spray_bottle']);
-    expect(fresh.run.hazards.count('spray_bottle')).toBe(0);
+    expect(absorbed2).toEqual(['sprinkler']);
+    expect(fresh.run.hazards.count('sprinkler')).toBe(0);
     expect(fresh.run.hazardsAbsorbed).toBe(1);
     expect(b2.radius).toBeGreaterThan(r0);
   });
@@ -431,6 +432,8 @@ describe('roguelike hooks', () => {
     b.setRadius(10);
     const h = run.hazards.spawn('upright_vacuum', b.x + b.radius + UPRIGHT_VACUUM.size - 2, b.z) as UprightVacuum;
     h.state = 'on';
+    // Its intake towards the Bunny (its rear and sides are its weak point, where contact never hurts).
+    h.yaw = yawOf(b.x - h.x, b.z - h.z);
     const share = bunnyHitShare(b, h.size, UPRIGHT_VACUUM.damage);
     run.hazards.update(1 / 60, run);
     expect(b.radius).toBeCloseTo(10 * Math.cbrt(1 - share));

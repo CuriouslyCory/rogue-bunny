@@ -76,14 +76,70 @@ export const HAZARD_HEALTH = {
 };
 
 /**
- * Weak points as an arc of the Hazard's body, measured from its facing (0 = straight ahead):
- * the Bunny's centre must be more than `minAngle` radians off the facing to be on the weak point.
+ * An arc of a Hazard's body, as angles off its facing (radians: 0 straight ahead, ±π straight
+ * behind; positive the way yaw turns). The Bunny's centre within `half` of `centre` is on it.
+ */
+export interface WeakArc {
+  readonly centre: number;
+  readonly half: number;
+}
+
+const deg = (d: number): number => (d * Math.PI) / 180;
+
+/** The rear and sides: everything more than `minDeg` degrees off the facing. */
+export function rearArc(minDeg: number): WeakArc {
+  return { centre: Math.PI, half: Math.PI - deg(minDeg) };
+}
+
+/** Both sides (or both ends of something that rolls front to back): `halfDeg` either side of ±90°. */
+export function sideArcs(halfDeg: number): WeakArc[] {
+  return [
+    { centre: Math.PI / 2, half: deg(halfDeg) },
+    { centre: -Math.PI / 2, half: deg(halfDeg) },
+  ];
+}
+
+/** The whole body (360°): the Hazard hurts only with what it shoots. */
+export const WHOLE_BODY: readonly WeakArc[] = [{ centre: 0, half: Math.PI }];
+
+/**
+ * Weak points (docs/design.md, "Weak points"): the arcs of each Hazard's body a Dash damages. The
+ * working end hurts; the rest can be hit. While a Hazard is stunned its whole body is one.
  */
 export const WEAK_POINTS = {
-  /** Roomba: the front bumper and side brushes hurt; the rear and sides can be hit. */
-  roomba: { minAngle: (60 * Math.PI) / 180 },
-  /** Robo-Vac 9000: only the rear dust bin (a 100° arc behind it), or anywhere while stunned. */
-  robovac_9000: { minAngle: (130 * Math.PI) / 180 },
+  /** Roomba (robot vacuum): the front bumper and side brushes hurt; the rear and sides can be hit. */
+  roomba: [rearArc(60)],
+  /** Lint Roller (robotic lint roller): the rolling surface hurts, front and back; the two ends of the roller can be hit. */
+  lint_roller: sideArcs(45),
+  /** Broom (robot sweeping arm): the bristle sweep in front hurts; its sides can be hit. */
+  broom: sideArcs(50),
+  /** Spray Bottle (automatic disinfectant sprayer): only its spray hurts; anywhere on its body can be hit. */
+  spray_bottle: WHOLE_BODY,
+  /** Mop (robot mop): the front and the wet pad hurt (its trail slows); the rear and sides can be hit. */
+  mop: [rearArc(60)],
+  /** Upright Vacuum (self-driving stick vacuum): the intake and its suction cone hurt; the rear and sides can be hit. */
+  upright_vacuum: [rearArc(60)],
+  /** Robo-Vac 9000 (HOMEBASE's body): only the rear dust bin (a 100° arc behind it), or anywhere while stunned. */
+  robovac_9000: [rearArc(130)],
+} satisfies Readonly<Record<string, readonly WeakArc[]>>;
+
+/**
+ * Size has costs (docs/design.md, "Size has costs"): suction pulls a bigger Bunny less, and a
+ * bigger Bunny accelerates and turns more slowly.
+ */
+export const SIZE_COSTS = {
+  /**
+   * Suction pull × (fullMassRatio / massRatio) ^ exponent, kept between `min` and 1, where
+   * massRatio is the Bunny's mass over the suction source's (radius³ / size³): full pull up to
+   * fullMassRatio (the Bunny at half the source's size), then falling as the Bunny's mass grows.
+   */
+  suction: { fullMassRatio: 0.125, exponent: 1 / 3, min: 0.35 },
+  /**
+   * Acceleration (and so turning, which runs through the same velocity blend) × (fullRadius /
+   * radius) ^ exponent, kept between `min` and 1: full agility up to `fullRadius` (world units:
+   * cm in the House), then falling as the Bunny grows (about 0.54 at 35 cm).
+   */
+  agility: { fullRadius: 3, exponent: 0.25, min: 0.5 },
 };
 
 /** Reading the fight (docs/design.md, "Reading it at a glance"): which Hazards the HUD marks, and when. */

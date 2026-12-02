@@ -71,6 +71,8 @@ export class Mop extends BaseHazard {
     readonly cfg: MopTuning = MOP,
   ) {
     super(id, def, x, z, cfg.size, cfg.modelId);
+    // Gone Rogue health (the House's Mop): the front and the wet pad hurt; the rear and sides can be hit.
+    this.initHealth(cfg.health);
     this.recoilHeight = cfg.height;
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     // Absolute margins are real cm (4 cm inset, 60 cm fallback leg, 60 cm/s puddle budget).

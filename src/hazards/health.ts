@@ -11,7 +11,8 @@
  *   dashReachRadius(size, toughness)          the smallest radius whose Dash hurts a Hazard
  *   dashesToBreak(radius, size, toughness, damageTaken?, mult?)
  *                                             Dashes left to break it (hit pips), or null ("too small")
- *   onWeakSide(hx, hz, yaw, weakAngle, x, z)  is (x, z) on a Hazard's weak-point arc
+ *   onWeakPoint(hx, hz, yaw, arcs, x, z)      is (x, z) on a Hazard's weak point (its arcs)
+ *   dangerArcs(arcs)                          the rest of its body (the dangerous side)
  *
  * `HazardHealth` is a Hazard's health state (damage taken, the last Dash that landed). Hazards
  * that carry one are Broken, not outgrown: the HazardManager never absorbs them by size (bosses
@@ -21,7 +22,7 @@
 import type { Rng } from '../core/rng';
 import { clamp } from '../core/math';
 import { AREAS } from '../data/areas';
-import { CORE, HAZARD_HEALTH, HIT } from '../data/massHealth';
+import { CORE, HAZARD_HEALTH, HIT, type WeakArc } from '../data/massHealth';
 import { TUNING } from '../data/tuning';
 import type { Debris } from '../entities/debris';
 import type { Run } from '../game/run';
@@ -74,14 +75,61 @@ export function healthDashes(radius: number, hp: HazardHealth): number | null {
   return dashesToBreak(radius, hp.size, hp.toughness, hp.damage);
 }
 
+/** Wraps an angle to (-π, π]. */
+function wrap(a: number): number {
+  return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/** Pure: the angle (radians, (-π, π]) of the point (x, z) off the facing `yaw` of a Hazard at (hx, hz): 0 straight ahead. */
+export function angleOffFacing(hx: number, hz: number, yaw: number, x: number, z: number): number {
+  return wrap(Math.atan2(x - hx, z - hz) - yaw);
+}
+
+/** Pure: true if the angle `a` off a Hazard's facing lies on one of its weak-point `arcs`. */
+export function onWeakArc(arcs: readonly WeakArc[], a: number): boolean {
+  return arcs.some((arc) => arc.half >= Math.PI || Math.abs(wrap(a - arc.centre)) <= arc.half);
+}
+
 /**
- * Pure: true if the point (x, z) is on the weak-point arc of a Hazard at (hx, hz) facing `yaw`:
- * more than `weakAngle` radians off its facing (0 = straight ahead; 0 makes the whole body weak).
+ * Pure: true if the point (x, z) is on the weak point (`arcs`, src/data/massHealth.ts WEAK_POINTS)
+ * of a Hazard at (hx, hz) facing `yaw`.
  */
-export function onWeakSide(hx: number, hz: number, yaw: number, weakAngle: number, x: number, z: number): boolean {
-  let a = Math.atan2(x - hx, z - hz) - yaw;
-  a = Math.atan2(Math.sin(a), Math.cos(a));
-  return Math.abs(a) > weakAngle;
+export function onWeakPoint(hx: number, hz: number, yaw: number, arcs: readonly WeakArc[], x: number, z: number): boolean {
+  return onWeakArc(arcs, angleOffFacing(hx, hz, yaw, x, z));
+}
+
+/**
+ * Pure: the rest of the body (the dangerous side) as arcs: the complement of `arcs` round the
+ * circle, merged where they overlap. Empty when the weak point covers the whole body.
+ */
+export function dangerArcs(arcs: readonly WeakArc[]): WeakArc[] {
+  const TAU = Math.PI * 2;
+  // Weak intervals on [0, 2π), split where they wrap, then merged.
+  const spans: Array<[number, number]> = [];
+  for (const arc of arcs) {
+    if (arc.half >= Math.PI) return [];
+    if (arc.half <= 0) continue;
+    const lo = (((arc.centre - arc.half) % TAU) + TAU) % TAU;
+    const hi = lo + arc.half * 2;
+    if (hi > TAU) spans.push([lo, TAU], [0, hi - TAU]);
+    else spans.push([lo, hi]);
+  }
+  if (spans.length === 0) return [{ centre: 0, half: Math.PI }];
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const s of spans) {
+    const last = merged.at(-1);
+    if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+    else merged.push([s[0], s[1]]);
+  }
+  // The gaps between them, the last one running round past 2π to the first.
+  const out: WeakArc[] = [];
+  for (let i = 0; i < merged.length; i++) {
+    const from = merged[i]![1];
+    const to = i + 1 < merged.length ? merged[i + 1]![0] : merged[0]![0] + TAU;
+    if (to - from > 1e-9) out.push({ centre: wrap((from + to) / 2), half: (to - from) / 2 });
+  }
+  return out;
 }
 
 /**

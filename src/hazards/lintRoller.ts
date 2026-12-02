@@ -287,6 +287,8 @@ export class LintRoller extends BaseHazard {
     private readonly cfg: LaneTuning = LINT_ROLLER,
   ) {
     super(id, def, x, z, cfg.size, cfg.modelId);
+    // Gone Rogue health (the House's Lint Roller): the rolling surface hurts front and back; the two ends can be hit.
+    this.initHealth(cfg.health);
     this.model.scale.setScalar(cfg.size / (cfg.modelSize ?? cfg.size));
     const ring = cfg.ringReach ? joinRing(run, x, z, cfg.ringReach, cfg.size) : null;
     if (ring) {

@@ -160,7 +160,7 @@ export class HazardDirector {
     const [inner, outer] = spawnRing(viewR, fp.radius, run.unit);
     const spot = this.findSpot(run, fp.radius, fp.height, inner, outer, def.spawnZones);
     if (!spot) return;
-    mgr.spawn(id, spot.x, spot.z);
+    mgr.spawn(id, spot.x, spot.z, { elite: table?.types[id]?.elite });
     this.roomSpawns++;
   }
 
