@@ -85,3 +85,11 @@ export const WEAK_POINTS = {
   /** Robo-Vac 9000: only the rear dust bin (a 100° arc behind it), or anywhere while stunned. */
   robovac_9000: { minAngle: (130 * Math.PI) / 180 },
 };
+
+/** Reading the fight (docs/design.md, "Reading it at a glance"): which Hazards the HUD marks, and when. */
+export const READOUT = {
+  /** Hit pips and the hit preview cover Hazards within this × the view radius of the Bunny (edge to edge for the preview). */
+  range: 1,
+  /** The weak-point arc brightens when a Dash would touch it within this many Dash lengths (`dashLinedUp`). */
+  linedUpReach: 1.5,
+};

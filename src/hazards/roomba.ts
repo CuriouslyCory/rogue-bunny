@@ -20,7 +20,7 @@
  * `wanderRange` (Keepsake effect) makes it home in on the Decoy.
  */
 import type { Rng } from '../core/rng';
-import { QUASAR, BLACK_HOLE, DEBRIS_SATELLITE, ROGUE_ASTEROID, FLOOR_SCRUBBER, HAZARD_RECOIL, LANDFILL_COMPACTOR, MINI_COMPACTOR, MINI_MOWER, MINI_ROOMBA, MINI_SCRUBBER, MINI_SWEEPER, ROBO_MOWER, ROOMBA, TORNADO, type DebrisPullTuning, type RoombaTuning } from '../data/hazards';
+import { QUASAR, BLACK_HOLE, DEBRIS_SATELLITE, ROGUE_ASTEROID, FLOOR_SCRUBBER, HAZARD_RECOIL, LANDFILL_COMPACTOR, MINI_COMPACTOR, MICRO_ROOMBA, MINI_MOWER, MINI_ROOMBA, MINI_SCRUBBER, MINI_SWEEPER, ROBO_MOWER, ROOMBA, TORNADO, type DebrisPullTuning, type PerTier, type RoombaTuning } from '../data/hazards';
 import type { Debris } from '../entities/debris';
 import type { Run } from '../game/run';
 import { BaseHazard } from './base';
@@ -161,9 +161,8 @@ export class Roomba extends BaseHazard {
   }
 
   /** The rear and sides (`cfg.health.weakAngle` off its facing); the bumper and side brushes hurt. */
-  inWeakPoint(x: number, z: number): boolean {
-    const weak = this.cfg.health?.weakAngle;
-    return weak !== undefined && Math.abs(wrapAngle(yawOf(x - this.x, z - this.z) - this.yaw)) > weak;
+  override get weakAngle(): number | undefined {
+    return this.cfg.health?.weakAngle;
   }
 
   separate(run: Run): void {
@@ -200,6 +199,32 @@ export const miniRoombaDef = hazardRegistry.register({
   modelId: 'roomba',
   create(_run, x, z, id, rng) {
     return new Roomba(id, this, x, z, rng, MINI_ROOMBA);
+  },
+});
+
+/** `cfg` scaled by `k`: its lengths (size, height, knockback, suction reach) and speeds. */
+export function scaleRoomba(cfg: RoombaTuning, k: number): RoombaTuning {
+  return {
+    ...cfg,
+    size: cfg.size * k,
+    height: cfg.height * k,
+    knockbackCm: cfg.knockbackCm * k,
+    suctionReach: cfg.suctionReach * k,
+    speed: cfg.speed.map((v) => v * k) as unknown as PerTier,
+  };
+}
+
+/** The start Room's teaching Roomba: MICRO_ROOMBA scaled to the Bunny's radius when it spawns ("same size, one Dash"). */
+export const microRoombaDef = hazardRegistry.register({
+  id: 'micro_roomba',
+  name: 'Micro Roomba',
+  // Placement envelope: a few starting Bunnies across (it is sized at spawn).
+  footprint: { radius: 3, height: MICRO_ROOMBA.height },
+  mass: MICRO_ROOMBA.mass,
+  modelId: 'roomba',
+  create(run, x, z, id, rng) {
+    const k = (run.bunny.radius * MICRO_ROOMBA.sizeOfBunny) / MICRO_ROOMBA.size;
+    return new Roomba(id, this, x, z, rng, scaleRoomba(MICRO_ROOMBA, k));
   },
 });
 

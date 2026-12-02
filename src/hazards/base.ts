@@ -3,7 +3,11 @@
  *
  * `object3d` is a Group at the world origin (the manager parents it under run.entityRoot);
  * `body` holds the model at (x, z) with yaw `yaw`; decals are added in world coordinates.
- * A green ring under the Hazard shows when it is small enough to absorb.
+ * A green ring under the Hazard shows when it is small enough to absorb. A Hazard with health and a
+ * weak point (`weakAngle`) gets a floor ring round its body (docs/design.md, "Reading it at a
+ * glance"): the weak-point arc in DECAL_COLORS.weakPoint (a colour used for nothing else), brighter
+ * while the Bunny's Dash is lined up on it (`dashLinedUp`), and the dangerous side in the danger
+ * red; while it is stunned the whole ring is the weak-point colour.
  */
 import { Group, type Object3D } from 'three';
 import { DIRECTOR, tierValue, type PerTier } from '../data/hazards';
@@ -11,11 +15,24 @@ import { tierProgress } from '../data/tiers';
 import type { Run } from '../game/run';
 import { createModel } from '../world/models';
 import { bunnyCanAbsorb, moveCircle } from './common';
-import { DECAL_COLORS, ringDecal, type Decal } from './decals';
+import { DECAL_COLORS, ringDecal, sectorDecal, type Decal } from './decals';
+import { onWeakSide } from './health';
 import { playAbsorbFx } from './fx';
 import type { Hazard, HazardDef, HazardShape } from './index';
 import { HAZARD_MODEL_SIZES, type HazardModelId } from './models';
+import { dashLinedUp } from './readout';
 import { isStunned } from './status';
+
+/** The weak-point ring: inner and outer radius (× the body radius), its opacities, and how much wider the arc grows when the Dash is lined up. */
+const WEAK_RING = { inner: 1.04, outer: 1.2, weak: 0.3, linedUp: 1, danger: 0.3, stunned: 0.55, linedUpScale: 1.1 } as const;
+
+/** A Hazard's floor ring: the weak-point arc, the dangerous side and the whole ring (while stunned). */
+interface WeakRing {
+  readonly angle: number;
+  readonly weak: Decal;
+  readonly danger: Decal;
+  readonly full: Decal;
+}
 
 export abstract class BaseHazard implements Hazard {
   readonly object3d = new Group();
@@ -57,6 +74,16 @@ export abstract class BaseHazard implements Hazard {
 
   protected readonly decals: Decal[] = [];
   private readonly absorbMarker: Decal;
+  /** Built on the first sync once the subclass has set its health and weak point (null: none). */
+  private weakRing: WeakRing | null | undefined;
+
+  /**
+   * Its weak point (`Hazard.weakAngle`): the Bunny's centre more than this many radians off the
+   * facing is on it. Subclasses with health return their tuning's (WEAK_POINTS); undefined: none.
+   */
+  get weakAngle(): number | undefined {
+    return undefined;
+  }
 
   constructor(
     readonly id: number,
@@ -99,6 +126,12 @@ export abstract class BaseHazard implements Hazard {
     this.z = m.z;
   }
 
+  /** True if the Bunny centred at (x, z) is on its weak point (`weakAngle` off its facing); the HazardManager also treats a stunned Hazard's whole body as one. */
+  inWeakPoint(x: number, z: number): boolean {
+    const weak = this.weakAngle;
+    return weak !== undefined && onWeakSide(this.x, this.z, this.yaw, weak, x, z);
+  }
+
   /** Called after tick: syncs the model transform and the absorbable marker. */
   protected sync(run: Run): void {
     const t = this.tension;
@@ -116,6 +149,50 @@ export abstract class BaseHazard implements Hazard {
       this.absorbMarker.place(this.x, this.z);
       this.absorbMarker.pulse(this.time, 0.2);
     }
+    this.syncWeakRing(run);
+  }
+
+  /** The weak-point ring (see the file header): built once, placed and lit every sync. */
+  private syncWeakRing(run: Run): void {
+    if (this.weakRing === undefined) {
+      const angle = (this as Hazard).health ? this.weakAngle : undefined;
+      this.weakRing = angle === undefined ? null : this.buildWeakRing(angle);
+    }
+    const ring = this.weakRing;
+    if (!ring) return;
+    const r = this.markerRadius() / 1.15;
+    const stunned = this.stunned;
+    ring.full.visible = stunned;
+    ring.weak.visible = !stunned && ring.angle < Math.PI;
+    ring.danger.visible = !stunned && ring.angle > 0;
+    const lit = dashLinedUp(run, this);
+    // Lined up: the arc goes fully opaque and a little wider.
+    const litR = lit ? r * WEAK_RING.linedUpScale : r;
+    if (stunned) {
+      this.placeRing(ring.full, litR);
+      ring.full.setOpacity(lit ? WEAK_RING.linedUp : WEAK_RING.stunned);
+    } else {
+      this.placeRing(ring.weak, litR);
+      this.placeRing(ring.danger, r);
+      ring.weak.setOpacity(lit ? WEAK_RING.linedUp : WEAK_RING.weak);
+    }
+  }
+
+  private placeRing(d: Decal, r: number): void {
+    d.root.scale.set(r, 1, r);
+    d.place(this.x, this.z, this.yaw);
+  }
+
+  private buildWeakRing(angle: number): WeakRing {
+    const { inner, outer } = WEAK_RING;
+    const dangerArc = Math.min(Math.PI * 2, Math.max(0, angle * 2));
+    // The weak arc is centred behind the Hazard (local −Z): a sector centred on +Z, turned half round.
+    const weak = this.addDecal(sectorDecal(inner, outer, Math.PI * 2 - dangerArc, DECAL_COLORS.weakPoint, WEAK_RING.weak));
+    weak.mesh.rotation.y = Math.PI;
+    const danger = this.addDecal(sectorDecal(inner, outer, dangerArc, DECAL_COLORS.danger, WEAK_RING.danger));
+    const full = this.addDecal(ringDecal(inner, outer, DECAL_COLORS.weakPoint, WEAK_RING.stunned, 48));
+    full.visible = false;
+    return { angle, weak, danger, full };
   }
 
   protected markerRadius(): number {

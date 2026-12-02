@@ -57,7 +57,7 @@ import type { Run } from '../game/run';
 import { onScreen } from '../systems/camera';
 import { BaseHazard } from './base';
 import { maxSpeedFor } from '../systems/movement';
-import { absorbRadiusFor, activeLure, aimTarget, applySuction, bunnySheltered, hazardFloorFree, hitBunny, knockbackCm, moveCircle, pullLure, randomIn, separateFromBunny, suctionFalloff, suctionReachFor, turnTowards, wrapAngle, yawOf } from './common';
+import { absorbRadiusFor, activeLure, aimTarget, applySuction, bunnySheltered, hazardFloorFree, hitBunny, knockbackCm, moveCircle, pullLure, randomIn, separateFromBunny, suctionFalloff, suctionReachFor, turnTowards, yawOf } from './common';
 import { DECAL_COLORS, laneDecal, ringDecal } from './decals';
 import { HazardManager, hazardRegistry, type HazardDef } from './index';
 import { projectileMaterial, Volley, type Projectile } from './projectiles';
@@ -445,9 +445,8 @@ export class RoboVac9000 extends BaseHazard {
   }
 
   /** Its rear dust bin (`cfg.health.weakAngle` off its facing); while stunned the HazardManager treats the whole body as weak. */
-  inWeakPoint(x: number, z: number): boolean {
-    const weak = this.cfg.health?.weakAngle;
-    return weak !== undefined && Math.abs(wrapAngle(yawOf(x - this.x, z - this.z) - this.yaw)) > weak;
+  override get weakAngle(): number | undefined {
+    return this.cfg.health?.weakAngle;
   }
 
   separate(run: Run): void {
