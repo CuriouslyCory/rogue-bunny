@@ -321,10 +321,10 @@ export class Run {
     return areaUnit(this.area);
   }
 
-  /** The Floor's Room (node) `index` as a layout: any other Room from its template, the Boss Room the whole House. */
+  /** The Floor's Room (node) `index` as a layout: any other Room from its template, the Boss Room the whole House with its interior walls opened up. */
   private roomLayout(index: number): HouseLayout {
     const def = this.floor!.graph.nodes[index]!.room;
-    if (def.kind === 'boss' || !def.template) return generateHouse(this.config.seed);
+    if (def.kind === 'boss' || !def.template) return generateHouse(this.config.seed, { open: true });
     return generateRoom(this.config.seed, { id: def.id, template: def.template, width: def.width ?? 600, depth: def.depth ?? 400, doorSide: def.doorSide ?? 'n' });
   }
 

@@ -2,7 +2,7 @@
  * Seeded Room generator for the Floor (docs/design.md, "Rooms (the House)"). Pure data (no
  * three.js): the same seed and Room give the same layout. A Room is one room template
  * (src/world/rooms.ts) inside four walls with one doorway (its Doors are picked on the Floor map), which is the layout's `exit` (closed: an
- * obstacle until the Run opens it). The Boss Room is the whole House (`generateHouse`).
+ * obstacle until the Run opens it). The Boss Room is the whole House with its interior walls opened up (`generateHouse(seed, { open: true })`).
  */
 import { rect } from '../core/math';
 import { Rng } from '../core/rng';
