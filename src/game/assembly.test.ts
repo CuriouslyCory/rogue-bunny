@@ -11,10 +11,11 @@ import { NO_INPUT } from '../core/input';
 import { DIFFICULTIES, getDifficulty } from '../data/difficulty';
 import { DIRECTOR } from '../data/hazards';
 import { PICKUP_SPAWN } from '../data/pickups';
-import { PERK_EFFECTS } from '../data/perks';
+import { TRINKET_EFFECTS } from '../data/trinkets';
 import { hazardFloorFree } from '../hazards/common';
 import { upgradeModifiers } from '../meta/upgrades';
 import { COMBAT_SYSTEM_ID } from '../perks/combat';
+import { TRINKET_SYSTEM_ID } from '../trinkets/system';
 import { createRun, getHazardDirector, installGameplay } from './assembly';
 import type { Run, RunConfig } from './run';
 
@@ -57,11 +58,12 @@ function record(run: Run, seconds: number, midway?: () => void): string[] {
 }
 
 describe('Run assembly', () => {
-  it('registers content before configured starting Perks apply, as the first gameplay entry point', () => {
-    const run = createRun(new EventBus(), config({ perks: ['spiky_dash', 'second_wind'] }));
-    expect(run.perkStacks('spiky_dash')).toBe(1);
-    expect(run.bunny.spikyDash).toBe(true);
+  it('registers content before configured starting Perks and Trinkets apply, as the first gameplay entry point', () => {
+    const run = createRun(new EventBus(), config({ perks: ['second_wind'], trinkets: ['thumbtack', 'cactus_spine'] }));
+    expect(run.perkStacks('second_wind')).toBe(1);
     expect(run.bunny.revives).toBe(1);
+    expect(run.trinkets).toEqual(['thumbtack', 'cactus_spine']);
+    expect(run.bunny.weakPointWiden).toBeGreaterThan(0);
   });
 
   it('imports and runs in plain Node (no DOM, CSS loading or WebGL)', () => {
@@ -86,9 +88,9 @@ describe('Run assembly', () => {
     expect(result.pickups).toBeGreaterThan(0);
   }, 30_000);
 
-  it('Spiky Dash contact stuns a Hazard without damage; the stun counts down and the Hazard resumes', () => {
+  it('Cactus Spine: Dash contact stuns a Hazard without damage; the stun counts down and the Hazard resumes', () => {
     const events = new EventBus();
-    const run = createRun(events, config({ seed: 'assembly-spiky', perks: ['spiky_dash'] }));
+    const run = createRun(events, config({ seed: 'assembly-spiky', trinkets: ['cactus_spine'] }));
     moveToOpenFloor(run);
     const b = run.bunny;
     const r0 = b.radius;
@@ -104,16 +106,16 @@ describe('Run assembly', () => {
     expect(stunned).toEqual([roomba.id]);
     expect(damaged).toBe(0);
     expect(b.radius).toBeGreaterThanOrEqual(r0); // no hit shed any volume
-    expect(roomba.stunnedFor).toBeGreaterThan(PERK_EFFECTS.spikyStun - 0.1);
+    expect(roomba.stunnedFor).toBeGreaterThan(TRINKET_EFFECTS.cactusSpineStun - 0.1);
 
     // Out of reach so the Hazard is free to move once the stun wears off.
     run.input = { sample: () => NO_INPUT };
     b.teleport(b.x - 120, b.z);
     b.invulnerable = 99;
     const at = { x: roomba.x, z: roomba.z };
-    step(run, PERK_EFFECTS.spikyStun - 0.5);
+    step(run, TRINKET_EFFECTS.cactusSpineStun - 0.3);
     expect(roomba.stunnedFor).toBeGreaterThan(0);
-    expect(roomba.stunnedFor).toBeLessThan(0.6);
+    expect(roomba.stunnedFor).toBeLessThan(0.4);
     expect({ x: roomba.x, z: roomba.z }).toEqual(at);
 
     step(run, 1.5);
@@ -224,7 +226,8 @@ describe('Run assembly', () => {
     expect(spawns).toBe(0);
     expect(getHazardDirector(run)).toBeUndefined();
     expect(run.getSystem('hazardFx')).toBeUndefined();
-    // Combat hooks are core rules: a manually spawned Hazard can still be Spiky-Dash stunned.
+    // Combat hooks and Trinket rules are core rules: a manually spawned Hazard can still be stunned by Cactus Spine.
     expect(run.getSystem(COMBAT_SYSTEM_ID)).toBeDefined();
+    expect(run.getSystem(TRINKET_SYSTEM_ID)).toBeDefined();
   });
 });

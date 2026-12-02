@@ -15,7 +15,7 @@ import { creditStatsOf } from '../meta/savedRuns';
 import { floorPaths, generateFloorGraph } from '../world/floorGraph';
 import { createRun, type GameplayRules } from './assembly';
 import type { Run } from './run';
-import { itemKey } from './trader';
+import { itemKey, offerFor } from './trader';
 
 const DT = 1 / 60;
 const QUIET: GameplayRules = { hazards: false, pickups: false, abilities: false };
@@ -132,13 +132,14 @@ describe('the Lint Trader', () => {
 
   it('replaces a pending draft offer when a purchase takes a Perk\'s last stack', () => {
     const { run } = inRoom('trader');
-    const stall = run.floor!.trader!;
-    const i = stall.findIndex((o) => o.item.kind === 'perk');
-    const id = (stall[i]!.item as { id: string }).id;
+    // Two Perks no stat cap hides from the draft (Regrowth, and Thick Fur, which also heals).
+    run.floor!.trader = [offerFor({ kind: 'perk', id: 'regrowth' })];
+    const i = 0;
+    const id = 'regrowth';
     const def = availablePerks(run).find((p) => p.id === id)!;
     const max = def.unique ? 1 : def.maxStacks!;
     // Leave the bought Perk one stack short and one other Perk open, so the offer holds both.
-    const other = availablePerks(run).find((p) => p.id !== id && !p.unique)!;
+    const other = availablePerks(run).find((p) => p.id === 'thick_fur')!;
     for (const p of availablePerks(run)) {
       if (p.id === other.id) continue;
       const cap = p.unique ? 1 : (p.maxStacks ?? 1);
