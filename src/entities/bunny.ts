@@ -216,9 +216,10 @@ export class Bunny {
       this.events.emit('bunnyDied', { source });
       return true;
     }
-    const volume = share * previousRadius ** 3;
-    this.setRadius(Math.cbrt(previousRadius ** 3 - volume));
-    this.events.emit('bunnyDamaged', { amount: share, source, volume, radius: this.radius, previousRadius, lethal: false });
+    this.setRadius(Math.cbrt(previousRadius ** 3 * (1 - share)));
+    // setRadius stops at TUNING.minRadius: report only the volume actually lost.
+    const volume = previousRadius ** 3 - this.radius ** 3;
+    this.events.emit('bunnyDamaged', { amount: volume / previousRadius ** 3, source, volume, radius: this.radius, previousRadius, lethal: false });
     return true;
   }
 

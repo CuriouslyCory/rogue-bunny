@@ -873,6 +873,7 @@ for (const characterId of chars) {
     events.on('bossStunned', (e) => (sum.stuns[e.cause ?? 'other'] = (sum.stuns[e.cause ?? 'other'] ?? 0) + 1));
     /** Area whose exit just opened (the bot skips the walk to it), or null. */
     let leaveArea: string | null = null;
+    const log: string[] = [];
     events.on('exitOpened', (e) => {
       log.push(`${fmt(run.time)} ${e.area} cleared r=${run.bunny.radius.toFixed(1)} → ${run.floor ? 'front door' : 'next area'}`);
       leaveArea = e.area;
@@ -944,7 +945,6 @@ for (const characterId of chars) {
         run.bunny.setRadius(fit * 0.95);
       } else run.bunny.setRadius(bossArrivalRadius('house', run.bunny.stats.get('absorbRatio')) * 1.02);
     }
-    const log: string[] = [];
     const perkRng = new Rng(`${seed}:perks`);
     let hits = 0;
     if (withHazards) {

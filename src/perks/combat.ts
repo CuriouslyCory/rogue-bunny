@@ -7,7 +7,9 @@
  *      → revives (Second Wind, lethal hits only).
  *    Blocked hits grant i-frames so continuous contact does not burn every charge at once.
  * 2. The `combat` System (order 290, before Hazards): Regrowth heals, Spiky Dash stuns
- *    (run.hazards.status.stun with cause 'spiky', emits hazardStunned).
+ *    (run.hazards.status.stun with cause 'spiky', emits hazardStunned). A Dash that lands on a
+ *    weak point (`hazardDamaged`) stuns too, since that contact ends the Dash inside the Hazard
+ *    update, where this System may not have seen it.
  * 3. Mass is health: the volume a landed hit sheds scatters on the floor as re-absorbable Debris
  *    (`scatterShedVolume` on `bunnyDamaged`, emits bunnyShed).
  *
@@ -20,7 +22,7 @@ import { PERK_EFFECTS as FX } from '../data/perks';
 import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
 import type { System } from '../game/system';
-import { HazardManager } from '../hazards';
+import { HazardManager, type Hazard } from '../hazards';
 import { scatterShedVolume } from '../hazards/shed';
 import { isStunned } from '../hazards/status';
 
@@ -66,6 +68,14 @@ export class CombatSystem implements System {
         if (!e.lethal && e.volume > 0 && !run.ended) scatterShedVolume(run, this.shedRng, e.volume, run.bunny.x, run.bunny.z, e.source);
       }),
     );
+    run.disposables.add(
+      // Emitted while the Dash is still on, before the weak-point contact ends it.
+      run.events.on('hazardDamaged', (e) => {
+        if (e.health <= 0) return;
+        const h = run.hazards.hazards.find((x) => x.id === e.hazardId);
+        if (h) this.spikyStun(run, h);
+      }),
+    );
   }
 
   update(dt: number, run: Run): void {
@@ -80,13 +90,19 @@ export class CombatSystem implements System {
       }
     }
 
+    if (!b.spikyDash || !b.dashing) return;
     for (const h of run.hazards.hazards) {
-      if (!b.spikyDash || !b.dashing || h.dead || isStunned(h)) continue;
-      if (!HazardManager.touches(run, h)) continue;
-      run.hazards.status.stun(h, FX.spikyStun, 'spiky');
-      b.invulnerable = Math.max(b.invulnerable, SPIKY_IFRAMES);
-      run.events.emit('hazardStunned', { hazardId: h.id, defId: h.def.id, seconds: FX.spikyStun });
+      if (HazardManager.touches(run, h)) this.spikyStun(run, h);
     }
+  }
+
+  /** Spiky Dash stuns `h` if the Bunny is dashing with it and `h` is not already stunned. */
+  private spikyStun(run: Run, h: Hazard): void {
+    const b = run.bunny;
+    if (!b.spikyDash || !b.dashing || h.dead || isStunned(h)) return;
+    run.hazards.status.stun(h, FX.spikyStun, 'spiky');
+    b.invulnerable = Math.max(b.invulnerable, SPIKY_IFRAMES);
+    run.events.emit('hazardStunned', { hazardId: h.id, defId: h.def.id, seconds: FX.spikyStun });
   }
 
   /** The combined damage filter (see file header). */

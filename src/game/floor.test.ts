@@ -11,6 +11,8 @@ import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
 import { hazardFloorFree } from '../hazards/common';
 import { dashHit, hazardMaxHealth, hitShare } from '../hazards/health';
 import type { Hazard } from '../hazards';
+import { isStunned } from '../hazards/status';
+import { TUNING } from '../data/tuning';
 import { createRun } from './assembly';
 import type { Run, RunConfig } from './run';
 
@@ -253,5 +255,35 @@ describe('the tracer Floor', () => {
     expect(back.floor?.goalTarget).toBeCloseTo(run.floor!.goalTarget);
     expect(back.bunny.radius).toBeCloseTo(12);
     expect(back.bunny.x).toBeCloseTo(run.bunny.x);
+  });
+
+  it('a Spiky Dash that lands on a weak point stuns the Roomba, even when only the Hazard update sees the contact', () => {
+    const run = make({ perks: ['spiky_dash'] });
+    const h = faceOff(run, 'roomba', ROOMBA.size * 0.9, 'rear');
+    const stunned: number[] = [];
+    run.events.on('hazardStunned', (e) => stunned.push(e.hazardId));
+    dashInto(run);
+    expect(h.health!.damage).toBeGreaterThan(0);
+    expect(h.dead).toBeFalsy();
+    expect(run.bunny.dashing).toBe(false); // the contact ended the Dash
+    expect(stunned).toEqual([h.id]);
+    expect(isStunned(h)).toBe(true);
+  });
+
+  it('a hit stopped at the smallest radius reports only the volume actually lost', () => {
+    const run = make();
+    const b = run.bunny;
+    b.damageFilters.length = 0;
+    b.lethalRealRadius = 0; // as in a big-unit Area, where the radius floor is above the lethal size
+    const lost: number[] = [];
+    run.events.on('bunnyDamaged', (e) => lost.push(e.volume));
+    b.setRadius(TUNING.minRadius * 1.02);
+    const v0 = b.radius ** 3;
+    expect(b.damage(0.3, 'test')).toBe(true);
+    expect(b.radius).toBe(TUNING.minRadius);
+    expect(lost[0]).toBeCloseTo(v0 - TUNING.minRadius ** 3);
+    b.invulnerable = 0;
+    expect(b.damage(0.3, 'test')).toBe(true);
+    expect(lost[1]).toBe(0);
   });
 });

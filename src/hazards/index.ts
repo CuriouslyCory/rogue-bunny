@@ -257,6 +257,7 @@ export class HazardManager implements System {
       hp.lastDash = b.dashCount;
       const hit = dashHit(b.radius, hp.size, hp.toughness);
       hp.damage += hit.damage;
+      // Emitted while the Bunny is still dashing: Spiky Dash stuns on it (src/perks/combat.ts).
       run.events.emit('hazardDamaged', { hazardId: h.id, defId: h.def.id, damage: hit.damage, tooSmall: hit.tooSmall, health: hp.left, maxHealth: hp.max, boss: !!h.def.boss });
       // Landed or not, the Dash ends against its body and the Bunny bounces back.
       b.dashTime = 0;

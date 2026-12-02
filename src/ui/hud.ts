@@ -504,7 +504,9 @@ function roomWidget(hud: Hud, game: Game): void {
       el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
       if (f.isBossRoom) {
         bar.hidden = true;
-        set(line, run.house.exit?.open ? 'Front door open: roll out!' : 'Break or outgrow the boss');
+        const frontOpen = run.house.exit?.open === true;
+        el.classList.toggle('door-open', frontOpen);
+        set(line, frontOpen ? 'Front door open: roll out!' : 'Break or outgrow the boss');
         return;
       }
       bar.hidden = false;

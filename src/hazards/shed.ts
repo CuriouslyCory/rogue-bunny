@@ -102,6 +102,8 @@ export function scatterDebrisPieces(
 /**
  * Scatters `volume` (r³ units) the Bunny already lost (a hit, `bunnyDamaged`) as Debris round
  * (x, z), sized so that re-absorbing every piece gives about that volume back, and emits bunnyShed.
+ * The exception is a growth multiplier (Glue Dab, Feast, Glutton): the pieces are ordinary Debris,
+ * so re-absorbing them while one is active returns that much more (slice 5's Tufts replace this).
  * Returns how many pieces landed.
  */
 export function scatterShedVolume(run: Run, rng: Rng, volume: number, x: number, z: number, source: string): number {

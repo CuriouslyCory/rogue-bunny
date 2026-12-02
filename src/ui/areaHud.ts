@@ -160,11 +160,17 @@ export function installAreaHud(game: Game): void {
 
   // A new Room of the Floor: a fade and a banner with what opens its Door.
   game.events.on('roomEntered', () => {
-    const f = game.run?.floor;
+    const run = game.run;
+    const f = run?.floor;
     if (!f) return;
     playFade(false);
     const room = f.room;
+    const index = f.roomIndex;
+    const title = `Room ${index + 1}/${f.roomCount} · ${room.name}`;
     const sub = f.isBossRoom ? 'HOMEBASE is here · break it or outgrow it' : `Eat up · the Door opens from ${formatLength(room.door.min)}, fits up to ${formatLength(room.door.max)}`;
-    setTimeout(() => game.hud.banner(`Room ${f.roomIndex + 1}/${f.roomCount} · ${room.name}`, { subtitle: sub, variant: 'tier', duration: 3.2 }), 450);
+    // Skipped if another Room (or Run) was entered in the meantime: that one shows its own banner.
+    setTimeout(() => {
+      if (game.run === run && game.run.floor?.roomIndex === index) game.hud.banner(title, { subtitle: sub, variant: 'tier', duration: 3.2 });
+    }, 450);
   });
 }
