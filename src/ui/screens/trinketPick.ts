@@ -108,7 +108,7 @@ export function registerTrinketPickScreen(): void {
             return true;
           }
           if (e.code === 'KeyR') {
-            doReroll();
+            if (armed <= 0) doReroll();
             return true;
           }
           // Swallow Esc/P so they don't skip the pick.
