@@ -549,6 +549,11 @@ export interface BossTuning {
    * inherited Hit ledger applies (`AREA_BOSSES.hits`).
    */
   health?: HealthTuning;
+  /**
+   * The boss is HOMEBASE's body (the House's Robo-Vac 9000, docs/design.md "Bosses"): beating it by
+   * either path unplugs the hub (`hubUnplugged`).
+   */
+  unplugsHub?: boolean;
 }
 
 /**
@@ -613,6 +618,7 @@ export const ROBOVAC_9000: BossTuning = {
   modelId: 'robovac_9000',
   modelSize: 36,
   health: rankedHealth(WEAK_POINTS.robovac_9000, 'boss'),
+  unplugsHub: true,
 };
 
 // ── Neighborhood Hazards (Tiers 5–7, Bunny radius ≈ 50–250 cm) ──

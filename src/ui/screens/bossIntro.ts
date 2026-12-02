@@ -15,7 +15,7 @@
  * geometry is disposed when the card closes; materials are always shared caches.
  */
 import { ACESFilmicToneMapping, Box3, Color, DirectionalLight, Group, HemisphereLight, type Mesh, type Object3D, PerspectiveCamera, Scene, SRGBColorSpace, Vector3, WebGLRenderer } from 'three';
-import { BOSS_INTROS, bossArea, bossHitsLine, bossIntroHold } from '../../data/bossIntros';
+import { BOSS_INTROS, bossArea, bossDisplayName, bossHitsLine, bossIntroHold } from '../../data/bossIntros';
 import { getQuality } from '../../fx/quality';
 import type { Game } from '../../game/game';
 import type { Run } from '../../game/run';
@@ -57,7 +57,7 @@ export interface BossIntroParams {
 /** The card's content for boss `defId` in this Run. */
 export function bossIntroParams(run: Run, defId: string, name?: string): BossIntroParams {
   const def = hazardRegistry.get(defId);
-  const bossName = name ?? def?.name ?? 'Area boss';
+  const bossName = bossDisplayName(defId, name ?? def?.name ?? 'Area boss');
   const intro = BOSS_INTROS[defId];
   const description = intro?.description ?? '';
   const line = narrate(run, { kind: 'boss', area: bossArea(defId) ?? run.area });

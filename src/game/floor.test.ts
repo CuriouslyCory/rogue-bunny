@@ -300,6 +300,9 @@ describe('the Floor', () => {
     run.events.on('runEnded', (e) => ended.push(e.reason));
     let doorOpened = false;
     run.events.on('exitOpened', () => (doorOpened = true));
+    const unplugged: string[] = [];
+    run.events.on('bossDefeated', (e) => unplugged.push(`defeated:${e.how}`));
+    run.events.on('hubUnplugged', (e) => unplugged.push(`hub:${e.how}`));
     for (let i = 1; i <= 3; i++) {
       // Stunned: its whole body is a weak point.
       run.hazards.status.stun(boss, 5, 'wall');
@@ -307,6 +310,8 @@ describe('the Floor', () => {
       dashInto(run);
       expect(boss.dead).toBe(i === 3);
     }
+    // Breaking HOMEBASE's body unplugs the hub.
+    expect(unplugged).toEqual(['defeated:broken', 'hub:broken']);
     expect(doorOpened).toBe(true);
     expect(run.house.exit!.open).toBe(true);
     expect(run.ended).toBe(false);
@@ -316,6 +321,24 @@ describe('the Floor', () => {
     run.update(DT);
     expect(ended).toEqual(['victory']);
     expect(run.area).toBe('house');
+  });
+
+  it('outgrowing the boss (absorbing it at its absorb size) also unplugs the hub and opens the front door', () => {
+    const run = make();
+    run.enterRoom(run.floor!.roomCount - 1);
+    const need = ROBOVAC_9000.size / run.bunny.stats.get('absorbRatio');
+    const boss = faceOff(run, 'robovac_9000', ROBOVAC_9000.size, 'front');
+    run.bunny.setRadius(need * 1.01);
+    run.bunny.teleport(boss.x, boss.z + (ROBOVAC_9000.contactRadius + run.bunny.radius) * 0.95);
+    const order: string[] = [];
+    run.events.on('bossDefeated', (e) => order.push(`defeated:${e.how}`));
+    run.events.on('hubUnplugged', (e) => order.push(`hub:${e.how}`));
+    run.events.on('exitOpened', () => order.push('exitOpened'));
+    run.hazards.update(DT, run);
+    expect(boss.dead).toBe(true);
+    expect(boss.health!.damage).toBe(0);
+    expect(order).toEqual(['defeated:absorbed', 'hub:absorbed', 'exitOpened']);
+    expect(run.house.exit!.open).toBe(true);
   });
 
   it('sheds 12 % of the volume at equal size, scaled by Hazard size, clamped to 4–40 %', () => {

@@ -62,6 +62,7 @@ import { DECAL_COLORS, laneDecal, ringDecal } from './decals';
 import { HazardManager, hazardRegistry, type HazardDef } from './index';
 import { projectileMaterial, Volley, type Projectile } from './projectiles';
 import { scatterDebris } from './shed';
+import type { BossWinPath } from './events';
 import { hittable, stunCause, type AbilityStunCause, type StunCause } from './status';
 
 /** The ash volley's phase: waiting, amber lane locked on the target, pellets leaving the chimney. */
@@ -93,6 +94,8 @@ export class RoboVac9000 extends BaseHazard {
   /** Hits landed so far; `maxHits` break it (AREA_BOSSES.hits). */
   hits = 0;
   readonly maxHits: number;
+  /** Its last Hit landed (the inherited Hit ledger): the absorb that follows is the break path. */
+  private brokenByHits = false;
   /** Seconds after a hit during which touching it does no damage (BOSS_HIT_GRACE). */
   hitGrace = 0;
   /**
@@ -455,7 +458,7 @@ export class RoboVac9000 extends BaseHazard {
 
   /** Its health ran out: Broken (the HazardManager dropped its scrap). */
   onBroken(run: Run): void {
-    this.defeated(run);
+    this.defeated(run, 'broken');
   }
 
   onContact(run: Run): void {
@@ -477,6 +480,7 @@ export class RoboVac9000 extends BaseHazard {
         run.events.emit('bossHit', { hazardId: this.id, hits: this.hits, maxHits: this.maxHits });
         if (this.hits >= this.maxHits) {
           // Broken: the Bunny absorbs what is left of it, whatever its size.
+          this.brokenByHits = true;
           run.hazards.absorb(this);
           return;
         }
@@ -505,13 +509,18 @@ export class RoboVac9000 extends BaseHazard {
 
   override onAbsorbed(run: Run): void {
     super.onAbsorbed(run);
-    this.defeated(run);
+    // The inherited Hit ledger's last hit absorbs what is left of it: that is the break path.
+    this.defeated(run, this.brokenByHits ? 'broken' : 'absorbed');
   }
 
-  /** Absorbed or Broken: its minis go, `bossDefeated`, then the Area is cleared (or the Run won). */
-  private defeated(run: Run): void {
+  /**
+   * Absorbed or Broken (`how`): its minis go, `bossDefeated` (and, for HOMEBASE's body,
+   * `hubUnplugged`), then the Area is cleared (or the Run won).
+   */
+  private defeated(run: Run, how: BossWinPath): void {
     for (const h of run.hazards.hazards) if (this.minis.has(h.id)) h.dead = true;
-    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time });
+    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time, how });
+    if (this.cfg.unplugsHub) run.events.emit('hubUnplugged', { hazardId: this.id, how, timeSec: run.time });
     if (this.cfg.onDefeat === 'victory') {
       run.events.emit('victory', { timeSec: run.time, radius: run.bunny.realRadius });
       run.end('victory');

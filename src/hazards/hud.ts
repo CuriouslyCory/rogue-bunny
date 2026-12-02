@@ -20,6 +20,7 @@ import { Vector2, Vector3 } from 'three';
 import type { Game } from '../game/game';
 import { h } from '../ui/screens';
 import { HAZARD_HEALTH } from '../data/massHealth';
+import { bossDisplayName } from '../data/bossIntros';
 import { AREAS } from '../data/areas';
 import { formatLength } from '../data/units';
 import { absorbRadiusFor } from './common';
@@ -219,7 +220,8 @@ export function installHazardHud(game: Game): void {
       // The Expansion is never absorbed: its tug-of-war bar replaces this card.
       card.hidden = !boss || !run || (!health && !hp) || boss instanceof TheExpansion;
       if (card.hidden || !boss || !run) return;
-      if (name.textContent !== boss.def.name) name.textContent = boss.def.name;
+      const title = bossDisplayName(boss.def.id, boss.def.name);
+      if (name.textContent !== title) name.textContent = title;
       // Health pool (bar) or the inherited Hits (pips).
       pips.hidden = !health;
       bar.hidden = dashes.el.hidden = !hp;
