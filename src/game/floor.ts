@@ -5,9 +5,11 @@
  * cheats), changed only through the Run's Room methods (`Run.enterRoom`, `Run.passDoor`,
  * `Run.reachDoor`) and the `door` System.
  *
- * A Feeding Room has one doorway. It opens once the Room goal is met (absorb `goalShare` of the
- * Debris volume the Room was populated with) and the Bunny is big enough to push one of its Doors
- * (the smallest minimum, `window.min`); it then stays open. Rolling into it (or the HUD's skip
+ * A Room has one doorway. It opens once the Room goal is met (Feeding: absorb `goalShare` of the
+ * Debris volume the Room was populated with; Ambush: its waves are over; the Lint Trader's Room
+ * and a Stash have none) and the Bunny is big enough to push one of its Doors (the smallest
+ * minimum, `window.min`); it then stays open. Meeting the goal gives the Room's reward
+ * (`Run.rewardRoom`, the `roomGoal` System). Rolling into it (or the HUD's skip
  * button) brings up the Floor map, where the player picks one of the Room's 2–3 Doors; going
  * through sheds any size above that Door's maximum (slice 4 turns that surplus into Lint) and
  * enters the Room it leads into. The Boss Room's way out is the front door: it opens when the boss
@@ -21,22 +23,45 @@ import { validPathPrefix, windowTop, type FloorDoor, type FloorGraph, type Floor
 export interface FloorSnapshot {
   /** Node indexes of the Rooms entered, from the start Room (0) to the current one. */
   path: number[];
-  /** Debris volume absorbed towards the Room goal, and the volume that meets it. */
+  /** Progress towards the Room goal and what meets it (Feeding: Debris volume; Ambush: waves over). */
   goalProgress: number;
   goalTarget: number;
   /** The Room's doorway was opened (it stays open). */
   doorOpen: boolean;
+  /** The Room's reward was given (its Perk drafts are in the snapshot's pending drafts). */
+  rewarded: boolean;
+}
+
+/**
+ * An Ambush's waves (`FloorRoomDef.waves`): a wait (`firstWaveSeconds`, then `gapSeconds` between
+ * waves), then wave `wave` for its `seconds`, ending early once the Hazards it brought are all gone
+ * (broken or outgrown). Not saved: a resumed Ambush starts again at the first wave not yet over.
+ */
+export interface AmbushState {
+  /** The wave on, or the next one (= the waves over, `Floor.goalProgress`). */
+  wave: number;
+  phase: 'wait' | 'wave';
+  /** Seconds left in the wait or the wave. */
+  timer: number;
+  /** The Hazard director has spawned this wave's Hazards (headless Runs without Hazards never do: the wave just runs its time). */
+  spawned: boolean;
+  /** Ids of the Hazards this wave brought. */
+  hazardIds: number[];
 }
 
 export class Floor {
   /** Node indexes of the Rooms entered, start Room first; the last is the current Room. */
   path: number[] = [0];
-  /** Debris volume (Σ mass × size³) absorbed in this Room towards its goal. */
+  /** Progress towards this Room's goal: Debris volume absorbed (Σ mass × size³) in a Feeding Room, waves over in an Ambush. */
   goalProgress = 0;
-  /** Volume that meets the goal (set when the Room is populated; 0: no goal). */
+  /** What meets the goal (set when the Room is populated; 0: no goal, as in the Lint Trader's Room and a Stash). */
   goalTarget = 0;
   /** The current Room's doorway has opened (latched). */
   doorOpen = false;
+  /** The current Room's reward has been given (`Run.rewardRoom`, once its goal is met). */
+  rewarded = false;
+  /** An Ambush's waves (null in any other Room). */
+  ambush: AmbushState | null = null;
   /** The Bunny is touching the open doorway (`Run.reachDoor` emits doorReached when this turns on). */
   atDoor = false;
 
@@ -135,6 +160,16 @@ export class Floor {
     this.goalTarget = 0;
     this.doorOpen = false;
     this.atDoor = false;
+    this.rewarded = false;
+    this.ambush = null;
+  }
+
+  /** Starts an Ambush's waves in the current Room at wave `from` (the waves already over), after the first wait. */
+  startAmbush(from = 0): void {
+    const waves = this.room.waves ?? [];
+    this.goalTarget = waves.length;
+    this.goalProgress = Math.min(waves.length, Math.max(0, Math.round(from)));
+    this.ambush = { wave: this.goalProgress, phase: 'wait', timer: this.graph.plan.ambush.firstWaveSeconds, spawned: false, hazardIds: [] };
   }
 
   /** Puts back a saved path: its longest start that walks the graph from the start Room. */
@@ -143,7 +178,7 @@ export class Floor {
   }
 
   toSnapshot(): FloorSnapshot {
-    return { path: [...this.path], goalProgress: this.goalProgress, goalTarget: this.goalTarget, doorOpen: this.doorOpen };
+    return { path: [...this.path], goalProgress: this.goalProgress, goalTarget: this.goalTarget, doorOpen: this.doorOpen, rewarded: this.rewarded };
   }
 }
 

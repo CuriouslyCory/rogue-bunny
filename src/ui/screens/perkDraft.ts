@@ -1,10 +1,11 @@
 /**
- * Perk draft modal (shown on tierUp, Run paused). Renders the Run's draft workflow
+ * Perk draft modal (shown on a Room reward, or on tierUp off a Floor; Run paused). Renders the Run's draft workflow
  * (run.perkDraft, src/perks/draft.ts) and turns input into choose / reroll: pick 1 of
  * `perkChoices` with keys 1–4, mouse or touch; R or the Reroll button rerolls if the Reroll
- * Upgrade is owned. Several Tier-ups queue several drafts; the modal closes once none are left.
+ * Upgrade is owned. A reward (or several Tier-ups) can queue several drafts; the modal closes once none are left.
  */
 import { getCharacter } from '../../data/characters';
+import { ROOM_KINDS } from '../../data/floor';
 import { getTier } from '../../data/tiers';
 import type { Game } from '../../game/game';
 import { captions, narrate } from '../../story';
@@ -12,7 +13,7 @@ import { scrollArea } from '../components';
 import { h, registerScreen } from '../screens';
 import '../roguelike.css';
 
-/** Called per tierUp: opens the draft modal if the Run has a pick waiting and it isn't open yet. */
+/** Called per roomRewarded / tierUp: opens the draft modal if the Run has a pick waiting and it isn't open yet. */
 export function openPerkDraft(game: Game): void {
   if (!game.run?.perkDraft.active) return;
   if (game.screens.current?.id !== 'perkDraft') game.go('perkDraft');
@@ -51,9 +52,13 @@ export function registerPerkDraftScreen(): void {
         const { serial, perks } = draft.offer;
         if (serial === shown) return;
         shown = serial;
-        // One draft per Tier crossed: with several waiting, this one is for the earliest of them.
+        // On a Floor the draft is the Room's reward (the HUD narrates Tier-ups itself there).
+        const f = run.floor;
+        const heading = f ? `${ROOM_KINDS[f.room.kind].name} reward! Choose a Perk` : 'Tier up! Choose a Perk';
+        if (title.textContent !== heading) title.textContent = heading;
+        // Off a Floor, one draft per Tier crossed: with several waiting, this one is for the earliest of them.
         const tier = Math.max(2, run.tier - draft.pending + 1);
-        const line = narrate(run, { kind: 'tier', tier });
+        const line = f ? null : narrate(run, { kind: 'tier', tier });
         story.hidden = !line;
         if (line) {
           tierName.textContent = `Tier ${tier} · ${getTier(tier).name} — `;

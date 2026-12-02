@@ -27,9 +27,38 @@ describe('the Floor graph', () => {
       const boss = g.nodes[g.nodes.length - 1]!;
       expect(boss.room.kind).toBe('boss');
       expect(boss.doors).toEqual([]);
-      // Every Room before the Boss Room is a Feeding Room until slice 3.
-      for (const n of g.nodes.slice(0, -1)) expect(n.room.kind).toBe('feeding');
+      expect(g.nodes[0]!.room.kind).toBe('feeding');
     }
+  });
+
+  it('mixes Room types by the plan\'s rules: Feeding start, Ambush from row 2, a Lint Trader and a Stash on every Floor, never two Traders in neighbouring rows', () => {
+    const seen = new Set<string>();
+    for (const seed of SEEDS) {
+      const g = generateFloorGraph(seed);
+      const kinds = g.rows.map((row) => row.map((i) => g.nodes[i]!.room.kind));
+      kinds.flat().forEach((k) => seen.add(k));
+      const count = (k: string) => kinds.flat().filter((x) => x === k).length;
+      expect(count('trader'), seed).toBeGreaterThanOrEqual(1);
+      expect(count('stash'), seed).toBeGreaterThanOrEqual(1);
+      expect(count('boss')).toBe(1);
+      kinds.forEach((row, r) => {
+        if (r > 0 && r < kinds.length - 1) expect(row).not.toContain('boss');
+        if (r < (HOUSE_FLOOR.kinds.ambush.minRow ?? 1)) expect(row).not.toContain('ambush');
+        expect(row.filter((k) => k === 'trader').length).toBeLessThanOrEqual(1);
+        expect(row.filter((k) => k === 'stash').length).toBeLessThanOrEqual(1);
+        if (row.includes('trader')) expect(kinds[r + 1]).not.toContain('trader');
+      });
+      for (const n of g.nodes) {
+        // A Door shows the type and reward of the Room it leads to; every Room's reward is its type's.
+        if (n.room.kind !== 'boss') expect(n.room.reward).toBe(HOUSE_FLOOR.kinds[n.room.kind].reward);
+        // Every Room but the Boss Room is a room template stocked for the next row.
+        if (n.room.kind !== 'boss') expect(n.room.debris?.reach?.to).toBeGreaterThan(g.windows[n.row + 1]!.min);
+        expect(!!n.room.goalShare).toBe(n.room.kind === 'feeding');
+        expect(n.room.waves?.length ?? 0).toBe(n.room.kind === 'ambush' ? 3 : 0);
+        if (n.room.kind === 'ambush' || n.room.kind === 'trader') expect(n.room.hazards).toBe(HOUSE_FLOOR.quietHazards);
+      }
+    }
+    expect([...seen].sort()).toEqual(['ambush', 'boss', 'feeding', 'stash', 'trader']);
   });
 
   it('offers 2–3 Doors per step (one into the Boss Room), and every Room past the start has a Door in', () => {
@@ -68,7 +97,7 @@ describe('the Floor graph', () => {
     }
   });
 
-  it('draws Feeding Rooms from several room templates, none twice in a row', () => {
+  it('draws its Rooms from several room templates, none twice in a row', () => {
     const used = new Set<string>();
     for (const seed of SEEDS) {
       const g = generateFloorGraph(seed);

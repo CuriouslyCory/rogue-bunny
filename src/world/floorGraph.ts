@@ -8,10 +8,12 @@
  * in. A Door belongs to the Room it leads into: its window is that row's (the growth curve steps up
  * row by row; the Boss Room's Doors have no maximum), and the map shows that Room's type and reward
  * on it. Nodes are numbered row by row, so the start Room is node 0 and the Boss Room the last.
+ * The start Room is Feeding; middle-row Rooms are Feeding, Ambush, Lint Trader or Stash
+ * (`drawRoomKinds`), all built from the room templates and stocked alike.
  */
 import { Rng } from '../core/rng';
 import { tierForRadius } from '../data/tiers';
-import { HOUSE_FLOOR, type FeedingStage, type FitWindow, type FloorPlan, type FloorRoomDef } from '../data/floor';
+import { HOUSE_FLOOR, type FitWindow, type FloorPlan, type FloorRoomDef, type RoomKind } from '../data/floor';
 import type { WallSide } from './rooms';
 
 /** A Door out of a Room: the node it leads into and its fit window. */
@@ -98,9 +100,49 @@ function doorRuns(rng: Rng, plan: FloorPlan, here: number, next: number): Array<
   return out;
 }
 
-/** The Feeding stage for a row `t` of the way from the start Room (0) to the row before the Boss Room (1). */
-function stageAt(stages: readonly FeedingStage[], t: number): FeedingStage {
+/** The stage for a row `t` of the way from the start Room (0) to the row before the Boss Room (1). */
+function stageAt<T>(stages: readonly T[], t: number): T {
   return stages[Math.min(stages.length - 1, Math.floor(t * stages.length))]!;
+}
+
+type MiddleKind = Exclude<RoomKind, 'boss'>;
+
+/**
+ * Each Room's type, row by row (`plan.kinds`): the start Room is Feeding and the last row the Boss
+ * Room; every middle-row Room is a weighted draw among the types its row allows (`minRow`,
+ * `maxPerRow`, `apartRows`), then Feeding Rooms are turned into any type the Floor has fewer of
+ * than its `atLeast`. Its own seeded stream, so the Floor's shape and Doors don't depend on it.
+ */
+export function drawRoomKinds(seed: string | number, plan: FloorPlan, shape: readonly number[]): RoomKind[][] {
+  const rng = new Rng(`${seed}:floor:${plan.id}:kinds`);
+  const bossRow = shape.length - 1;
+  const kinds: RoomKind[][] = shape.map((_, row) => (row === 0 ? ['feeding'] : row === bossRow ? ['boss'] : []));
+  const ids = Object.keys(plan.kinds) as MiddleKind[];
+  const allows = (k: MiddleKind, row: number): boolean => {
+    const r = plan.kinds[k];
+    if (row < (r.minRow ?? 1)) return false;
+    if (r.maxPerRow !== undefined && kinds[row]!.filter((x) => x === k).length >= r.maxPerRow) return false;
+    return !r.apartRows || !(kinds[row - 1]!.includes(k) || kinds[row + 1]!.includes(k));
+  };
+  for (let row = 1; row < bossRow; row++) {
+    for (let col = 0; col < shape[row]!; col++) {
+      kinds[row]!.push(rng.weighted(ids.filter((k) => allows(k, row)), (k) => plan.kinds[k].weight) ?? 'feeding');
+    }
+  }
+  for (const k of ids) {
+    const want = plan.kinds[k].atLeast ?? 0;
+    while (kinds.flat().filter((x) => x === k).length < want) {
+      const spots: Array<[number, number]> = [];
+      for (let row = 1; row < bossRow; row++) {
+        if (!allows(k, row)) continue;
+        kinds[row]!.forEach((x, col) => x === 'feeding' && spots.push([row, col]));
+      }
+      if (spots.length === 0) break;
+      const [row, col] = rng.pick(spots);
+      kinds[row]![col] = k;
+    }
+  }
+  return kinds;
 }
 
 export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUSE_FLOOR): FloorGraph {
@@ -116,6 +158,7 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
   // Templates: shuffled per row so a row never repeats one while there are enough.
   const rooms: FloorRoomDef[] = [];
   const f = plan.feeding;
+  const kinds = drawRoomKinds(seed, plan, shape);
   shape.forEach((n, row) => {
     if (row === bossRow) {
       const b = plan.boss;
@@ -127,20 +170,23 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
     // size) can grow to the top of the next row's window: the next minimum with room to spare.
     const entry = row === 0 ? 1 : windows[row]!.min;
     const tiers: [number, number] = [tierForRadius(entry).index, tierForRadius(windows[row + 1]!.min).index];
-    const stage = stageAt(f.stages, row / (bossRow - 1));
+    const along = row / (bossRow - 1);
+    const stage = stageAt(f.stages, along);
     for (let col = 0; col < n; col++) {
       const t = pool[col % pool.length]!;
       const first = row === 0;
+      const kind = kinds[row]![col] as MiddleKind;
       rooms.push({
         id: `r${row}_${col}`,
         name: t.name,
-        kind: 'feeding',
-        reward: 'mass',
+        kind,
+        reward: plan.kinds[kind].reward,
         template: t.template,
         width: t.width,
         depth: t.depth,
         doorSide: rng.pick(SIDES),
-        goalShare: f.goalShare,
+        ...(kind === 'feeding' ? { goalShare: f.goalShare } : {}),
+        ...(kind === 'ambush' ? { waves: stageAt(plan.ambush.stages, along).waves } : {}),
         debris: {
           tiers,
           initialScatter: Math.round((stage.scatterPerM2 * t.width * t.depth) / 1e4),
@@ -148,7 +194,7 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
           startClusterRadius: first ? f.startClusterRadius.first : f.startClusterRadius.later,
           reach: { from: entry, to: windowTop(plan, windows[row + 1]!) },
         },
-        hazards: stage.hazards,
+        hazards: kind === 'ambush' || kind === 'trader' ? plan.quietHazards : stage.hazards,
         graceSeconds: stage.graceSeconds,
       });
     }

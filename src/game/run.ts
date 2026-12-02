@@ -45,7 +45,8 @@ import type { AreaStats, RunEndReason, RunStats } from './runStats';
 import { SYSTEM_ORDER, type System } from './system';
 import { AreaProgress, type AreaProgressView } from './areaProgress';
 import { doorOpens, Floor } from './floor';
-import type { RoomDebris } from '../data/floor';
+import { ROOM_REWARDS, type RoomDebris } from '../data/floor';
+import { roomGoalSystem } from '../systems/roomGoal';
 import { generateFloorGraph } from '../world/floorGraph';
 import { generateRoom } from '../world/room';
 import { isFloorFree } from '../systems/spawner';
@@ -142,7 +143,7 @@ const exitSystem: System = {
   },
 };
 
-/** Opens a Feeding Room's Door once its goal is met and the Bunny is big enough to push it (`doorOpens`). */
+/** Opens a Room's Door once its goal is met (always, for a Room without one) and the Bunny is big enough to push it (`doorOpens`). */
 const doorSystem: System = {
   id: 'door',
   order: SYSTEM_ORDER.growth + 40,
@@ -233,7 +234,7 @@ export class Run {
     this.spawner = new DebrisSpawner(this.rng.fork('debris'));
     this.perkDraft = new PerkDraft(this);
 
-    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, collisionSystem, this.pickups, growthSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
+    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
       this.addSystem(s);
     }
 
@@ -265,7 +266,7 @@ export class Run {
     return areaUnit(this.area);
   }
 
-  /** The Floor's Room (node) `index` as a layout: a Feeding Room from its template, the Boss Room the whole House. */
+  /** The Floor's Room (node) `index` as a layout: any other Room from its template, the Boss Room the whole House. */
   private roomLayout(index: number): HouseLayout {
     const def = this.floor!.graph.nodes[index]!.room;
     if (def.kind === 'boss' || !def.template) return generateHouse(this.config.seed);
@@ -279,13 +280,18 @@ export class Run {
   }
 
   /**
-   * Sets the Room goal from the Debris it was just populated with (Feeding Rooms): `goalShare` of
-   * its edible volume, the Debris a Bunny inside its Doors' windows could absorb (size up to
-   * `floor.goalRadius` × the base absorb ratio).
+   * Sets the Room goal: an Ambush's waves (`Floor.startAmbush`), or from the Debris a Feeding Room
+   * was just populated with, `goalShare` of its edible volume, the Debris a Bunny inside its Doors'
+   * windows could absorb (size up to `floor.goalRadius` × the base absorb ratio). Other Rooms have
+   * none (target 0).
    */
   private setRoomGoal(): void {
     const f = this.floor;
     if (!f) return;
+    if (f.room.waves) {
+      f.startAmbush();
+      return;
+    }
     const share = f.room.goalShare ?? 0;
     const edible = (f.goalRadius * BASE_BUNNY_STATS.absorbRatio) / this.bunny.unit;
     let volume = 0;
@@ -294,7 +300,22 @@ export class Run {
   }
 
   /**
-   * Opens the current Feeding Room's Door (the `door` System calls it once the goal and the fit
+   * Gives the current Room's reward once (the `roomGoal` System calls it when the goal is met, on
+   * entry for a Room without one): queues its Perk drafts (`ROOM_REWARDS[reward].drafts`) and emits
+   * roomRewarded, which opens the draft in the browser; headless callers pick from `perkDraft`.
+   */
+  rewardRoom(): void {
+    const f = this.floor;
+    if (!f || f.isBossRoom || f.rewarded || this.ended) return;
+    f.rewarded = true;
+    const reward = f.room.reward;
+    const drafts = ROOM_REWARDS[reward].drafts;
+    if (drafts > 0) this.perkDraft.queue(drafts);
+    this.events.emit('roomRewarded', { room: f.roomIndex, roomId: f.room.id, kind: f.room.kind, reward, drafts });
+  }
+
+  /**
+   * Opens the current Room's Door (the `door` System calls it once the goal and the fit
    * window allow; tests and debug tools may call it directly). Emits doorOpened.
    */
   openDoor(): void {
@@ -307,7 +328,7 @@ export class Run {
   }
 
   /**
-   * The Bunny rolled into the open doorway of a Feeding Room (the `exit` System, every tick it
+   * The Bunny rolled into the open doorway of a Room (the `exit` System, every tick it
    * touches it): emits doorReached once per touch, and the Floor map opens to pick a Door
    * (src/ui/screens/floorMap.ts). Headless, nothing happens until `passDoor` is called.
    */
@@ -319,7 +340,7 @@ export class Run {
   }
 
   /**
-   * Goes through the open doorway: from a Feeding Room through its Door `door` (default: the first
+   * Goes through the open doorway: from a Room through its Door `door` (default: the first
    * that takes the Bunny, `Floor.firstDoorFor`) into the Room it leads to, shedding any size above
    * that Door's maximum (`surplus`, real cm³-equivalent volume; slice 4 turns it into Lint); from
    * the Boss Room (the front door) the Run is won (`victory`, then `runEnded`). False while the
@@ -573,7 +594,7 @@ export class Run {
     this.spawner.noteAbsorbed(d);
     this.debris.remove(d);
     this.debrisAbsorbed++;
-    if (this.floor && !this.floor.isBossRoom) this.floor.goalProgress += d.type.mass * d.size ** 3;
+    if (this.floor?.room.goalShare) this.floor.goalProgress += d.type.mass * d.size ** 3;
     this.absorbMass(d.size, d.type.mass, d.type.id, { x: d.x, y: d.size * 0.5, z: d.z }, 'debris');
   }
 
@@ -693,10 +714,15 @@ export class Run {
     // The Bunny's own spot stays clear: nothing respawns inside it.
     this.clearAround(b);
     this.spawner.stockRoom(this);
-    if (this.floor && fs) {
-      // The Room goal keeps its progress against the target it was set with.
+    // A saved path that no longer walks the graph was cut short (`restorePath`): that Room starts afresh.
+    if (this.floor && fs && this.floor.path.length !== fs.path.length) this.setRoomGoal();
+    else if (this.floor && fs) {
+      // The Room goal keeps its progress against the target it was set with; an Ambush starts
+      // again at its first wave not yet over. A reward already given is not given again.
       this.floor.goalTarget = Math.max(0, fs.goalTarget);
       this.floor.goalProgress = Math.max(0, fs.goalProgress);
+      if (this.floor.room.waves) this.floor.startAmbush(fs.goalProgress);
+      this.floor.rewarded = fs.rewarded;
       if (fs.doorOpen && !this.floor.isBossRoom) {
         this.floor.doorOpen = true;
         openExit(this.house);

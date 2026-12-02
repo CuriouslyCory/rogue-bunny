@@ -2,7 +2,7 @@
  * A recorded Run: a deterministic Run driven through several Areas (cleared, skipped, rewound by the
  * cheats, the black-hole Form) whose snapshots, RunStats and CreditStats were saved as JSON before
  * Area progress became one value in `Run` (#67), and re-recorded for the House Floor and mass as
- * health (the House part is played in the Floor's Boss Room), then for the seeded Floor graph (the snapshot keeps the path). They must stay byte-identical, and the
+ * health (the House part is played in the Floor's Boss Room), then for the seeded Floor graph (the snapshot keeps the path), then for Room types (it keeps whether the Room's reward was given). They must stay byte-identical, and the
  * stored snapshots must still resume.
  *
  * `RECORD=1 pnpm vitest run src/game/recordedRun.test.ts` rewrites the fixture; only do that for a

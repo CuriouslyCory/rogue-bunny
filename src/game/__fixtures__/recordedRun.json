@@ -51,7 +51,8 @@
     ],
     "goalProgress": 0,
     "goalTarget": 0,
-    "doorOpen": false
+    "doorOpen": false,
+    "rewarded": false
    },
    "stats": {
     "seed": "recorded-run",
@@ -1234,8 +1235,9 @@
      0
     ],
     "goalProgress": 0,
-    "goalTarget": 0,
-    "doorOpen": false
+    "goalTarget": 354.4888763324502,
+    "doorOpen": false,
+    "rewarded": false
    },
    "stats": {
     "seed": "recorded-run",

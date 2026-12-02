@@ -351,7 +351,7 @@ describe('the Floor', () => {
     run.bunny.setRadius(12);
     run.floor!.goalProgress = run.floor!.goalTarget * 0.4;
     const s = run.toSnapshot();
-    expect(s.floor).toEqual({ path: [0, to], goalProgress: run.floor!.goalProgress, goalTarget: run.floor!.goalTarget, doorOpen: false });
+    expect(s.floor).toEqual({ path: [0, to], goalProgress: run.floor!.goalProgress, goalTarget: run.floor!.goalTarget, doorOpen: false, rewarded: run.floor!.rewarded });
     expect('health' in s.bunny).toBe(false);
     const back = make({ resume: s });
     expect(back.floor?.roomIndex).toBe(to);

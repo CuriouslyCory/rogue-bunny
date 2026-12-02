@@ -12,7 +12,9 @@
  *
  * On a Floor (`run.floor`) each Room has its own spawn table and grace period (`FloorRoomDef.hazards`,
  * src/data/floor.ts) in place of the Tier tables, entering a Room resets the director like a new
- * Area, and the boss arrives `arrivalDelay` s after the Boss Room is entered (never in a Feeding Room).
+ * Area, and the boss arrives `arrivalDelay` s after the Boss Room is entered (never in another Room).
+ * An Ambush Room's Hazards come in its timed waves instead (`spawnWave`, when the `roomGoal`
+ * System starts one; its spawn table is empty), and they are never despawned while their wave is on.
  */
 import { lerp } from '../core/math';
 import type { Rng } from '../core/rng';
@@ -128,6 +130,10 @@ export class HazardDirector {
       if (this.bossTimer <= 0) this.spawnBoss(run, mgr);
     }
 
+    // An Ambush wave just started (the `roomGoal` System): bring in its Hazards, once.
+    const ambush = run.floor?.ambush;
+    if (ambush?.phase === 'wave' && !ambush.spawned) this.spawnWave(run, mgr, viewR);
+
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
     // Close to the next Area's boss size: this Area goes quiet (src/data/hazards.ts, QUIET_SHARE).
@@ -146,6 +152,29 @@ export class HazardDirector {
     const [inner, outer] = spawnRing(viewR, fp.radius, run.unit);
     const spot = this.findSpot(run, fp.radius, fp.height, inner, outer, def.spawnZones);
     if (spot) mgr.spawn(id, spot.x, spot.z);
+  }
+
+  /**
+   * Spawns the current Ambush wave's Hazards (`FloorRoomDef.waves`, each count × the Difficulty's
+   * Hazard budget, at least one) just out of view, and hands their ids to the wave
+   * (`floor.ambush.hazardIds`), so it ends early once they are all gone.
+   */
+  private spawnWave(run: Run, mgr: HazardManager, viewR: number): void {
+    const f = run.floor!;
+    const a = f.ambush!;
+    a.spawned = true;
+    const wave = f.room.waves?.[a.wave];
+    if (!wave) return;
+    for (const [id, n] of Object.entries(wave.hazards)) {
+      const def = hazardRegistry.get(id);
+      if (!def) continue;
+      const count = Math.max(1, Math.round(n * this.difficulty.hazardBudget));
+      const [inner, outer] = spawnRing(viewR, def.footprint.radius, run.unit);
+      for (let i = 0; i < count; i++) {
+        const spot = this.findSpot(run, def.footprint.radius, def.footprint.height, inner, outer, def.spawnZones);
+        if (spot) a.hazardIds.push(mgr.spawn(id, spot.x, spot.z).id);
+      }
+    }
   }
 
   /** New area (or Floor Room): fresh grace period and the new area's boss still to come. */
@@ -239,8 +268,10 @@ export class HazardDirector {
   private despawn(dt: number, run: Run, mgr: HazardManager, viewR: number): void {
     const b = run.bunny;
     const far = Math.max(viewR * DIRECTOR.despawnViewMul, DIRECTOR.despawnMin / run.unit);
+    // An Ambush wave's Hazards stay until the wave is over (broken, outgrown or survived).
+    const wave = run.floor?.ambush?.hazardIds;
     for (const h of mgr.hazards) {
-      if (h.dead || h.id === this.bossId) continue;
+      if (h.dead || h.id === this.bossId || wave?.includes(h.id)) continue;
       const d = Math.hypot(h.x - b.x, h.z - b.z);
       const outOfView = d > viewR + h.size;
       if (outOfView && h.size < b.radius * DIRECTOR.irrelevantRatio) {

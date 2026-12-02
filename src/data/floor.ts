@@ -33,11 +33,15 @@ export interface RoomDebris {
   readonly reach?: { readonly from: number; readonly to: number };
 }
 
-/** A Room's type (docs/design.md, "Rooms (the House)"). Slice 3 adds Ambush, Lint Trader and Stash. */
-export type RoomKind = 'feeding' | 'boss';
+/**
+ * A Room's type (docs/design.md, "Rooms (the House)"): Feeding (absorb a share of its Debris),
+ * Ambush (survive or break timed waves of Hazards), Lint Trader and Stash (no goal: the Doors open
+ * once the Bunny fits them) and the Boss Room. Elite and Odd Rooms come after phase 1.
+ */
+export type RoomKind = 'feeding' | 'ambush' | 'trader' | 'stash' | 'boss';
 
-/** What a Room gives for meeting its goal, as the map shows it. */
-export type RewardId = 'mass' | 'floorCleared';
+/** What a Room gives for meeting its goal (on entry for a Room without one), as the map shows it. */
+export type RewardId = 'perk' | 'perkPair' | 'shop' | 'floorCleared';
 
 export interface RoomKindDef {
   readonly name: string;
@@ -48,19 +52,59 @@ export interface RoomKindDef {
 
 export const ROOM_KINDS: Record<RoomKind, RoomKindDef> = {
   feeding: { name: 'Feeding', icon: '🍪', goal: 'Absorb a share of its Debris' },
+  ambush: { name: 'Ambush', icon: '⚔', goal: 'Survive or break 3 waves' },
+  trader: { name: 'Lint Trader', icon: '⚖', goal: 'None' },
+  stash: { name: 'Stash', icon: '🎁', goal: 'None' },
   boss: { name: 'Boss', icon: '☠', goal: 'Break or outgrow HOMEBASE' },
 };
+
+/** "Ambush · Kitchen" (the Boss Room: "The House"), as the HUD names a Room. */
+export function roomTitle(room: { readonly kind: RoomKind; readonly name: string }): string {
+  return room.kind === 'boss' ? room.name : `${ROOM_KINDS[room.kind].name} · ${room.name}`;
+}
 
 export interface RewardDef {
   readonly name: string;
   readonly icon: string;
+  /** Perk drafts it queues (`run.perkDraft`) once the Room's goal is met. */
+  readonly drafts: number;
 }
 
 export const ROOM_REWARDS: Record<RewardId, RewardDef> = {
-  // A Feeding Room pays in the Debris it holds (Perks still come from Tier-ups until slice 3).
-  mass: { name: 'Mass', icon: '◍' },
-  floorCleared: { name: 'Floor cleared', icon: '★' },
+  // Feeding (besides its Debris) and the Stash: one Perk draft (the Stash's becomes a Trinket pick in slice 9).
+  perk: { name: 'Perk', icon: '✦', drafts: 1 },
+  // Ambush: two Perk drafts, standing in for the design's Trinket and Lint (slices 9 and 4).
+  perkPair: { name: '2 Perks', icon: '✦✦', drafts: 2 },
+  // The Lint Trader's shop arrives in slice 4; until then its stall is empty.
+  shop: { name: 'Shop', icon: '🛒', drafts: 0 },
+  floorCleared: { name: 'Floor cleared', icon: '★', drafts: 0 },
 };
+
+/** How a middle-row Room's type is drawn (the start Room is always Feeding, the last the Boss Room). */
+export interface RoomKindRule {
+  /** Weight in the per-Room draw. */
+  readonly weight: number;
+  readonly reward: RewardId;
+  /** First map row it may appear in (1: the row after the start Room). */
+  readonly minRow?: number;
+  /** At most this many in one row. */
+  readonly maxPerRow?: number;
+  /** Never in two neighbouring rows (so no path meets two in a row). */
+  readonly apartRows?: boolean;
+  /** At least this many on every Floor (Feeding Rooms in rows that allow it are turned into them). */
+  readonly atLeast?: number;
+}
+
+/** One timed wave of an Ambush: how long it lasts (s) and the Hazards it brings (Hazard id → count). */
+export interface AmbushWave {
+  readonly seconds: number;
+  readonly hazards: Readonly<Record<string, number>>;
+}
+
+/** An Ambush Room's waves, by how far along the Floor its row is (as `FeedingStage`). */
+export interface AmbushStage {
+  readonly waves: readonly AmbushWave[];
+}
 
 /** One Room of a Floor, as the graph generator builds it for a node. */
 export interface FloorRoomDef {
@@ -77,6 +121,8 @@ export interface FloorRoomDef {
   readonly doorSide?: WallSide;
   /** Feeding goal: absorb this share of the Room's edible Debris volume at entry (Debris a Bunny inside its Doors' windows could absorb). */
   readonly goalShare?: number;
+  /** Ambush goal: these waves in turn, each over when its time runs out or its Hazards are all gone. */
+  readonly waves?: readonly AmbushWave[];
   /** Debris profile while in this Room (the spawner's Tier band and densities). */
   readonly debris?: RoomDebris;
   /** Hazard director table while in this Room (replaces `DIRECTOR.tiers`), and its grace period (s). */
@@ -84,7 +130,7 @@ export interface FloorRoomDef {
   readonly graceSeconds: number;
 }
 
-/** A room template a Feeding Room can be built from, with its name and size (cm). */
+/** A room template a Room (any but the Boss Room) can be built from, with its name and size (cm). */
 export interface FloorTemplate {
   readonly template: IndoorRoomType;
   readonly name: string;
@@ -118,8 +164,15 @@ export interface FloorPlan {
   readonly growth: { readonly firstMin: number; readonly bossMin: number };
   /** A Door's maximum as a multiple of its minimum (the Boss Room's Doors have none). */
   readonly windowWidth: number;
-  /** Feeding Rooms are drawn from these (no template twice in a row while there are enough). */
+  /** Every Room but the Boss Room is drawn from these (no template twice in a row while there are enough). */
   readonly templates: readonly FloorTemplate[];
+  /** How the middle rows' Room types are drawn. */
+  readonly kinds: Readonly<Record<Exclude<RoomKind, 'boss'>, RoomKindRule>>;
+  /**
+   * Every Room but the Boss Room is stocked with Debris like a Feeding Room of its row (so each
+   * row's minimum stays reachable whatever the path) and has its row's Hazards, except that an
+   * Ambush brings its Hazards only in waves and the Lint Trader's Room has none (`quietHazards`).
+   */
   readonly feeding: {
     readonly goalShare: number;
     /** Small Debris around the entry spot: the start Room's (a Bunny the size of a speck), then every later Room's. */
@@ -128,6 +181,15 @@ export interface FloorPlan {
     /** By how far along the Floor the Room's row is (the first at the start Room, the last at the row before the Boss Room). */
     readonly stages: readonly FeedingStage[];
   };
+  readonly ambush: {
+    /** Seconds from entering to the first wave, and from a wave's end to the next. */
+    readonly firstWaveSeconds: number;
+    readonly gapSeconds: number;
+    /** By how far along the Floor the Room's row is (as `feeding.stages`). */
+    readonly stages: readonly AmbushStage[];
+  };
+  /** The spawn table of a Room whose Hazards do not trickle in (Ambush: waves only; the Lint Trader: none). */
+  readonly quietHazards: TierSpawnTable;
   readonly boss: {
     readonly name: string;
     readonly debris: RoomDebris;
@@ -136,7 +198,7 @@ export interface FloorPlan {
   };
 }
 
-/** The House: 7–9 Rooms in 4–5 rows, Feeding Rooms from the House's room templates, the whole House as the Boss Room. */
+/** The House: 7–9 Rooms in 4–5 rows from the House's room templates, the whole House as the Boss Room. */
 export const HOUSE_FLOOR: FloorPlan = {
   id: 'house',
   rooms: [7, 9],
@@ -153,6 +215,13 @@ export const HOUSE_FLOOR: FloorPlan = {
     { template: 'bathroom', name: 'Bathroom', width: 520, depth: 420 },
     { template: 'hallway', name: 'Hallway', width: 860, depth: 340 },
   ],
+  kinds: {
+    feeding: { weight: 4, reward: 'perk' },
+    // From the second middle row on, when the Bunny is big enough to survive (and soon break) Roombas.
+    ambush: { weight: 2, reward: 'perkPair', minRow: 2, maxPerRow: 1 },
+    trader: { weight: 1, reward: 'shop', maxPerRow: 1, apartRows: true, atLeast: 1 },
+    stash: { weight: 1, reward: 'perk', maxPerRow: 1, atLeast: 1 },
+  },
   feeding: {
     goalShare: 0.25,
     startCluster: { first: 260, later: 80 },
@@ -164,6 +233,15 @@ export const HOUSE_FLOOR: FloorPlan = {
       { scatterPerM2: 16, hazards: { budget: [1, 2], interval: [10, 8], types: { roomba: { weight: 1, max: 2 } } }, graceSeconds: 8 },
     ],
   },
+  ambush: {
+    firstWaveSeconds: 4,
+    gapSeconds: 3,
+    stages: [
+      { waves: [{ seconds: 15, hazards: { roomba: 1 } }, { seconds: 15, hazards: { roomba: 1 } }, { seconds: 18, hazards: { roomba: 2 } }] },
+      { waves: [{ seconds: 15, hazards: { roomba: 1 } }, { seconds: 18, hazards: { roomba: 2 } }, { seconds: 20, hazards: { roomba: 2 } }] },
+    ],
+  },
+  quietHazards: { budget: [0, 0], interval: [10, 10], types: {} },
   boss: {
     name: 'The House',
     // The whole House, stocked for a Bunny that arrives from 22 cm.
