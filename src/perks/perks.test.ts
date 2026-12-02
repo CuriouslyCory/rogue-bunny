@@ -112,26 +112,38 @@ describe('Perk draft', () => {
 describe('Perk draft workflow', () => {
   const perkCount = (run: ReturnType<typeof makeRun>['run']) => run.getStats().perks.length;
 
-  it('queues one draft per Tier crossed, including several in one update', () => {
-    const { run, events } = makeRun();
+  it('off a Floor, queues one draft per Tier crossed, including several in one update', () => {
+    const events = new EventBus();
+    const run = createRun(events, { seed: 'perks', characterId: 'lint', area: 'neighborhood' }, { hazards: false, pickups: false });
     const seen: number[] = [];
     // Listeners see the draft already queued for the Tier they are told about.
     events.on('tierUp', () => seen.push(run.perkDraft.pending));
-    run.bunny.setRadius(25);
+    const from = run.tier;
+    run.bunny.setRadius(run.bunny.radius * 3);
     run.update(1 / 60);
-    expect(run.tier).toBe(4);
-    expect(seen).toEqual([1, 2, 3]);
-    expect(run.perkDraft.pending).toBe(3);
+    const crossed = run.tier - from;
+    expect(crossed).toBeGreaterThanOrEqual(2);
+    expect(seen).toEqual(Array.from({ length: crossed }, (_, i) => i + 1));
+    expect(run.perkDraft.pending).toBe(crossed);
     expect(run.perkDraft.active).toBe(true);
     expect(run.perkDraft.offer.perks).toHaveLength(3);
+  });
+
+  it('on a Floor, Tier-ups queue no draft (Perks come from Room rewards)', () => {
+    const { run, events } = makeRun();
+    const tiers: number[] = [];
+    events.on('tierUp', (e) => tiers.push(e.tier));
+    run.bunny.setRadius(25);
+    run.update(1 / 60);
+    expect(tiers).toEqual([2, 3, 4]);
+    expect(run.perkDraft.pending).toBe(0);
   });
 
   it('picks sequentially: each valid choice applies once and prepares the next offer', () => {
     const { run, events } = makeRun();
     const applied: string[] = [];
     events.on('perkApplied', (e) => applied.push(e.perkId));
-    run.bunny.setRadius(25);
-    run.update(1 / 60);
+    run.perkDraft.queue(3);
     const draft = run.perkDraft;
     const serials = new Set<number>();
     for (let left = 3; left > 0; left--) {
@@ -238,8 +250,7 @@ describe('Perk draft workflow', () => {
   it('belongs to its Run: a fresh Run on the same events inherits no picks', () => {
     const events = new EventBus();
     const old = createRun(events, { seed: 'replace', characterId: 'lint', modifiers: upgradeModifiers({ reroll: 1 }) });
-    old.bunny.setRadius(25);
-    old.update(1 / 60);
+    old.perkDraft.queue(3);
     old.perkDraft.reroll();
     expect(old.perkDraft.pending).toBe(3);
     old.dispose();
@@ -248,10 +259,10 @@ describe('Perk draft workflow', () => {
     expect(run.perkDraft.pending).toBe(0);
     expect(run.perkDraft.active).toBe(false);
     expect(run.perkDraft.rerollsLeft).toBe(1);
-    // Tier-ups of the new Run do not touch the old one.
-    run.bunny.setRadius(25);
+    // A Room reward of the new Run does not touch the old one.
+    run.floor!.goalProgress = run.floor!.goalTarget;
     run.update(1 / 60);
-    expect(run.perkDraft.pending).toBe(3);
+    expect(run.perkDraft.pending).toBe(1);
     expect(old.perkDraft.pending).toBe(3);
   });
 });

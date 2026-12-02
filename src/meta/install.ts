@@ -2,7 +2,7 @@
  * Wires the browser side of the roguelike layer into a Game (call once at boot, after URL params
  * are applied): registers the characterSelect / perkDraft / keepsakeReveal / shop / underTheCouch screens and the
  * results "Kept" section; feeds owned Upgrades, the last Character and Difficulty and that
- * Character's last Loadout into game.nextRunConfig; opens the Perk draft modal on tierUp; awards
+ * Character's last Loadout into game.nextRunConfig; opens the Perk draft modal on roomRewarded (and tierUp off a Floor); awards
  * Fluff on runEnded and Keepsakes on bossDefeated; remembers a Keepsake tucked in mid-Run in the
  * Loadout; keeps the Account's saved Run in step with Run starts and ends (src/meta/savedRuns.ts);
  * adds HUD widgets and the Keepsake reward moment.
@@ -81,6 +81,7 @@ export function installRoguelike(game: Game): void {
 
   // The Run queues the draft itself (run.perkDraft); this only opens the modal.
   game.events.on('tierUp', () => openPerkDraft(game));
+  game.events.on('roomRewarded', () => openPerkDraft(game));
   // Credit: at once on the device, or (signed in, a Run the Account knows) from the server's answer
   // to this page's claim, which may land later (src/meta/savedRuns.ts; docs/adr/0003).
   game.events.on('runEnded', (e) => {

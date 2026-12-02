@@ -1,8 +1,8 @@
 /**
  * Headless balance bot. Plays Runs like a competent player: it plans paths on a coarse
  * occupancy grid (walls, furniture it cannot roll under, Obstacle Debris), heads for the best
- * absorbable Debris it can see, sidesteps Hazard telegraphs, drafts a random Perk at each
- * Tier-up, grabs Pickups it passes and fights the boss by dodging charges and ramming it
+ * absorbable Debris it can see, sidesteps Hazard telegraphs, picks a random Perk from every draft
+ * (Room rewards on a Floor, Tier-ups off one), grabs Pickups it passes and fights the boss by dodging charges and ramming it
  * while stunned (against Sagittarius A* it leaves star clusters for the boss to choke on, and
  * against a Pulsar it backs out of reach of the lit beams; it steps off a Gamma-ray burst's locked
  * lane). Against the Expansion (no body: nothing to dodge or ram) it keeps eating the best Debris
@@ -10,15 +10,19 @@
  * 15 s, Big Rips and, per Character, the fight's length (spawn → collapse). Prints when each Tier
  * is reached, plus how the Run ended, and boss stuns by cause.
  *
- * House Runs play the seeded Floor (src/world/floorGraph.ts, plan in src/data/floor.ts). In a
- * Feeding Room the bot eats until the doorway is open and the Bunny is near its Doors' maximum (or
- * the doorway has been open a while), then goes through the first Door that takes it without walking
- * to it or opening the Floor map (a straight-line route; slice 13 adds a route policy); in the Boss
- * Room it breaks the boss by Dashing into it while it is stunned (or outgrows it), then leaves
- * through the front door, which wins the Run. It Dashes into Roombas' weak points (rear and sides)
- * once a Dash would hurt them. The summary prints one line per Character: Floors cleared, deaths,
- * timeouts, the map rows reached and the median time per row. The sim exits non-zero when any
- * Character fails to clear the Floor on any seed (not with --no-hazards, which has no boss to clear).
+ * House Runs play the seeded Floor (src/world/floorGraph.ts, plan in src/data/floor.ts). In every
+ * Room but the Boss Room the bot eats (and in an Ambush dodges or breaks the waves) until the
+ * doorway is open (the Room goal met and the Bunny big enough) and the Bunny is near its Doors'
+ * maximum (or the doorway has been open a while), then goes through a Door that takes it without
+ * walking to it or opening the Floor map: the first, left to right, into a Room type it has not
+ * visited yet this Run, else the first (so a Run meets mixed Room types; slice 13 adds a route
+ * policy); in the Boss Room it breaks the boss by Dashing into it while it is stunned (or outgrows
+ * it), then leaves through the front door, which wins the Run. It Dashes into Roombas' weak points
+ * (rear and sides) once a Dash would hurt them. The summary prints one line per Character: Floors
+ * cleared, deaths (with the Room type each happened in), timeouts, the map rows reached, the median
+ * time per row, Room types visited and Ambush waves survived / broken, against the 8–12 minute House
+ * target. The sim exits non-zero when any Character fails to clear the Floor on any seed (not with
+ * --no-hazards, which has no boss to clear).
  *
  * When an area boss falls (Robo-Vac 9000, Street Sweeper, Garbage Truck, Incinerator, Ice Sheet, Orbital Sweeper, the Sun, Sagittarius A*) the bot does not walk to
  * the exit: the Run moves straight to the next area (logged), so outdoor, city, region, continent, globe, solar system, galaxy and universe pacing
@@ -62,6 +66,7 @@ import { EventBus } from '../src/core/events';
 import type { InputSource, InputState } from '../src/core/input';
 import { Rng } from '../src/core/rng';
 import { AREAS } from '../src/data/areas';
+import { roomTitle, type RoomKind } from '../src/data/floor';
 import { TIERS } from '../src/data/tiers';
 import { formatLength } from '../src/data/units';
 import { AREA_ORDER, nextArea, type AreaId } from '../src/world/types';
@@ -130,8 +135,11 @@ const eatNear = opt('eat') === 'near';
 const sight = Number(opt('sight') ?? 1);
 /** Hazards hit as usual (knockback, shedding) but can't kill: measures pacing, not survival. */
 const god = args.includes('--god');
-/** Seconds the bot keeps eating in a Feeding Room after its doorway opens before going through anyway. */
+/** Seconds the bot keeps eating in a Room after its doorway opens before going through anyway. */
 const FLOOR_LINGER = 45;
+/** The House Run's target length in minutes (docs/design.md, phase 1 plan), which the summary compares the median clear time to. */
+const HOUSE_TARGET_MIN = 8;
+const HOUSE_TARGET_MAX = 12;
 const traceAt = opt('trace') === undefined ? undefined : Number(opt('trace'));
 const fixedPerks = opt('perks')?.split(',');
 const upgrades = Object.fromEntries((opt('upgrades') ?? '').split(',').filter(Boolean).map((s) => [s.split(':')[0]!, Number(s.split(':')[1] ?? 1)]));
@@ -782,7 +790,7 @@ class Bot implements InputSource {
     }
     mx += avoid.x;
     mz += avoid.z;
-    // A Feeding Room's open Door: keep off it until the bot means to go through (it skips the walk then).
+    // A Room's open Door: keep off it until the bot means to go through (it skips the walk then).
     const f = this.run.floor;
     const exit = this.run.house.exit;
     if (f && !f.isBossRoom && exit?.open) {
@@ -812,7 +820,7 @@ interface Validation {
 }
 const summary: Record<
   string,
-  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
+  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[]; kinds: Record<string, number>; deathKinds: Record<string, number>; waves: { survived: number; broken: number }; perks: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
 > = {};
 const BOSS_IDS = AREA_ORDER.map((a) => AREA_BOSSES[a].id);
 const modifiers = upgradeModifiers(upgrades);
@@ -845,8 +853,8 @@ for (const characterId of chars) {
     wins: 0,
     deaths: 0,
     n: 0,
-    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per Feeding row and in the Boss Room (clears), rows per Floor. */
-    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[] },
+    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per row and in the Boss Room (clears), rows per Floor, Rooms entered by type, deaths by Room type, Ambush waves survived / broken, Perks picked per Run. */
+    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[], kinds: {} as Record<string, number>, deathKinds: {} as Record<string, number>, waves: { survived: 0, broken: 0 }, perks: [] as number[] },
     fights: {} as Record<string, number>,
     kills: {} as Record<string, number>,
     abilityUses: 0,
@@ -895,12 +903,23 @@ for (const characterId of chars) {
       log.push(`${fmt(run.time)} through ${e.roomId}'s door ${e.door + 1} r=${run.bunny.radius.toFixed(1)}${e.surplus > 0 ? ` (surplus ${Math.round(e.surplus)} shed)` : ''}`);
     });
     let minLogged = false;
+    /** Room types entered this Run, in order (the start Room first), for the route and the summary. */
+    const route: RoomKind[] = onFloor ? [run.floor!.room.kind] : [];
+    let perksPicked = 0;
     events.on('roomEntered', (e) => {
       minLogged = false;
       roomAt = run.time;
       doorAt = -1;
       maxRow = Math.max(maxRow, e.row);
-      log.push(`${fmt(run.time)} entered ${e.roomId} ${run.floor?.room.name ?? ''} (row ${e.row + 1}) r=${run.bunny.radius.toFixed(1)}`);
+      route.push(e.kind);
+      log.push(`${fmt(run.time)} entered ${e.roomId} ${run.floor ? roomTitle(run.floor.room) : ''} (row ${e.row + 1}) r=${run.bunny.radius.toFixed(1)}`);
+    });
+    events.on('roomRewarded', (e) => log.push(`${fmt(run.time)} ${e.roomId} reward ${e.reward}${e.drafts ? ` (${e.drafts} Perk draft${e.drafts > 1 ? 's' : ''})` : ''}`));
+    events.on('ambushWave', (e) => log.push(`${fmt(run.time)} ambush wave ${e.wave + 1}/${e.waves} (${e.seconds} s) r=${run.bunny.radius.toFixed(1)}`));
+    events.on('ambushWaveEnded', (e) => {
+      if (e.broken) sum.floor.waves.broken++;
+      else sum.floor.waves.survived++;
+      log.push(`${fmt(run.time)} ambush wave ${e.wave + 1} ${e.broken ? 'broken' : 'survived'} r=${run.bunny.radius.toFixed(1)}`);
     });
     events.on('hazardBroken', (e) => log.push(`${fmt(run.time)} broke ${e.defId} (size ${e.size.toFixed(0)}) r=${run.bunny.radius.toFixed(1)}`));
     events.on('areaEntered', (e) => log.push(`${fmt(run.time)} entered ${e.area} r=${run.bunny.radius.toFixed(1)}`));
@@ -954,12 +973,19 @@ for (const characterId of chars) {
         // Mass is health: a hit that would end the Run lands nothing.
         run.bunny.damageFilters.push((share) => (run.bunny.wouldDie(share) ? 0 : share));
       }
-      // Picks immediately (the Run is never paused): the draft queued for this Tier, at random.
-      events.on('tierUp', () => {
-        const { perks } = run.perkDraft.offer;
-        const pick = perks[Math.floor(perkRng.next() * perks.length)];
-        if (pick && run.perkDraft.choose(pick.id)) log.push(`${fmt(run.time)} T${run.tier} perk ${pick.id}`);
-      });
+      // Picks immediately (the Run is never paused), at random: every draft queued, by a Room reward
+      // on a Floor (roomRewarded) or a Tier-up off one.
+      const pickPerks = () => {
+        while (run.perkDraft.active) {
+          const { perks } = run.perkDraft.offer;
+          const pick = perks[Math.floor(perkRng.next() * perks.length)];
+          if (!pick || !run.perkDraft.choose(pick.id)) break;
+          perksPicked++;
+          log.push(`${fmt(run.time)} T${run.tier} perk ${pick.id}`);
+        }
+      };
+      events.on('tierUp', pickPerks);
+      events.on('roomRewarded', pickPerks);
       events.on('bunnyDamaged', (e) => {
         hits++;
         const boss = run.hazards.hazards.find((h): h is RoboVac9000 => h instanceof RoboVac9000 && h.def.id === e.source);
@@ -1010,15 +1036,19 @@ for (const characterId of chars) {
         else if (run.area === leaveArea) run.enterNextArea();
         leaveArea = null;
       }
-      // A Feeding Room: go through the first Door that takes the Bunny once it is near the Doors'
-      // maximum (into the Boss Room, which has none: the window width over the minimum) or the
-      // doorway has been open a while.
+      // A Room: once the Bunny is near the Doors' maximum (into the Boss Room, which has none: the
+      // window width over the minimum) or the doorway has been open a while, go through a Door
+      // that takes the Bunny: the first into a Room type not visited yet this Run, else the first.
       const f = run.floor;
       if (f && !f.isBossRoom && !minLogged && run.bunny.realRadius >= f.window.min) {
         minLogged = true;
         log.push(`${fmt(run.time)} big enough for ${f.room.id}'s doors r=${run.bunny.radius.toFixed(1)} goal ${Math.round(f.goalFraction * 100)}%`);
       }
-      if (f && !f.isBossRoom && f.doorOpen && !run.ended && (run.bunny.realRadius >= f.goalRadius * 0.92 || run.time - doorAt > FLOOR_LINGER)) run.passDoor();
+      if (f && !f.isBossRoom && f.doorOpen && !run.ended && (run.bunny.realRadius >= f.goalRadius * 0.92 || run.time - doorAt > FLOOR_LINGER)) {
+        const takes = f.doors.map((_, k) => k).filter((k) => f.canTake(k, run.bunny.realRadius));
+        const fresh = takes.find((k) => !route.includes(f.graph.nodes[f.doors[k]!.to]!.room.kind));
+        run.passDoor(fresh ?? takes[0]);
+      }
       if (traceAt !== undefined && run.time > traceAt && run.time < traceAt + 6 && i % 15 === 0) {
         const b = run.bunny;
         const hz = run.hazards.hazards.map((h) => `${h.def.id}${'state' in h ? `:${(h as { state: string }).state}` : ''}@(${h.x.toFixed(0)},${h.z.toFixed(0)}) d=${Math.hypot(h.x - b.x, h.z - b.z).toFixed(0)}`);
@@ -1049,8 +1079,14 @@ for (const characterId of chars) {
       const fl = sum.floor;
       fl.runs++;
       if (run.endReason === 'victory') fl.cleared.push(run.time);
-      else if (run.endReason === 'died') fl.died++;
-      else fl.timeout++;
+      else if (run.endReason === 'died') {
+        fl.died++;
+        const k = route[route.length - 1]!;
+        fl.deathKinds[k] = (fl.deathKinds[k] ?? 0) + 1;
+      } else fl.timeout++;
+      for (const k of route) fl.kinds[k] = (fl.kinds[k] ?? 0) + 1;
+      fl.perks.push(perksPicked);
+      log.unshift(`route ${route.join(' > ')} · ${perksPicked} Perks`);
       for (let k = 0; k <= maxRow; k++) fl.reached[k] = (fl.reached[k] ?? 0) + 1;
       if (run.endReason === 'victory' && run.floor) fl.bossTimes.push(run.time - roomAt);
       fl.rows.push(run.floor?.rowCount ?? 0);
@@ -1083,7 +1119,12 @@ for (const [id, s] of Object.entries(summary)) {
     const verdict = !withHazards ? 'n/a (no Hazards, no boss)' : fl.cleared.length === fl.runs ? 'PASS' : 'FAIL';
     if (verdict === 'FAIL') floorFailed = true;
     const shapes = [4, 5].map((n) => `${n} rows ×${fl.rows.filter((r) => r === n).length}`).join(', ');
-    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per Feeding row, then the Boss Room (median) ${rooms}`);
+    const deaths = Object.entries(fl.deathKinds).map(([k, n]) => `${k} ${n}`).join(', ');
+    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}${deaths ? ` (in ${deaths})` : ''}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per row, then the Boss Room (median) ${rooms}`);
+    const target = med(fl.cleared);
+    const vs = target === undefined ? '' : target < HOUSE_TARGET_MIN * 60 ? 'under' : target > HOUSE_TARGET_MAX * 60 ? 'over' : 'within';
+    const kinds = (['feeding', 'ambush', 'trader', 'stash', 'boss'] as const).map((k) => `${k} ${fl.kinds[k] ?? 0}`).join(', ');
+    console.log(`          Rooms entered: ${kinds} · Ambush waves survived ${fl.waves.survived}, broken ${fl.waves.broken} · Perks per Run (median) ${med(fl.perks) ?? 0}${vs ? ` · clear time ${fmt(target)} ${vs} the ${HOUSE_TARGET_MIN}–${HOUSE_TARGET_MAX} min House target` : ''}`);
   }
   const bosses = BOSS_IDS.filter((b) => s.fights[b]);
   const acts = AREA_ORDER.filter((a) => s.acts[a]?.length).map((a) => `${a} ${fmt(med(s.acts[a]!))}(${s.acts[a]!.length})`);

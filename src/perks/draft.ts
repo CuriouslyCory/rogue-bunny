@@ -2,7 +2,7 @@
  * Perk draft: the weighted sampler plus the per-Run draft workflow (`run.perkDraft`). The modal
  * that renders it is src/ui/screens/perkDraft.ts; the balance bot (scripts/sim.ts) picks headless.
  *
- * One pending draft per Tier crossed (growthSystem calls queue() before emitting tierUp). An offer
+ * Pending drafts come from Room rewards on a Floor (`Run.rewardRoom` queues them before roomRewarded) and, off a Floor, one per Tier crossed (growthSystem calls queue() before emitting tierUp). An offer
  * is `perkChoices` (3, 4 with Wide Choice) distinct Perks, weighted, never a unique or maxed Perk
  * the Run already has, and never a Perk whose stats are all at the Character's cap (`perkCapped`;
  * Thick Fur stays because it also heals). Choosing applies the Perk, consumes one pending draft and prepares the next
@@ -77,7 +77,7 @@ export class PerkDraft {
     return Math.max(0, this.rerolls - this.rerollsUsed);
   }
 
-  /** Adds `count` pending drafts (one per Tier crossed) and prepares an offer if none is up. */
+  /** Adds `count` pending drafts (a Room reward, or a Tier crossed off a Floor) and prepares an offer if none is up. */
   queue(count = 1): void {
     if (this.run.ended || count <= 0) return;
     this.pending += count;

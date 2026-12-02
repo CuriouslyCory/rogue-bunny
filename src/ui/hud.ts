@@ -19,6 +19,7 @@
  *   registerHudIcon('pickup', 'sugar_rush', { glyph: '🍬', color: '#ff8fb1' })
  */
 import { getDebrisType } from '../data/debris';
+import { roomTitle } from '../data/floor';
 import { AREA_BOSSES, bossArrivalRadius } from '../data/hazards';
 import { getTier, MAX_TIER, tierProgress } from '../data/tiers';
 import { AREAS, pastNextArrival } from '../data/areas';
@@ -500,7 +501,7 @@ function roomWidget(hud: Hud, game: Game): void {
       el.hidden = !run || !f;
       if (!run || !f) return;
       const cm = (v: number) => formatLength(v, 'cm');
-      set(title, `Room ${f.row + 1}/${f.rowCount} · ${f.room.name}`);
+      set(title, `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(f.room)}`);
       el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
       if (f.isBossRoom) {
         bar.hidden = true;
@@ -510,10 +511,16 @@ function roomWidget(hud: Hud, game: Game): void {
         return;
       }
       bar.hidden = false;
-      fill.style.width = `${Math.round(f.goalFraction * 100)}%`;
+      // An Ambush fills as its waves run (a wave on counts by its time).
+      const a = f.ambush;
+      const waves = f.room.waves ?? [];
+      const wave = a && a.phase === 'wave' && waves[a.wave] ? 1 - a.timer / waves[a.wave]!.seconds : 0;
+      const fraction = a && waves.length ? Math.min(1, (a.wave + wave) / waves.length) : f.goalFraction;
+      fill.style.width = `${Math.round(fraction * 100)}%`;
       const w = f.window;
       const size = run.bunny.realRadius;
-      const state = f.doorOpen ? 'open' : !f.goalMet ? `eat ${Math.round(f.goalFraction * 100)}%` : size < w.min ? 'too small' : 'opening';
+      const goal = a ? (a.phase === 'wave' ? `wave ${a.wave + 1}/${waves.length} · ${Math.ceil(a.timer)} s` : `wave ${a.wave + 1} in ${Math.ceil(a.timer)} s`) : `eat ${Math.round(f.goalFraction * 100)}%`;
+      const state = f.doorOpen ? 'open' : !f.goalMet ? goal : size < w.min ? 'too small' : 'opening';
       set(line, `Doors ${Number.isFinite(w.max) ? `${cm(w.min)}–${cm(w.max)}` : `from ${cm(w.min)}`} · ${state}`);
       el.classList.toggle('door-open', f.doorOpen);
     },

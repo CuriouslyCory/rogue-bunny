@@ -8,6 +8,7 @@
  * the Area's cleared line and arriving plays the chapter card before the arrival banner.
  */
 import { AREAS } from '../data/areas';
+import { roomTitle, type RoomKind } from '../data/floor';
 import { AREA_BOSSES, bossArrivalRadius } from '../data/hazards';
 import { getTier } from '../data/tiers';
 import { formatLength } from '../data/units';
@@ -37,6 +38,15 @@ const EXITS: Partial<Record<AreaId, { icon: string; label: string; go: string; s
 
 /** A Floor Room's Door (src/game/floor.ts): the compass and skip button while it is open. */
 const ROOM_DOOR = { icon: '🚪', label: 'Door', go: 'roll through!', skip: 'Next room', cleared: 'Door unlocked!', sub: 'Roll through to the next room' };
+
+/** A Room's entry banner line by type (the Boss Room has its own). */
+const ROOM_INTRO: Record<RoomKind, string> = {
+  feeding: 'Eat up',
+  ambush: 'Ambush! Survive or break 3 waves',
+  trader: "The Lint Trader's stall is empty for now",
+  stash: 'A stash · pick a Perk',
+  boss: '',
+};
 
 /** The House's front door on a Floor: going through wins the Run. */
 const FRONT_DOOR_WIN = { ...EXITS.house!, skip: 'Go outside', sub: 'The front door is open · roll outside to win' };
@@ -176,11 +186,17 @@ export function installAreaHud(game: Game): void {
     playFade(false);
     const room = f.room;
     const index = f.roomIndex;
-    const title = `Room ${f.row + 1}/${f.rowCount} · ${room.name}`;
-    const sub = f.isBossRoom ? 'HOMEBASE is here · break it or outgrow it' : `Eat up · its Doors open from ${formatLength(f.window.min)}`;
+    const title = `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(room)}`;
+    const doors = `Doors open from ${formatLength(f.window.min)}`;
+    const sub = f.isBossRoom ? 'HOMEBASE is here · break it or outgrow it' : `${ROOM_INTRO[room.kind]} · ${doors}`;
     // Skipped if another Room (or Run) was entered in the meantime: that one shows its own banner.
     setTimeout(() => {
       if (game.run === run && game.run.floor?.roomIndex === index) game.hud.banner(title, { subtitle: sub, variant: 'tier', duration: 3.2 });
     }, 450);
+  });
+
+  // An Ambush's waves: a banner as each begins.
+  game.events.on('ambushWave', (e) => {
+    game.hud.banner(`Wave ${e.wave + 1} of ${e.waves}`, { subtitle: `Survive ${Math.round(e.seconds)} s or break them all`, variant: 'boss', duration: 2.2 });
   });
 }
