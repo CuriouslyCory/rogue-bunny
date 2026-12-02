@@ -681,8 +681,12 @@ class Bot implements InputSource {
     const r = bunny.radius;
     const ratio = bunny.stats.get('absorbRatio');
     const absorbRatio = getAbilitySystem(this.run)?.params.amass.absorbRatio ?? 0;
+    // In a boss fight Amass is for the boss's charge lane: swallowing its minions held the channel and stalled the fight.
+    if (hazards.hazards.some((h) => !h.dead && h instanceof RoboVac9000)) return false;
     return hazards.hazards.some((h) => {
-      if (!amassSwallows(r, h, absorbRatio) || canAbsorb(r, ratio, h.size)) return false;
+      if (!amassSwallows(r, h, absorbRatio)) return false;
+      // Same rule as HazardManager: a Hazard with health is absorbed by size only when its health options allow it.
+      if ((!h.health || h.health.opts.absorbable) && canAbsorb(r, ratio, h.size)) return false;
       const hr = h.shape.kind === 'circle' ? h.shape.radius : Math.max(h.shape.halfW, h.shape.halfD);
       return Math.hypot(h.x - bunny.x, h.z - bunny.z) - r - hr < AMASS_SWALLOW_RANGE * r;
     });

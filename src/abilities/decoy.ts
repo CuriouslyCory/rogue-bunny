@@ -189,7 +189,7 @@ export class DecoyAbility implements AbilityController {
     const d = this.decoy;
     if (d) return { ready: false, active: true, ring: Math.max(0, 1 - d.age / this.p.duration), label: null };
     const cd = this.p.cooldown;
-    return { ready: this.ready, active: false, ring: cd > 0 ? 1 - this.cooldownLeft / cd : 1, label: this.cooldownLeft > 0 ? String(Math.ceil(this.cooldownLeft)) : null };
+    return { ready: this.canShed, active: false, ring: cd > 0 ? 1 - this.cooldownLeft / cd : 1, label: this.cooldownLeft > 0 ? String(Math.ceil(this.cooldownLeft)) : null };
   }
 
   areaChanged(): void {
