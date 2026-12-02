@@ -198,7 +198,7 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
     const bosses: string[] = [];
     events.on('hazardSpawned', (e) => spawned.push(e.defId));
     events.on('bossSpawned', (e) => bosses.push(e.name));
-    run.bunny.lethalRealRadius = 0;
+    run.bunny.coreRealRadius = 0;
     // It arrives in the band's first Tier, or the Tier before it (after a size leap).
     const tier = run.tier;
     expect([firstTier - 1, firstTier]).toContain(tier);

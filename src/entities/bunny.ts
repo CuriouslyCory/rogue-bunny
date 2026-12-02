@@ -1,7 +1,7 @@
 /** The Bunny: simulation state only (rendering lives in BunnyView). */
 import { Quaternion, Vector3 } from 'three';
 import type { EventBus } from '../core/events';
-import { HIT } from '../data/massHealth';
+import { CORE } from '../data/massHealth';
 import { TUNING } from '../data/tuning';
 import type { StatBlock } from './stats';
 
@@ -43,10 +43,10 @@ export class Bunny {
   /** Largest radius this Run, in world units of the current Area (re-based with the radius). */
   maxRadius: number;
   /**
-   * Mass is health: below this real radius (cm) a hit ends the Run (`HIT.lethalRadius`, a fixed
-   * placeholder for the Floor's Core).
+   * Mass is health: the Core, the real radius (cm) below which a hit ends the Run. The Run sets it
+   * for its Floor (`coreRadius`: CORE.share × the starting radius); `CORE.offFloorRadius` off the Floor.
    */
-  lethalRealRadius: number = HIT.lethalRadius;
+  coreRealRadius: number = CORE.offFloorRadius;
   /** Set by a lethal hit (`damage`); the Run ends on `bunnyDied`. */
   dead = false;
   /** Dashes started this Run (movement); a Hazard takes one hit per Dash (src/hazards/health.ts). */
@@ -162,9 +162,18 @@ export class Bunny {
     return !this.dead;
   }
 
-  /** True if a hit shedding `share` of the volume would leave the Bunny below `lethalRealRadius`. */
+  /**
+   * True if a hit shedding `share` of the volume would leave the Bunny below the Core
+   * (`coreRealRadius`). A hit that leaves it exactly at the Core (Second Wind, `shareToCore`) does not.
+   */
   wouldDie(share: number): boolean {
-    return Math.cbrt(Math.max(0, 1 - share)) * this.realRadius < this.lethalRealRadius;
+    return Math.cbrt(Math.max(0, 1 - share)) * this.realRadius < this.coreRealRadius * (1 - 1e-9);
+  }
+
+  /** The share of the volume a hit would have to shed to leave the Bunny exactly at the Core (0 if it is not above it). */
+  shareToCore(): number {
+    const r = this.realRadius;
+    return r > this.coreRealRadius ? 1 - (this.coreRealRadius / r) ** 3 : 0;
   }
 
   get speed(): number {
@@ -198,8 +207,9 @@ export class Bunny {
   /**
    * A hit that sheds `share` (0..1) of the Bunny's volume (mass is health; src/hazards/health.ts
    * `hitShare` works it out). Filters run first and may reduce or cancel it. A hit that would leave
-   * the Bunny below `lethalRealRadius` kills it (`bunnyDied`) instead of shedding. Returns true if
-   * the hit landed. Grants TUNING.invulnerability seconds of i-frames.
+   * the Bunny below the Core (`coreRealRadius`) kills it (`bunnyDied`) instead of shedding. Returns
+   * true if the hit landed. Grants at least TUNING.invulnerability seconds of i-frames (more if a
+   * filter set more: Second Wind).
    */
   damage(share: number, source: string): boolean {
     if (!this.alive || this.harmless || this.invulnerable > 0 || share <= 0) return false;
@@ -208,7 +218,7 @@ export class Bunny {
       if (share <= 0) return false;
     }
     share = Math.min(1, share);
-    this.invulnerable = TUNING.invulnerability;
+    this.invulnerable = Math.max(this.invulnerable, TUNING.invulnerability);
     const previousRadius = this.radius;
     if (this.wouldDie(share)) {
       this.dead = true;

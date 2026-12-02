@@ -14,11 +14,6 @@ export const HIT = {
   minShare: 0.04,
   maxShare: 0.4,
   /**
-   * Fixed minimum (real cm): a hit that would leave the Bunny smaller ends the Run. A placeholder
-   * for the Floor's Core (slice 5).
-   */
-  lethalRadius: 0.65,
-  /**
    * Hit resistance from the inherited `maxHealth` stat (hearts): hits shed × (baseHearts /
    * maxHealth) ^ resistanceExponent, so a Character, Upgrade, Perk or Difficulty that adds a heart
    * makes hits shed less and one that removes a heart makes them shed more (about ±25 % per heart
@@ -31,6 +26,33 @@ export const HIT = {
    * heal), never past the largest size reached this Run.
    */
   heartShare: 0.1,
+};
+
+/**
+ * The Core (docs/design.md, "Mass is health"): the size below which a hit ends the Run. Each Floor
+ * has one at `share` × the Floor's starting radius (the Bunny's radius when the Run starts), never
+ * below the smallest radius the Bunny can shrink to (TUNING.minRadius), so a hit always either
+ * sheds mass or ends the Run.
+ */
+export const CORE = {
+  share: 0.6,
+  /** Real cm: the Core of a Run off the Floor (an Area past the House, from `?area=` or the cheats). */
+  offFloorRadius: 0.65,
+};
+
+/**
+ * Tufts (docs/design.md, "Mass is health"): the mass a hit sheds scatters as Tufts the Bunny can
+ * re-absorb at any size for `seconds`, i-frames included. They give back exactly the volume shed,
+ * whatever growth multiplier is active.
+ */
+export const TUFTS = {
+  /** Seconds a Tuft stays on the floor. */
+  seconds: 4,
+  /** Pieces one hit's shed mass splits into (fewer if they do not all find free floor). */
+  pieces: 10,
+  /** They land in a ring round the Bunny, between these many (post-hit) Bunny radii from its centre. */
+  ringInner: 2,
+  ringOuter: 5,
 };
 
 /** Hazard health: mass × toughness, broken by Dashes into the weak point. */

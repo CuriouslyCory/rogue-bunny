@@ -104,7 +104,7 @@ export function registerTraderScreen(): void {
         rows = stall.map((o, i) => {
           const d = describeItem(o.item);
           const after = run.radiusAfterMass(o.price);
-          const canMass = o.mass && after >= run.bunny.lethalRealRadius;
+          const canMass = o.mass && after >= run.bunny.coreRealRadius;
           const below = canMass && after < min;
           const lint = h('button', { type: 'button', className: 'btn shop-buy trader-pay' });
           const mass = h('button', { type: 'button', className: `btn shop-buy trader-mass${below ? ' warn' : ''}` });

@@ -200,7 +200,7 @@ describe('globe Hazards across the east–west seam', () => {
       for (const id of [...GLOBE_HAZARDS, 'mini_sweeper', 'orbital_sweeper']) {
         const { run } = makeRun(`seam-${id}-${bx}`);
         const b = run.bunny;
-        b.lethalRealRadius = 0;
+        b.coreRealRadius = 0;
         b.setRadius(id === 'orbital_sweeper' ? 3.2 : 0.8);
         // On the orbit lane for the Space Station, mid-map otherwise.
         const z = run.house.spawn.z;
@@ -209,7 +209,7 @@ describe('globe Hazards across the east–west seam', () => {
         expect(h.dead, id).toBeFalsy();
         for (let i = 0; i < 60 * 6 && !run.ended; i++) {
           run.update(1 / 60);
-          b.lethalRealRadius = 0;
+          b.coreRealRadius = 0;
           b.teleport(bx, z);
         }
         expect(Number.isFinite(h.x) && Number.isFinite(h.z), id).toBe(true);
@@ -259,7 +259,7 @@ describe('the Orbital Sweeper', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(3.2);
     if (!opts.keepMoons) clearMoons(run);
     const boss = run.hazards.spawn('orbital_sweeper', p.x - d, p.z) as OrbitalSweeper;
@@ -301,7 +301,7 @@ describe('the Orbital Sweeper', () => {
   function chargeAt(seed: string, opts: { bunny: (run: Run) => { x: number; z: number }; bossOffset: { x: number; z: number }; moon?: { dx: number; dz: number; size: number } }) {
     const { run, events } = makeRun(seed);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(3.2);
     clearMoons(run);
     const spot = opts.bunny(run);

@@ -127,7 +127,7 @@ describe('city Hazards', () => {
     const { run, events } = makeRun('truck-hunt');
     moveToAvenue(run);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(getTier(9).minRadius);
     const boss = run.hazards.spawn('garbage_truck', b.x + 4000, b.z) as RoboVac9000;
     const d0 = Math.hypot(boss.x - b.x, boss.z - b.z);

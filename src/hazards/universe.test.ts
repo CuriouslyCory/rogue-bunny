@@ -163,7 +163,7 @@ describe('universe Hazards', () => {
     const p = moveToOpen(run);
     const b = run.bunny;
     b.setRadius(1.5);
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     const h = run.hazards.spawn('gamma_ray_burst', p.x, p.z - 14) as GammaRayBurst;
     const head = h.model.getObjectByName('head')!;
     const telegraphs: string[] = [];
@@ -253,7 +253,7 @@ describe('the Expansion', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run, opts.clear ?? 0);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(opts.radius ?? 3.2);
     const boss = run.hazards.spawn('the_expansion', p.x + 20, p.z) as TheExpansion;
     for (let i = 0; i < 60 * T.introTime + 1; i++) run.hazards.update(STEP, run);
@@ -315,7 +315,7 @@ describe('the Expansion', () => {
       const run = createRun(events, { seed: `expansion-${characterId}`, characterId, area: 'universe' }, { hazards: false, pickups: false });
       run.input = { sample: () => ({ ...input }) };
       run.bunny.setRadius(3.2);
-      run.bunny.lethalRealRadius = 0;
+      run.bunny.coreRealRadius = 0;
       const boss = run.hazards.spawn('the_expansion', run.bunny.x, run.bunny.z) as TheExpansion;
       return { run, events, boss, sys: getAbilitySystem(run)! };
     };
@@ -526,7 +526,7 @@ describe('the Expansion', () => {
     const { run, boss, b } = fight('expansion-ignore', { clear: 60 });
     noStrands(boss);
     // Lethal between the second and the third Big Rip: two leave it above, the third would not.
-    b.lethalRealRadius = b.realRadius * (1 - T.rip.shedFraction * T.rip.damage) ** (2.5 / 3);
+    b.coreRealRadius = b.realRadius * (1 - T.rip.shedFraction * T.rip.damage) ** (2.5 / 3);
     for (let i = 0; i < 60 * 600 && !run.ended; i++) {
       run.hazards.update(STEP, run);
       b.invulnerable = 0;

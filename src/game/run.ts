@@ -12,6 +12,8 @@ import { difficultyModifiers, getDifficulty, type DifficultyDef, type Difficulty
 import { DEBRIS_TYPES } from '../data/debris';
 import { TUNING } from '../data/tuning';
 import { HIT } from '../data/massHealth';
+import { coreRadius } from '../hazards/health';
+import { Tufts } from '../hazards/shed';
 import { isLoadoutFor, LOADOUT_SLOTS, type KeepsakeRef, type Loadout } from '../data/keepsakes';
 import { tierForRadius } from '../data/tiers';
 import { Bunny } from '../entities/bunny';
@@ -182,6 +184,8 @@ export class Run {
   readonly hazards: HazardManager;
   readonly pickups: PickupManager;
   readonly spawner: DebrisSpawner;
+  /** Shed mass on the floor (src/hazards/shed.ts): `tufts.scatter` drops it, the System expires it. */
+  readonly tufts = new Tufts();
   /** Pending Perk drafts, the current offer and rerolls (one draft per Tier crossed). */
   readonly perkDraft: PerkDraft;
   /** Visuals owned by simulation entities (Hazards, Pickups). RunView adds it to the scene. */
@@ -241,6 +245,8 @@ export class Run {
     const stats = new StatBlock({ ...BASE_BUNNY_STATS, ...character.stats }, { caps: character.caps, capPriority: CAP_PRIORITY });
     for (const m of [...difficultyModifiers(this.difficulty), ...(config.modifiers ?? [])]) stats.add(m);
     this.bunny = new Bunny(events, stats, this.house.spawn.x, this.house.spawn.z);
+    // The Floor's Core: from the starting radius (a resumed Run's too: the Bunny starts there before the snapshot is applied).
+    if (this.floor) this.bunny.coreRealRadius = coreRadius(this.bunny.realRadius, this.bunny.unit);
     this.tier = tierForRadius(this.bunny.realRadius).index;
     for (let t = 2; t <= this.tier; t++) this.tierTimes[t] = 0;
 
@@ -250,7 +256,7 @@ export class Run {
     this.spawner = new DebrisSpawner(this.rng.fork('debris'));
     this.perkDraft = new PerkDraft(this);
 
-    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
+    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, this.tufts, collisionSystem, this.pickups, growthSystem, roomGoalSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
       this.addSystem(s);
     }
 
@@ -383,7 +389,7 @@ export class Run {
     let volume = 0;
     if (pay === 'mass') {
       volume = this.massPrice(offer.price);
-      if (!offer.mass || this.radiusAfterMass(offer.price) < b.lethalRealRadius) return { ok: false, reason: 'mass' };
+      if (!offer.mass || this.radiusAfterMass(offer.price) < b.coreRealRadius) return { ok: false, reason: 'mass' };
     } else if (this.currency < offer.price) return { ok: false, reason: 'currency' };
 
     offer.sold = true;
@@ -685,9 +691,20 @@ export class Run {
     this.events.emit('debrisAbsorbed', { typeId, size, position, radius: b.radius, kind });
   }
 
+  /**
+   * Absorbs `d`: grows the Bunny (`absorbMass`), counts it and adds it to the Room goal. A Tuft
+   * instead gives back exactly the volume it holds (no growth factor or multiplier) and counts for
+   * neither, since it is the Bunny's own shed mass. Emits debrisAbsorbed.
+   */
   absorbDebris(d: Debris): void {
     this.spawner.noteAbsorbed(d);
     this.debris.remove(d);
+    if (d.tuft) {
+      const b = this.bunny;
+      b.setRadius(Math.cbrt(b.radius ** 3 + d.tuft.volume));
+      this.events.emit('debrisAbsorbed', { typeId: d.type.id, size: d.size, position: { x: d.x, y: d.size * 0.5, z: d.z }, radius: b.radius, kind: 'debris' });
+      return;
+    }
     this.debrisAbsorbed++;
     if (this.floor?.room.goalShare) this.floor.goalProgress += d.type.mass * d.size ** 3;
     this.absorbMass(d.size, d.type.mass, d.type.id, { x: d.x, y: d.size * 0.5, z: d.z }, 'debris');

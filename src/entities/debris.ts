@@ -20,8 +20,21 @@ export interface Debris {
   /** Dense per-type instance index; may change when another Debris is removed. */
   slot: number;
   alive: boolean;
-  /** Absorbable at any Bunny size (a Broken Hazard's scrap); otherwise the absorb rule applies. */
+  /**
+   * An any-size pickup: absorbable at any Bunny size (a Broken Hazard's scrap, a Tuft); otherwise
+   * the absorb rule applies.
+   */
   anySize?: boolean;
+  /** A Tuft (shed mass, src/hazards/shed.ts): absorbing it gives back exactly `volume` (r³, world units); gone at Run time `expires`. Always `anySize`. */
+  tuft?: Tuft;
+}
+
+/** What makes a Debris a Tuft. */
+export interface Tuft {
+  /** Volume (radius³, world units) absorbing it gives back, with no growth factor or multiplier. */
+  volume: number;
+  /** Run time (s) it disappears at. */
+  readonly expires: number;
 }
 
 /** Current per-type state, borrowed until the next field mutation. */
@@ -80,7 +93,7 @@ export class DebrisField {
     return this.maxSizeCache;
   }
 
-  spawn(typeIndex: number, x: number, z: number, rng: Rng, opts: { size?: number; rotY?: number; anySize?: boolean } = {}): Debris | null {
+  spawn(typeIndex: number, x: number, z: number, rng: Rng, opts: { size?: number; rotY?: number; anySize?: boolean; tuft?: Tuft } = {}): Debris | null {
     if (this.full) return null;
     const type = this.types[typeIndex]!;
     const j = TUNING.debris.sizeJitter;
@@ -97,7 +110,8 @@ export class DebrisField {
       colorIndex: rng.int(0, type.colors.length - 1),
       slot: bucket.length,
       alive: true,
-      ...(opts.anySize ? { anySize: true } : {}),
+      ...(opts.anySize || opts.tuft ? { anySize: true } : {}),
+      ...(opts.tuft ? { tuft: opts.tuft } : {}),
     };
     bucket.push(d);
     this.hash.insert(d);

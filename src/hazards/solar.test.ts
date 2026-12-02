@@ -204,7 +204,7 @@ describe('the Sun', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(opts.radius ?? 3.2);
     if (!opts.keepGiants) clearGiants(run);
     const boss = run.hazards.spawn('the_sun', p.x - d, p.z) as TheSun;
@@ -263,7 +263,7 @@ describe('the Sun', () => {
   function chargeAt(seed: string, opts: { radius: number; giant?: { type: string; dx: number; size: number }; bunnyZ?: (run: Run) => number; bossDz?: number }) {
     const { run, events } = makeRun(seed);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(opts.radius);
     clearGiants(run);
     const spot = { x: run.house.spawn.x, z: opts.bunnyZ ? opts.bunnyZ(run) : run.house.spawn.z };

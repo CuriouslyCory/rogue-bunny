@@ -331,9 +331,9 @@ describe('the Floor', () => {
     expect(run.bunny.radius ** 3 / v0).toBeCloseTo(1 - HIT.share);
   });
 
-  it('a hit that would take the Bunny below the minimum ends the Run', () => {
+  it('a hit that would take the Bunny below the Core ends the Run', () => {
     const run = make();
-    faceOff(run, 'roomba', HIT.lethalRadius * 1.01, 'front');
+    faceOff(run, 'roomba', run.bunny.coreRealRadius * 1.01, 'front');
     const ends: string[] = [];
     run.events.on('runEnded', (e) => ends.push(e.reason));
     run.update(DT);
@@ -380,7 +380,7 @@ describe('the Floor', () => {
     const run = make();
     const b = run.bunny;
     b.damageFilters.length = 0;
-    b.lethalRealRadius = 0; // as in a big-unit Area, where the radius floor is above the lethal size
+    b.coreRealRadius = 0; // as in a big-unit Area, where the radius floor is above the lethal size
     const lost: number[] = [];
     run.events.on('bunnyDamaged', (e) => lost.push(e.volume));
     b.setRadius(TUNING.minRadius * 1.02);

@@ -349,7 +349,7 @@ describe('combat hooks', () => {
     expect(run.bunny.hiddenFromHazards).toBe(false);
   });
 
-  it('Second Wind blocks one lethal hit (no heal); ordinary hits still land', () => {
+  it('Second Wind leaves the Bunny at the Core once instead of ending the Run; ordinary hits still land', () => {
     const { run, events } = makeRun({}, 'zap');
     let revived = 0;
     events.on('bunnyRevived', () => revived++);
@@ -357,16 +357,37 @@ describe('combat hooks', () => {
     const b = run.bunny;
     expect(b.damage(0.1, 'x')).toBe(true);
     expect(revived).toBe(0);
-    b.setRadius(0.66);
+    const above = (b.coreRealRadius * 1.05) / b.unit;
+    b.setRadius(above);
     b.invulnerable = 0;
-    expect(b.wouldDie(0.1)).toBe(true);
-    expect(b.damage(0.1, 'x')).toBe(false);
+    const tufts = () => run.tufts.live.reduce((v, d) => v + d.tuft!.volume, 0);
+    const before = tufts();
+    expect(b.wouldDie(0.3)).toBe(true);
+    expect(b.damage(0.3, 'x')).toBe(true);
     expect(revived).toBe(1);
-    expect(b.radius).toBe(0.66);
+    expect(b.realRadius).toBeCloseTo(b.coreRealRadius, 9);
+    expect(b.alive).toBe(true);
     expect(run.ended).toBe(false);
+    // The mass it lost scatters as Tufts, as for any hit.
+    expect(tufts() - before).toBeCloseTo(above ** 3 - b.radius ** 3, 9);
+    // Already at the Core with no charge left: the next hit ends the Run.
     b.invulnerable = 0;
     b.damage(0.1, 'x');
     expect(run.ended).toBe(true);
+  });
+
+  it('Second Wind blocks a hit outright when the Bunny is already at the Core', () => {
+    const { run, events } = makeRun({}, 'zap');
+    let revived = 0;
+    events.on('bunnyRevived', () => revived++);
+    run.applyPerk('second_wind');
+    const b = run.bunny;
+    b.setRadius(b.coreRealRadius / b.unit);
+    const r = b.radius;
+    expect(b.damage(0.1, 'x')).toBe(false);
+    expect(revived).toBe(1);
+    expect(b.radius).toBe(r);
+    expect(run.ended).toBe(false);
   });
 
   it('Regrowth heals over time', () => {

@@ -299,7 +299,7 @@ export class DebrisSpawner implements System {
     const victims: Debris[] = [];
     debris.forEach((d) => {
       if (victims.length >= s.maxCullPerPass) return;
-      if (d.size < minSize && len2(d.x - bunny.x, d.z - bunny.z) > viewR) victims.push(d);
+      if (!d.tuft && d.size < minSize && len2(d.x - bunny.x, d.z - bunny.z) > viewR) victims.push(d); // Tufts expire on their own
     });
     for (const d of victims) debris.remove(d);
   }

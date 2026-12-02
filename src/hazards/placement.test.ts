@@ -284,7 +284,7 @@ describe('Hazard placement knowledge', () => {
     it(`director spawns, the ${area} boss arrival and its summons all land on spots clear for their footprints`, () => {
       const { run } = makeRun(area, `director-${area}`);
       const placements = trackPlacements(run);
-      run.bunny.lethalRealRadius = 0;
+      run.bunny.coreRealRadius = 0;
       run.bunny.invulnerable = 1e9;
       const { firstTier, tiers } = AREA_DIRECTORS[area];
       const step = (seconds: number) => {

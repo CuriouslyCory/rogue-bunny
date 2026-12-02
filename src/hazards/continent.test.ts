@@ -201,7 +201,7 @@ describe('the Ice Sheet', () => {
     // Room for the Ice Sheet behind it, inside the map.
     const p = moveToOpen(run, Math.max(20, d + 8));
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(2);
     const boss = run.hazards.spawn('ice_sheet', p.x - d, p.z) as IceSheet;
     expect(boss.x).toBe(p.x - d);
@@ -266,7 +266,7 @@ describe('the Ice Sheet', () => {
   function chargeAt(seed: string, place: (run: Run) => { bunny: { x: number; z: number }; boss: { x: number; z: number } }) {
     const { run, events } = makeRun(seed);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(2);
     const spot = place(run);
     b.teleport(spot.bunny.x, spot.bunny.z);

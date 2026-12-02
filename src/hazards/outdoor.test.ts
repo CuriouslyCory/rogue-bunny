@@ -131,7 +131,7 @@ describe('outdoor Hazards', () => {
     const { run, events } = makeRun('sweeper-summon');
     moveToStreet(run);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(getTier(7).minRadius);
     const boss = run.hazards.spawn('street_sweeper', b.x + 1200, b.z) as RoboVac9000;
     const d0 = Math.hypot(boss.x - b.x, boss.z - b.z);

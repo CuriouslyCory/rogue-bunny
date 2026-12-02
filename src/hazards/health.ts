@@ -6,6 +6,7 @@
  *   hazardMaxHealth(size, toughness)          health = mass × toughness (mass = size³)
  *   dashHit(radius, size, toughness, mult?)   what a Dash into the weak point deals, or `tooSmall`
  *   hitShare(hazardSize, radius, weight?)     share of the Bunny's volume a hit sheds (4–40 %)
+ *   coreRadius(startRealRadius, unit?)        the Floor's Core: a hit below it ends the Run
  *
  * `HazardHealth` is a Hazard's health state (damage taken, the last Dash that landed). Hazards
  * that carry one are Broken, not outgrown: the HazardManager never absorbs them by size (bosses
@@ -15,7 +16,8 @@
 import type { Rng } from '../core/rng';
 import { clamp } from '../core/math';
 import { AREAS } from '../data/areas';
-import { HAZARD_HEALTH, HIT } from '../data/massHealth';
+import { CORE, HAZARD_HEALTH, HIT } from '../data/massHealth';
+import { TUNING } from '../data/tuning';
 import type { Debris } from '../entities/debris';
 import type { Run } from '../game/run';
 import { growthFactorAt } from '../systems/absorb';
@@ -55,6 +57,15 @@ export function hitShare(hazardSize: number, radius: number, weight = 1): number
   if (weight <= 0) return 0;
   const ratio = radius > 0 ? hazardSize / radius : Infinity;
   return clamp(HIT.share * ratio * weight, HIT.minShare, HIT.maxShare);
+}
+
+/**
+ * Pure: a Floor's Core (real cm) for a Bunny starting it at `startRealRadius`: CORE.share × that,
+ * but never below the smallest radius the Bunny can shrink to (TUNING.minRadius world units of
+ * `unit` cm), so a hit never stops at that floor without ending the Run.
+ */
+export function coreRadius(startRealRadius: number, unit = 1): number {
+  return Math.max(CORE.share * startRealRadius, TUNING.minRadius * unit);
 }
 
 /** Hit resistance from the inherited `maxHealth` stat (see HIT.baseHearts): multiplies the share. */

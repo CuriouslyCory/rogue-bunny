@@ -4,14 +4,15 @@
  * 1. One Bunny damage filter, evaluated in a fixed order:
  *      hiddenFromHazards (Dust Cloud) → amassing (Amass: × (1 − amassGuard)) → Spiky Dash while dashing
  *      → guards (Character Perks, in the order added) → shield (Bubble Wrap) → dodgeChance (Slippery)
- *      → revives (Second Wind, lethal hits only).
+ *      → revives (Second Wind: a hit that would take the Bunny below the Core leaves it at the Core
+ *      instead, with REVIVE_IFRAMES of i-frames; it blocks the hit outright if the Bunny is already there).
  *    Blocked hits grant i-frames so continuous contact does not burn every charge at once.
  * 2. The `combat` System (order 290, before Hazards): Regrowth heals, Spiky Dash stuns
  *    (run.hazards.status.stun with cause 'spiky', emits hazardStunned). A Dash that lands on a
  *    weak point (`hazardDamaged`) stuns too, since that contact ends the Dash inside the Hazard
  *    update, where this System may not have seen it.
- * 3. Mass is health: the volume a landed hit sheds scatters on the floor as re-absorbable Debris
- *    (`scatterShedVolume` on `bunnyDamaged`, emits bunnyShed).
+ * 3. Mass is health: the volume a landed hit sheds scatters on the floor as Tufts
+ *    (`run.tufts.scatter` on `bunnyDamaged`, emits bunnyShed; src/hazards/shed.ts).
  *
  * Hazards must respect: damage only via bunny.damage(); skip targeting/suction while
  * bunny.hiddenFromHazards; skip movement/attacks while stunned (src/hazards/status.ts).
@@ -23,7 +24,6 @@ import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
 import type { System } from '../game/system';
 import { HazardManager, type Hazard } from '../hazards';
-import { scatterShedVolume } from '../hazards/shed';
 import { isStunned } from '../hazards/status';
 
 declare module '../core/events' {
@@ -32,7 +32,7 @@ declare module '../core/events' {
     shieldBlocked: { source: string };
     /** Slippery dodged a hit. */
     damageDodged: { source: string };
-    /** Second Wind blocked a hit that would have ended the Run. */
+    /** Second Wind caught a hit that would have taken the Bunny below the Core (it is left at the Core). */
     bunnyRevived: { source: string };
     /** Spiky Dash stunned a Hazard. */
     hazardStunned: { hazardId: number; defId: string; seconds: number };
@@ -65,7 +65,7 @@ export class CombatSystem implements System {
     this.shedRng = run.rng.fork('hit-shed');
     run.disposables.add(
       run.events.on('bunnyDamaged', (e) => {
-        if (!e.lethal && e.volume > 0 && !run.ended) scatterShedVolume(run, this.shedRng, e.volume, run.bunny.x, run.bunny.z, e.source);
+        if (!e.lethal && e.volume > 0 && !run.ended) run.tufts.scatter(run, this.shedRng, e.volume, run.bunny.x, run.bunny.z, e.source);
       }),
     );
     run.disposables.add(
@@ -133,7 +133,8 @@ export class CombatSystem implements System {
       b.revives--;
       b.invulnerable = REVIVE_IFRAMES;
       run.events.emit('bunnyRevived', { source });
-      return 0;
+      // Left at the Core: the hit lands (bunny.damage keeps these longer i-frames) and its mass scatters as Tufts.
+      return b.shareToCore();
     }
     return amount;
   };
