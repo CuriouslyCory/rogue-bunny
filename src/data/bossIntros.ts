@@ -91,7 +91,9 @@ export function bossHitsLine(defId: string): string {
   if (!area) return '';
   const boss = AREA_BOSSES[area];
   const toughness = HEALTH_BOSSES[defId]?.health?.toughness;
-  if (toughness) return `${toughness} ${toughness === 1 ? 'Dash' : 'Dashes'} at its size to break it · or grow big enough to absorb it`;
+  // Dashes at equal size: the toughness, rounded up (3.5 takes 4).
+  const dashes = toughness ? Math.ceil(toughness) : 0;
+  if (dashes) return `${dashes} ${dashes === 1 ? 'Dash' : 'Dashes'} at its size to break it · or grow big enough to absorb it`;
   const hits = boss.hits;
   if (!hits) return '';
   if (!Number.isFinite(boss.size)) return `${hits} ${hits === 1 ? 'notch' : 'notches'} of gravity to collapse it`;

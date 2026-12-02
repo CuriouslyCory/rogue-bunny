@@ -22,7 +22,7 @@ describe('boss intro copy', () => {
 
   it('says how many hits break each boss', () => {
     // The House's boss has a health pool (its toughness): Dashes at equal size, not fixed hits.
-    expect(bossHitsLine('robovac_9000')).toBe(`${HAZARD_HEALTH.toughness.boss} Dashes at its size to break it · or grow big enough to absorb it`);
+    expect(bossHitsLine('robovac_9000')).toBe(`${Math.ceil(HAZARD_HEALTH.toughness.boss)} Dashes at its size to break it · or grow big enough to absorb it`);
     expect(bossHitsLine('street_sweeper')).toMatch(/^\d+ hits to break it · or grow big enough to absorb it$/);
     expect(bossHitsLine('the_expansion')).toMatch(/^\d+ notches of gravity to collapse it$/);
     expect(bossHitsLine('roomba')).toBe('');

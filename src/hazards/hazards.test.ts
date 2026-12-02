@@ -182,7 +182,9 @@ describe('absorbing Hazards', () => {
     events.on('bossDefeated', () => order.push('bossDefeated'));
     events.on('exitOpened', () => order.push('exitOpened'));
     const r0 = b.radius;
-    for (let i = 1; i <= T; i++) {
+    // A toughness of 3.5 takes 4 Dashes.
+    const dashes = Math.ceil(T);
+    for (let i = 1; i <= dashes; i++) {
       run.hazards.status.stun(boss, 2, 'wall');
       expect(boss.hittable).toBe(true);
       boss.x = b.x + b.radius + ROBOVAC_9000.contactRadius - 2;
@@ -198,7 +200,7 @@ describe('absorbing Hazards', () => {
       expect(damage).toHaveLength(i);
       expect(boss.size).toBe(ROBOVAC_9000.size);
       // A landed Dash cuts the stun short (one Hit per stun, as before).
-      if (i < T) expect(boss.hittable).toBe(false);
+      if (i < dashes) expect(boss.hittable).toBe(false);
     }
     for (const d of damage) expect(d).toBeCloseTo(r0 ** 3);
     expect(boss.dead).toBe(true);

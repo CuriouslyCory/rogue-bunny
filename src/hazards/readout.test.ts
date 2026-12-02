@@ -68,8 +68,8 @@ describe('Dashes to break (hit pips)', () => {
     expect(dashesToBreak(1, Math.cbrt(2), T1)).toBe(2);
   });
 
-  it('is "too small" (null) until about 55 / 70 / 87 % of the size for toughness 1 / 2 / 4', () => {
-    for (const [t, at] of [[T1, 0.55], [T2, 0.7], [T3, 0.874]] as const) {
+  it('is "too small" (null) until about 55 / 70 / 84 % of the size for toughness 1 / 2 / 3.5', () => {
+    for (const [t, at] of [[T1, 0.55], [T2, 0.7], [T3, 0.836]] as const) {
       expect(dashesToBreak(at - 0.015, 1, t)).toBeNull();
       expect(dashesToBreak(at + 0.01, 1, t)).toBe(HAZARD_HEALTH.maxHits);
     }
