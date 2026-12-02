@@ -6,6 +6,7 @@ import { createRun } from '../game/assembly';
 import { Run } from '../game/run';
 import type { Debris } from '../entities/debris';
 import { canAbsorbDebris } from './absorb';
+import { PocketSystem } from './pocket';
 import { NO_MAIN_FLOOR, mainFloor } from './spawner';
 import type { HouseLayout, Obstacle } from '../world/types';
 
@@ -212,7 +213,7 @@ function openType(run: Run): number {
 }
 
 /** Steps the Run with the stick held towards `to`, removing every Debris but `keep` each tick. */
-function stepWith(run: Run, keep: Debris, seconds: number, to: { x: number; z: number }, every?: () => void): void {
+function stepWith(run: Run, keep: Debris | readonly Debris[], seconds: number, to: { x: number; z: number }, every?: () => void): void {
   const b = run.bunny;
   run.input = {
     sample: () => {
@@ -224,7 +225,7 @@ function stepWith(run: Run, keep: Debris, seconds: number, to: { x: number; z: n
   for (let i = 0; i < Math.round(seconds * 60); i++) {
     others.length = 0;
     run.debris.forEach((d) => {
-      if (d !== keep) others.push(d);
+      if (Array.isArray(keep) ? !keep.includes(d) : d !== keep) others.push(d);
     });
     for (const d of others) run.debris.remove(d);
     run.update(DT);
@@ -256,6 +257,29 @@ describe('the squeeze rule for pockets: Debris closing a pocket', () => {
     expect(b.shoveDebris).toBe(false);
     expect(b.pocketRadius).toBeNull();
     expect({ x: bin.x, z: bin.z }).toEqual(parked);
+  });
+
+  it('counts a Bunny standing inside the Debris\' blocked disc (no free start cell) as cut off', () => {
+    const { run, bin } = debrisPocketRun();
+    const b = run.bunny;
+    b.setRadius(25);
+    // Inside the pocket, its centre well within the bin's blocked disc (0.85 × 70 + 25 = 84.5 from the
+    // bin's centre): every main-floor cell under it is marked blocked, so the flood has no free start.
+    b.teleport(bin.x, bin.z - 50);
+    const sys = run.getSystem<PocketSystem>('pocket')!;
+    const reaches = (sys as unknown as { reachesPastDebris(r: Run, radius: number): boolean }).reachesPastDebris.bind(sys);
+    expect(reaches(run, b.radius)).toBe(false);
+  });
+
+  it('drops shove permission the moment a held radius takes over', () => {
+    const { run } = debrisPocketRun();
+    const b = run.bunny;
+    b.setRadius(25);
+    b.shoveDebris = true;
+    const sys = run.getSystem<PocketSystem>('pocket')!;
+    (sys as unknown as { hold(r: Run, radius: number): void }).hold(run, 20);
+    expect(b.pocketRadius).toBe(20);
+    expect(b.shoveDebris).toBe(false);
   });
 
   it('would leave the Bunny stuck without it', () => {

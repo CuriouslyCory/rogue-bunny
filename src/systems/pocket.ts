@@ -145,6 +145,8 @@ export class PocketSystem implements System {
     const b = run.bunny;
     const pressed = b.debrisBlocked;
     b.debrisBlocked = false;
+    // A held radius (furniture cut it off) takes over at once: no shoving alongside it.
+    if (b.pocketRadius !== null) b.shoveDebris = false;
     this.debrisCheckIn -= dt;
     if (this.debrisCheckIn > 0 || !(pressed || b.shoveDebris)) return;
     this.debrisCheckIn = TUNING.pocket.recheck;
@@ -184,10 +186,13 @@ export class PocketSystem implements System {
     });
     if (!blocked) return true;
     // Flood from the cells the Bunny stands on; reaching over half the open main floor is connected.
+    // A Bunny pressed into Debris stands inside that Debris' blocked disc, so its own main-floor cells
+    // seed the flood even when marked: none on the main floor at all means furniture cut it off (the held radius's case).
     const queue = this.queue;
     queue.length = 0;
     grid.cellsNear(b.x, b.z, size, (k) => {
-      if (comp[k] === best && !marks[k]) {
+      if (comp[k] === best && marks[k] !== 2) {
+        if (marks[k] === 1) blocked--;
         marks[k] = 2;
         queue.push(k);
       }
@@ -226,6 +231,7 @@ export class PocketSystem implements System {
   private hold(run: Run, radius: number): void {
     const b = run.bunny;
     b.pocketRadius = radius;
+    b.shoveDebris = false;
     this.recheckIn = TUNING.pocket.recheck;
     if (!this.slowed) {
       b.stats.add({ stat: 'speed', op: 'mul', value: TUNING.pocket.speed, source: POCKET_SOURCE, priority: TIMED_PRIORITY });
