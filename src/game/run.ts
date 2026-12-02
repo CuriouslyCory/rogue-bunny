@@ -272,13 +272,18 @@ export class Run {
     return this.floor?.room.debris ?? { tiers: a.tiers, initialScatter: a.initialScatter, startCluster: a.startCluster, startClusterRadius: a.startClusterRadius };
   }
 
-  /** Sets the Room goal from the Debris it was just populated with (Feeding Rooms). */
+  /**
+   * Sets the Room goal from the Debris it was just populated with (Feeding Rooms): `goalShare` of
+   * its edible volume, the Debris a Bunny inside the Door's window could absorb (size up to the
+   * window's maximum × the base absorb ratio).
+   */
   private setRoomGoal(): void {
     const f = this.floor;
     if (!f) return;
     const share = f.room.goalShare ?? 0;
+    const edible = (f.window.max * BASE_BUNNY_STATS.absorbRatio) / this.bunny.unit;
     let volume = 0;
-    if (share > 0) this.debris.forEach((d) => (volume += d.type.mass * d.size ** 3));
+    if (share > 0) this.debris.forEach((d) => (volume += d.size <= edible ? d.type.mass * d.size ** 3 : 0));
     f.goalTarget = share * volume;
   }
 

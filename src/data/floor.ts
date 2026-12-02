@@ -40,9 +40,9 @@ export interface FloorRoomDef {
   readonly doorSide?: WallSide;
   /** The Room's Door (its way out). The Boss Room's Door is the front door, with no maximum. */
   readonly door: FitWindow;
-  /** Feeding goal: absorb this share of the Debris volume the Room was populated with. */
+  /** Feeding goal: absorb this share of the Room's edible Debris volume at entry (Debris a Bunny inside the Door's window could absorb). */
   readonly goalShare?: number;
-  /** Debris profile (Feeding Rooms; the Boss Room uses the House's). */
+  /** Debris profile while in this Room (the spawner's Tier band and densities). */
   readonly debris?: RoomDebris;
   /** Hazard director table while in this Room (replaces `DIRECTOR.tiers`), and its grace period (s). */
   readonly hazards: TierSpawnTable;
@@ -81,7 +81,8 @@ export const TRACER_FLOOR: FloorDef = {
       width: 660,
       depth: 440,
       doorSide: 'n',
-      door: { min: 18, max: 28.8 },
+      // Its maximum lets the Bunny into the Boss Room big enough to hurt the boss (from about 80 % of its size).
+      door: { min: 22, max: 35.2 },
       goalShare: 0.25,
       debris: { tiers: [2, 4], initialScatter: 520, startCluster: 80, startClusterRadius: 60 },
       // By the end of this Room the Bunny can break them (from about 55 % of a Roomba's size).
@@ -93,6 +94,8 @@ export const TRACER_FLOOR: FloorDef = {
       name: 'The House',
       kind: 'boss',
       door: { min: 0, max: Infinity },
+      // The whole House, stocked for a Bunny that arrives at 22–35 cm.
+      debris: { tiers: [3, 5], initialScatter: 1400, startCluster: 150, startClusterRadius: 250 },
       hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 } } },
       graceSeconds: 8,
     },

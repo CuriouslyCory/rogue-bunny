@@ -52,7 +52,7 @@
  * while that timer runs; `onStunned` drops any telegraph or charge so the boss recovers after it.
  */
 import type { Rng } from '../core/rng';
-import { bossHits, bossPace, GARBAGE_TRUCK, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
+import { bossHits, bossPace, GARBAGE_TRUCK, HAZARD_RECOIL, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
 import type { Run } from '../game/run';
 import { onScreen } from '../systems/camera';
 import { BaseHazard } from './base';
@@ -128,7 +128,10 @@ export class RoboVac9000 extends BaseHazard {
   ) {
     super(id, def, x, z, cfg.size, cfg.modelId);
     this.maxHits = bossHits(def.id);
-    if (cfg.health) this.health = new HazardHealth(cfg.size, { toughness: cfg.health.toughness, absorbable: true, scrapPieces: cfg.health.scrapPieces });
+    if (cfg.health) {
+      this.health = new HazardHealth(cfg.size, { toughness: cfg.health.toughness, absorbable: true, scrapPieces: cfg.health.scrapPieces });
+      this.recoilHeight = cfg.height;
+    }
     // Full-size model scale; `body` carries any change of `size` on top of it (see sync).
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     this.timer = cfg.introTime;
@@ -497,8 +500,9 @@ export class RoboVac9000 extends BaseHazard {
       return;
     }
     const knock = this.state === 'charge' ? 1.5 : 1;
-    // Mass is health: the hit itself sheds (hitBunny).
-    hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock });
+    // Mass is health: the hit itself sheds (hitBunny). Hearts no longer end a pin against a wall,
+    // so after a landed hit the boss backs off for a moment (as the Roomba does).
+    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && this.health) this.recoilFor = HAZARD_RECOIL;
     separateFromBunny(run, this, radius, c.height);
   }
 
