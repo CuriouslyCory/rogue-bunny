@@ -176,6 +176,7 @@ export class Roomba extends BaseHazard {
 export const roombaDef = hazardRegistry.register({
   id: 'roomba',
   name: 'Roomba',
+  description: 'A robot vacuum. Its bumper and side brushes hurt; Dash into its rear or sides.',
   footprint: tuningFootprint(ROOMBA),
   mass: ROOMBA.mass,
   modelId: 'roomba',
@@ -187,6 +188,7 @@ export const roombaDef = hazardRegistry.register({
 export const miniRoombaDef = hazardRegistry.register({
   id: 'mini_roomba',
   name: 'Mini Roomba',
+  description: 'A small robot vacuum HOMEBASE sends out. Its bumper hurts; Dash into its rear or sides.',
   footprint: tuningFootprint(MINI_ROOMBA),
   mass: MINI_ROOMBA.mass,
   modelId: 'roomba',
@@ -211,6 +213,7 @@ export function scaleRoomba(cfg: RoombaTuning, k: number): RoombaTuning {
 export const microRoombaDef = hazardRegistry.register({
   id: 'micro_roomba',
   name: 'Micro Roomba',
+  description: 'A robot vacuum your size. Its bumper hurts; one Dash into its rear or sides breaks it.',
   // Placement envelope: a few starting Bunnies across (it is sized at spawn).
   footprint: { radius: 3, height: MICRO_ROOMBA.height },
   mass: MICRO_ROOMBA.mass,

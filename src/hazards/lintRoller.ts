@@ -464,6 +464,7 @@ export class LintRoller extends BaseHazard {
 export const lintRollerDef = hazardRegistry.register({
   id: 'lint_roller',
   name: 'Lint Roller',
+  description: 'A robotic lint roller on a track. Its rolling surface grabs, front and back; Dash into either end of the roller.',
   footprint: tuningFootprint(LINT_ROLLER),
   mass: LINT_ROLLER.mass,
   modelId: 'lint_roller',

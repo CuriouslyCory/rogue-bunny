@@ -239,11 +239,19 @@ export const HOUSE_FLOOR: FloorPlan = {
     goalShare: 0.25,
     startCluster: { first: 260, later: 80 },
     startClusterRadius: { first: 45, later: 60 },
+    // Four stages: the start Room, then early, middle and late rows (a Floor with two middle rows
+    // skips the early one). The House's Hazards come in by size, so each row has some the Bunny can
+    // already break (from about 55 % of a Hazard's size) and some to keep away from until later:
+    // Lint Roller 7 cm and Spray Bottle 8 cm, Mop 15, Roomba 17, Broom 26, Upright Vacuum 30.
     stages: [
-      // Roombas roam the first Rooms: too big to break yet, so they are to be avoided.
+      // The start Room (its own table below brings the teaching Hazard first): a Roomba to avoid.
       { scatterPerM2: 16, hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 } } }, graceSeconds: 12 },
-      // Later the Bunny can break them (from about 55 % of a Roomba's size).
-      { scatterPerM2: 16, hazards: { budget: [1, 2], interval: [10, 8], types: { roomba: { weight: 1, max: 2 } } }, graceSeconds: 8 },
+      // Early rows (the Bunny from 3 cm): the small Hazards it soon breaks, a Roomba it still avoids.
+      { scatterPerM2: 16, hazards: { budget: [1, 2], interval: [12, 10], types: { roomba: { weight: 1, max: 1 }, lint_roller: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 } } }, graceSeconds: 10 },
+      // Middle rows: Roombas and Mops become breakable; the Broom joins.
+      { scatterPerM2: 16, hazards: { budget: [2, 2], interval: [10, 8], types: { roomba: { weight: 2, max: 1 }, mop: { weight: 1, max: 1 }, lint_roller: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 }, broom: { weight: 1, max: 1 } } }, graceSeconds: 8 },
+      // The row before the Boss Room: the big ones, the Broom and the Upright Vacuum, to hunt.
+      { scatterPerM2: 16, hazards: { budget: [2, 3], interval: [10, 8], types: { roomba: { weight: 1, max: 1 }, mop: { weight: 1, max: 1 }, broom: { weight: 1, max: 1 }, upright_vacuum: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 } } }, graceSeconds: 8 },
     ],
     // "Same size, one Dash" (docs/design.md, "Reading it at a glance"): a Micro Roomba the Bunny's
     // size comes first, then the Roomba to keep away from.
@@ -252,9 +260,12 @@ export const HOUSE_FLOOR: FloorPlan = {
   ambush: {
     firstWaveSeconds: 4,
     gapSeconds: 3,
+    // As `feeding.stages` (Ambush Rooms come from the second middle row on, so the later ones).
     stages: [
       { waves: [{ seconds: 15, hazards: { roomba: 1 } }, { seconds: 15, hazards: { roomba: 1 } }, { seconds: 18, hazards: { roomba: 2 } }] },
-      { waves: [{ seconds: 15, hazards: { roomba: 1 } }, { seconds: 18, hazards: { roomba: 2 } }, { seconds: 20, hazards: { roomba: 2 } }] },
+      { waves: [{ seconds: 15, hazards: { roomba: 1 } }, { seconds: 15, hazards: { lint_roller: 1, spray_bottle: 1 } }, { seconds: 18, hazards: { roomba: 2 } }] },
+      { waves: [{ seconds: 15, hazards: { roomba: 1, lint_roller: 1 } }, { seconds: 18, hazards: { mop: 1, spray_bottle: 1 } }, { seconds: 20, hazards: { roomba: 1, broom: 1 } }] },
+      { waves: [{ seconds: 15, hazards: { roomba: 1, mop: 1 } }, { seconds: 18, hazards: { upright_vacuum: 1, spray_bottle: 1 } }, { seconds: 20, hazards: { roomba: 1, broom: 1 } }] },
     ],
   },
   quietHazards: { budget: [0, 0], interval: [10, 10], types: {} },

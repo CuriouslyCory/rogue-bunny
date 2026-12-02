@@ -165,6 +165,7 @@ export class SprayBottle extends BaseHazard {
 export const sprayBottleDef = hazardRegistry.register({
   id: 'spray_bottle',
   name: 'Spray Bottle',
+  description: 'An automatic disinfectant sprayer. Only its spray hurts; Dash into it anywhere.',
   footprint: tuningFootprint(SPRAY_BOTTLE),
   mass: SPRAY_BOTTLE.mass,
   modelId: 'spray_bottle',

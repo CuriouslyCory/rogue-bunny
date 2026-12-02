@@ -525,6 +525,7 @@ export class RoboVac9000 extends BaseHazard {
 export const robovacDef = hazardRegistry.register({
   id: 'robovac_9000',
   name: 'Robo-Vac 9000',
+  description: 'HOMEBASE\'s body. Its front, intake and charges hurt; Dash into its rear dust bin, or anywhere while it is dazed.',
   boss: true,
   // Full-size contact radius.
   footprint: { radius: ROBOVAC_9000.contactRadius, height: ROBOVAC_9000.height },

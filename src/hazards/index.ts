@@ -131,6 +131,11 @@ export function tuningFootprint(cfg: { readonly size: number; readonly height: n
 export interface HazardDef {
   id: string;
   name: string;
+  /**
+   * What it is and where to hit it, in a line (the House's Hazards: HOMEBASE's smart-home devices,
+   * docs/design.md "Weak points"). Not shown in play yet; optional for the Areas past the House.
+   */
+  description?: string;
   /** Placement footprint used by every spawn path. */
   footprint: HazardFootprint;
   /**

@@ -17,6 +17,10 @@
  * gamma_ray_burst `head` and the_expansion `ring` turn about Y; quasar `jets` pulse (scale Y);
  * cosmic_void `shell` and dark_energy_gust `core` pulse (scale); the_expansion `grid` stretches (scale X/Z).
  * If another module already registered a factory for an id, it is kept.
+ *
+ * The House's Hazards are HOMEBASE's smart-home devices (docs/design.md, "Smart-home Hazards"):
+ * a robot vacuum, a robotic lint roller, a robot sweeping arm, an automatic disinfectant sprayer, a
+ * robot mop and a self-driving stick vacuum, each with HOMEBASE's red status eye (`homebaseEye`).
  */
 import { BoxGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, RingGeometry, TorusGeometry, Vector3, type Object3D } from 'three';
 import { addBox, addCylinder, hasModel, mat, registerModel } from '../world/models';
@@ -132,6 +136,11 @@ function bristleBrush(name: string, x: number, y: number, z: number, radius: num
   return brush;
 }
 
+/** HOMEBASE's red status eye on a House device: a small glowing lens at (x, y, z). */
+function homebaseEye(g: Group, x: number, y: number, z: number, radius: number): void {
+  addCylinder(g, radius, radius, radius * 0.5, x, y, z, glow('#ff2a2a', 1.8), 12);
+}
+
 function roomba(): Object3D {
   const g = new Group();
   addCylinder(g, 17, 17.2, 7.5, 0, 0.6, 0, mat('#2b2d31', 0.5, 0.2), 32);
@@ -140,7 +149,7 @@ function roomba(): Object3D {
   const bumper = shadow(new Mesh(new CylinderGeometry(17.4, 17.4, 3, 32, 1, true, -Math.PI / 2.4, Math.PI / 1.2), mat('#ff8a1f', 0.6)));
   bumper.position.set(0, 3.2, 0);
   g.add(bumper);
-  addCylinder(g, 2.6, 2.6, 0.8, 0, 9.3, 3, glow('#4dff7a', 1.4), 16);
+  homebaseEye(g, 0, 9.3, 3, 2.6);
   const ring = new Mesh(new TorusGeometry(10, 0.35, 6, 40), glow('#ff3b30', 1.2));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 9.6;
@@ -168,19 +177,25 @@ function lintRoller(): Object3D {
   rod(g, new Vector3(-6, 3, 0), new Vector3(6, 3, 0), 0.35, frame);
   rod(g, new Vector3(6, 3, 0), new Vector3(0, 6, -6), 0.35, frame);
   rod(g, new Vector3(-6, 3, 0), new Vector3(0, 6, -6), 0.35, frame);
-  rod(g, new Vector3(0, 6, -6), new Vector3(0, 9.5, -19), 1.3, mat('#e8452c', 0.5));
+  // A robotic roller: a motor pod on a short boom instead of a hand-held handle.
+  rod(g, new Vector3(0, 6, -6), new Vector3(0, 8, -12), 0.8, frame);
+  addBox(g, 6, 4, 6, 0, 6.5, -14, mat('#e9ecef', 0.4, 0.1));
+  homebaseEye(g, 0, 10.6, -14, 1.2);
   return g;
 }
 
 function broom(): Object3D {
   // Origin at the top of the handle (sweep pivot); floor at y = -113; head 40 cm forward.
   const g = new Group();
-  rod(g, new Vector3(0, 0, 0), new Vector3(0, -103, 38), 1.3, mat('#b07a3c', 0.7));
-  addCylinder(g, 1.6, 1.6, 4, 0, -2, 0, mat('#c0392b', 0.5));
+  // A robot sweeping arm: a brushed-metal arm from a motor hub, a dark bristle head.
+  rod(g, new Vector3(0, 0, 0), new Vector3(0, -103, 38), 1.3, mat('#a7adb4', 0.35, 0.7));
+  addCylinder(g, 3, 3, 5, 0, -3, 0, mat('#2b2d31', 0.4, 0.3));
+  homebaseEye(g, 0, 2.2, 0, 1.4);
   const head = new Group();
   head.position.set(0, -113, 40);
-  addBox(head, 34, 3, 8, 0, 7, 0, mat('#c0392b', 0.5));
+  addBox(head, 34, 3, 8, 0, 7, 0, mat('#2b2d31', 0.45, 0.3));
   addBox(head, 36, 7, 10, 0, 0, 0, mat('#d9b45a', 1));
+  homebaseEye(head, 0, 9, 4.2, 1.2);
   g.add(head);
   return g;
 }
@@ -190,11 +205,11 @@ function sprayBottle(): Object3D {
   addCylinder(g, 4.3, 4.6, 15, 0, 0, 0, new MeshStandardMaterial({ color: '#5bc0eb', roughness: 0.15, transparent: true, opacity: 0.85 }), 20);
   addCylinder(g, 4.65, 4.65, 5, 0, 4, 0, mat('#ffffff', 0.6), 20);
   addCylinder(g, 1.8, 2.4, 3, 0, 15, 0, mat('#f2f2f2', 0.5), 12);
-  addBox(g, 3.6, 3.6, 9, 0, 18, 3, mat('#ffffff', 0.5));
-  addBox(g, 1.6, 1.6, 1.5, 0, 20.9, 7.8, mat('#ff6b35', 0.5));
-  const trigger = addBox(g, 1.4, 5, 1.2, 0, 13.5, 5.5, mat('#ff6b35', 0.5));
-  trigger.rotation.x = -0.3;
-  addBox(g, 4.9, 3, 0.5, 0, 6, 4.3, mat('#e63946', 0.6));
+  // An automatic disinfectant sprayer: a motorised dispenser head, no hand trigger.
+  addBox(g, 5, 4.4, 9, 0, 18, 2.5, mat('#e9ecef', 0.4, 0.1));
+  addBox(g, 1.6, 1.6, 1.5, 0, 20.9, 7.8, mat('#9aa0a6', 0.4, 0.6));
+  homebaseEye(g, 0, 22.5, 1, 1);
+  addBox(g, 4.9, 3, 0.5, 0, 6, 4.3, mat('#2b9a8f', 0.6));
   return g;
 }
 
@@ -206,8 +221,10 @@ function mop(): Object3D {
     const a = (i / 14) * Math.PI * 2;
     addCylinder(g, 1.4, 1.8, 2.6, Math.cos(a) * 12.5, 0, Math.sin(a) * 12.5, strands, 6);
   }
-  addCylinder(g, 4, 4, 3, 0, 3.5, 0, mat('#3a7bd5', 0.5), 12);
-  rod(g, new Vector3(0, 6, 0), new Vector3(0, 47.5, -10), 1.2, mat('#3a7bd5', 0.5));
+  // A robot mop: a drive unit on the wet pad and a sensor mast.
+  addCylinder(g, 9, 10, 4, 0, 3.5, 0, mat('#e9ecef', 0.4, 0.1), 20);
+  homebaseEye(g, 0, 7.6, 6, 1.6);
+  rod(g, new Vector3(0, 7.5, 0), new Vector3(0, 47.5, -10), 1.2, mat('#9aa0a6', 0.4, 0.6));
   return g;
 }
 
@@ -227,7 +244,7 @@ function uprightVacuum(): Object3D {
   }
   addBox(g, 18, 58, 14, 0, 9, -6, grey);
   addCylinder(g, 6.5, 6.5, 30, 0, 22, -0.5, new MeshStandardMaterial({ color: '#9ad1ff', roughness: 0.1, transparent: true, opacity: 0.7 }), 18);
-  addCylinder(g, 0.8, 0.8, 0.6, 0, 66, 1.2, glow('#4dff7a', 1.6), 10);
+  homebaseEye(g, 0, 66, 1.2, 1.2);
   rod(g, new Vector3(0, 67, -8), new Vector3(0, 104, -16), 1.4, grey);
   addBox(g, 12, 3, 3, 0, 104, -17.5, mat('#111111', 0.7));
   return g;

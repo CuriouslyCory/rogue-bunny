@@ -196,6 +196,7 @@ export class UprightVacuum extends BaseHazard {
 export const uprightVacuumDef = hazardRegistry.register({
   id: 'upright_vacuum',
   name: 'Upright Vacuum',
+  description: 'A self-driving stick vacuum. Its intake and suction cone hurt; Dash into its rear or sides.',
   footprint: tuningFootprint(UPRIGHT_VACUUM),
   mass: UPRIGHT_VACUUM.mass,
   modelId: 'upright_vacuum',

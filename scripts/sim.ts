@@ -102,6 +102,7 @@ import { fluffForRun } from '../src/meta/fluff';
 import { upgradeModifiers } from '../src/meta/upgrades';
 import { canAbsorb, canAbsorbDebris, debrisLocked } from '../src/systems/absorb';
 import { healthDashes } from '../src/hazards/health';
+import { bodyRadius, weakPointBearing } from '../src/hazards/readout';
 import { isStunned } from '../src/hazards/status';
 import { viewRadiusFor } from '../src/systems/camera';
 import { passesUnder } from '../src/systems/collision';
@@ -758,11 +759,13 @@ class Bot implements InputSource {
         this.planner.flood();
       }
       const c = avoid.chase;
-      // Come at a Hazard's weak point from behind (its front hurts), unless it is stunned.
-      const rear = c.health && c.inWeakPoint && !isStunned(c) && 'yaw' in c ? (c as Hazard & { yaw: number }).yaw : null;
-      const tx = rear === null ? c.x : c.x - Math.sin(rear) * (c.size + bunny.radius * 1.2);
-      const tz = rear === null ? c.z : c.z - Math.cos(rear) * (c.size + bunny.radius * 1.2);
-      chaseSteer = this.planner.steerTo(tx, tz, rear === null ? bunny.radius + c.size : bunny.radius);
+      // Come at a Hazard's weak point (its rear and sides, the ends of a Lint Roller, a Broom head's
+      // sides: `weakPointBearing`), unless it is stunned or its whole body is one.
+      const weak = weakPointBearing(c, bunny.x, bunny.z);
+      const off = bodyRadius(c) + bunny.radius * 1.2;
+      const tx = weak === null ? c.x : c.x + Math.sin(weak) * off;
+      const tz = weak === null ? c.z : c.z + Math.cos(weak) * off;
+      chaseSteer = this.planner.steerTo(tx, tz, weak === null ? bunny.radius + bodyRadius(c) : bunny.radius);
       // Boxed in on the grid (see pickTarget): head straight for it.
       if (!chaseSteer && this.planner.reached < 8) chaseSteer = { x: tx, z: tz };
       this.chaseTime += dt;
@@ -780,7 +783,7 @@ class Bot implements InputSource {
       if (!(avoid.near ?? []).some((n) => (dx / d) * n.x + (dz / d) * n.z > 0.3)) {
         const c = avoid.chase;
         // A Hazard with health: Dash once the Bunny is close and on its weak point (or it is stunned).
-        const gap = Math.hypot(c.x - bunny.x, c.z - bunny.z) - c.size - bunny.radius;
+        const gap = Math.hypot(c.x - bunny.x, c.z - bunny.z) - bodyRadius(c) - bunny.radius;
         const strike = !!c.health && gap < bunny.radius * 2.5 && (isStunned(c) || (c.inWeakPoint?.(bunny.x, bunny.z) ?? false));
         if (strike) {
           const sx = c.x - bunny.x;

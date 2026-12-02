@@ -155,6 +155,7 @@ export class Broom extends BaseHazard {
 export const broomDef = hazardRegistry.register({
   id: 'broom',
   name: 'Broom',
+  description: 'A robot sweeping arm. Its bristle sweep hurts; Dash into the sides of its head.',
   // Deliberate envelope: half the sweep around the pivot (not the bristle head), at head height.
   footprint: { radius: BROOM.sweepRadius * 0.5, height: HEAD_HEIGHT },
   mass: BROOM.mass,

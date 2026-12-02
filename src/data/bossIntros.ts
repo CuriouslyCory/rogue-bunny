@@ -5,7 +5,7 @@
  */
 import { captionHold } from '../story/narrator';
 import type { AreaId } from '../world/types';
-import { AREA_BOSSES } from './hazards';
+import { AREA_BOSSES, ROBOVAC_9000, type BossTuning } from './hazards';
 
 export interface BossIntro {
   /** What it is and a hint for the fight (≤ STORY_CAPTION_MAX characters, no exclamation marks). */
@@ -17,7 +17,7 @@ export interface BossIntro {
 /** Keyed by the boss's Hazard def id (AREA_BOSSES[area].id). */
 export const BOSS_INTROS: Readonly<Record<string, BossIntro>> = {
   robovac_9000: {
-    description: 'The finest robot vacuum money can buy. Its charges stop at walls, and a dazed Robo-Vac can be rammed.',
+    description: 'HOMEBASE drives the finest robot vacuum money can buy. Dash its rear dust bin. Walls stop its charges; a dazed Robo-Vac can be hit anywhere.',
     color: '#ff5a4a',
   },
   street_sweeper: {
@@ -62,14 +62,21 @@ export function bossArea(defId: string): AreaId | undefined {
   return (Object.keys(AREA_BOSSES) as AreaId[]).find((a) => AREA_BOSSES[a].id === defId);
 }
 
+/** Bosses with a Gone Rogue health pool (docs/design.md, "Bosses"), by def id: their tuning's toughness. */
+const HEALTH_BOSSES: Readonly<Record<string, BossTuning>> = { robovac_9000: ROBOVAC_9000 };
+
 /**
- * How the boss is beaten: "3 hits to break it · or grow big enough to absorb it" (the Expansion,
- * never absorbed by size: "7 notches of gravity to collapse it"). Empty for an unknown boss.
+ * How the boss is beaten. A boss with a health pool (the Robo-Vac 9000): "3 Dashes at its size to
+ * break it · or grow big enough to absorb it" (its toughness: more while the Bunny is smaller).
+ * Otherwise the inherited fixed hits: "3 hits to break it · …" (the Expansion, never absorbed by
+ * size: "7 notches of gravity to collapse it"). Empty for an unknown boss.
  */
 export function bossHitsLine(defId: string): string {
   const area = bossArea(defId);
   if (!area) return '';
   const boss = AREA_BOSSES[area];
+  const toughness = HEALTH_BOSSES[defId]?.health?.toughness;
+  if (toughness) return `${toughness} ${toughness === 1 ? 'Dash' : 'Dashes'} at its size to break it · or grow big enough to absorb it`;
   const hits = boss.hits;
   if (!hits) return '';
   if (!Number.isFinite(boss.size)) return `${hits} ${hits === 1 ? 'notch' : 'notches'} of gravity to collapse it`;

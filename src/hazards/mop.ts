@@ -226,6 +226,7 @@ export class Mop extends BaseHazard {
 export const mopDef = hazardRegistry.register({
   id: 'mop',
   name: 'Mop',
+  description: 'A robot mop. Its front and wet pad hurt, and its trail slows; Dash into its rear or sides.',
   footprint: tuningFootprint(MOP),
   mass: MOP.mass,
   modelId: 'mop',
