@@ -55,6 +55,8 @@ export class SprayBottle extends BaseHazard {
     readonly cfg: TurretTuning = SPRAY_BOTTLE,
   ) {
     super(id, def, x, z, cfg.size, cfg.modelId);
+    // Gone Rogue health (the House's Spray Bottle): only its spray hurts; its whole body can be hit.
+    this.initHealth(cfg.health);
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     this.yaw = rng.range(-Math.PI, Math.PI);
     this.baseYaw = this.yaw;
@@ -163,6 +165,7 @@ export class SprayBottle extends BaseHazard {
 export const sprayBottleDef = hazardRegistry.register({
   id: 'spray_bottle',
   name: 'Spray Bottle',
+  description: 'An automatic disinfectant sprayer. Only its spray hurts; Dash into it anywhere.',
   footprint: tuningFootprint(SPRAY_BOTTLE),
   mass: SPRAY_BOTTLE.mass,
   modelId: 'spray_bottle',

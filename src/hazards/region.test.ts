@@ -7,7 +7,7 @@ import { getTier } from '../data/tiers';
 import { getHazardDirector, installGameplay } from '../game/assembly';
 import { Run } from '../game/run';
 import { installCombatHooks } from '../perks/combat';
-import { absorbRadiusFor, setLure, type Lure } from './common';
+import { absorbRadiusFor, setLure, suctionMassFactor, type Lure } from './common';
 import { hazardRegistry, type Hazard } from './index';
 import type { Mop } from './mop';
 import { type RoboVac9000 } from './robovac';
@@ -62,7 +62,9 @@ describe('region Hazards', () => {
     (h as unknown as { yaw: number }).yaw = Math.PI / 2; // driving away (+X)
     const x0 = b.x;
     for (let i = 0; i < 10; i++) run.hazards.update(1 / 60, run);
-    expect(b.x).toBeGreaterThan(x0 + 0.05);
+    // Weaker for a Bunny heavier next to it (size has costs: `suctionMassFactor`).
+    expect(suctionMassFactor(b.radius, h.size)).toBeLessThan(1);
+    expect(b.x).toBeGreaterThan(x0 + 0.05 * suctionMassFactor(b.radius, h.size));
   });
 
   for (const id of ['snowplow', 'freight_train']) {

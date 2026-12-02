@@ -115,7 +115,7 @@ describe('the weak-point arc', () => {
     const run = make();
     const r = ROOMBA.size * 0.8;
     const h = setUp(run, 'roomba', r, 'rear', 1.5);
-    expect(h.weakAngle).toBeGreaterThan(0);
+    expect(h.weakArcs?.length).toBeGreaterThan(0);
     expect(dashLinedUp(run, h)).toBe(true);
     // Facing away from it.
     run.bunny.heading = Math.PI;

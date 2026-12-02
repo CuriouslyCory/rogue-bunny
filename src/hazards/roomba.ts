@@ -29,13 +29,10 @@ import { activeLure, applySuction, bunnySheltered, hitBunny, moveCircle, pullLur
 import { isFloorFree } from '../systems/spawner';
 import { DECAL_COLORS, ringDecal, type Decal } from './decals';
 import { hazardRegistry, tuningFootprint, type HazardDef } from './index';
-import { HazardHealth } from './health';
 
 const _debris: Debris[] = [];
 
 export class Roomba extends BaseHazard {
-  /** Gone Rogue health (`cfg.health`: the House's Roomba and the boss's minis); none: the inherited absorb rule. */
-  readonly health?: HazardHealth;
   private turnTimer: number;
   private readonly suctionRing;
   /** Inward-flowing rings over the Debris pull (the Black Hole). */
@@ -56,7 +53,8 @@ export class Roomba extends BaseHazard {
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     this.yaw = rng.range(-Math.PI, Math.PI);
     this.turnTimer = randomIn(rng, cfg.turnInterval);
-    if (cfg.health) this.health = new HazardHealth(cfg.size, { toughness: cfg.health.toughness, scrapPieces: cfg.health.scrapPieces });
+    // Gone Rogue health (the House's Roomba and the boss's minis): the bumper and side brushes hurt, the rear and sides can be hit.
+    this.initHealth(cfg.health);
     this.suctionRing = this.addDecal(ringDecal(0.97, 1, cfg.ringColor ?? DECAL_COLORS.suction, 0.35, 64));
     if (cfg.debrisPull) for (let i = 0; i < 2; i++) this.flowRings.push(this.addDecal(ringDecal(0.94, 1, '#d9c8ff', 0.3, 64)));
   }
@@ -103,7 +101,7 @@ export class Roomba extends BaseHazard {
     const reach = this.size + suctionReachFor(this.cfg.suctionReach, b.stats.get('suctionMultiplier'));
     const dist = Math.hypot(b.x - this.x, b.z - this.z);
     if (dist < reach + b.radius && !bunnySheltered(run, this.cfg.height)) {
-      applySuction(run, this.x, this.z, this.cfg.suctionStrength, suctionFalloff(dist - b.radius, this.size, reach), dt);
+      applySuction(run, this.x, this.z, this.cfg.suctionStrength, suctionFalloff(dist - b.radius, this.size, reach), dt, this.size);
     }
     if (lure) {
       const falloff = suctionFalloff(Math.hypot(lure.x - this.x, lure.z - this.z) - lure.radius, this.size, this.size + this.cfg.suctionReach);
@@ -160,11 +158,6 @@ export class Roomba extends BaseHazard {
     }
   }
 
-  /** The rear and sides (`cfg.health.weakAngle` off its facing); the bumper and side brushes hurt. */
-  override get weakAngle(): number | undefined {
-    return this.cfg.health?.weakAngle;
-  }
-
   separate(run: Run): void {
     separateFromBunny(run, this, this.size, this.cfg.height);
   }
@@ -183,6 +176,7 @@ export class Roomba extends BaseHazard {
 export const roombaDef = hazardRegistry.register({
   id: 'roomba',
   name: 'Roomba',
+  description: 'A robot vacuum. Its bumper and side brushes hurt; Dash into its rear or sides.',
   footprint: tuningFootprint(ROOMBA),
   mass: ROOMBA.mass,
   modelId: 'roomba',
@@ -194,6 +188,7 @@ export const roombaDef = hazardRegistry.register({
 export const miniRoombaDef = hazardRegistry.register({
   id: 'mini_roomba',
   name: 'Mini Roomba',
+  description: 'A small robot vacuum HOMEBASE sends out. Its bumper hurts; Dash into its rear or sides.',
   footprint: tuningFootprint(MINI_ROOMBA),
   mass: MINI_ROOMBA.mass,
   modelId: 'roomba',
@@ -218,6 +213,7 @@ export function scaleRoomba(cfg: RoombaTuning, k: number): RoombaTuning {
 export const microRoombaDef = hazardRegistry.register({
   id: 'micro_roomba',
   name: 'Micro Roomba',
+  description: 'A robot vacuum your size. Its bumper hurts; one Dash into its rear or sides breaks it.',
   // Placement envelope: a few starting Bunnies across (it is sized at spawn).
   footprint: { radius: 3, height: MICRO_ROOMBA.height },
   mass: MICRO_ROOMBA.mass,

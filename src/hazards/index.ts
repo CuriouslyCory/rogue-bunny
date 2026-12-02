@@ -31,7 +31,7 @@ import { SYSTEM_ORDER, type System } from '../game/system';
 import { canAbsorb } from '../systems/absorb';
 import { ignoresBunny, knockbackCm, pushBunnyOut } from './common';
 import { dashHit, dropScrap, type HazardHealth } from './health';
-import { HAZARD_HEALTH } from '../data/massHealth';
+import { HAZARD_HEALTH, type WeakArc } from '../data/massHealth';
 import { HazardStatus, isStunned, type StunCause } from './status';
 import type { RoomType } from '../world/types';
 import './events';
@@ -81,11 +81,16 @@ export interface Hazard {
   /** Facing (radians about +Y; 0 faces +Z), for Hazards that have one (`BaseHazard`). */
   readonly yaw?: number;
   /**
-   * Its weak point as an arc of its body (src/data/massHealth.ts WEAK_POINTS): the Bunny's centre
-   * more than this many radians off its facing (`yaw`) is on it (`onWeakSide`). Undefined: none.
-   * `BaseHazard` builds `inWeakPoint` and the weak-point arc on its floor ring from it.
+   * Its weak point as arcs of its body off its facing `yaw` (src/data/massHealth.ts WEAK_POINTS:
+   * the rear and sides, both ends, both sides, or the whole body): the Bunny's centre on one of
+   * them is on it (`onWeakPoint`). Undefined: none. `BaseHazard` builds `inWeakPoint` and the
+   * weak-point arcs on its floor ring from it.
    */
-  readonly weakAngle?: number;
+  readonly weakArcs?: readonly WeakArc[];
+  /** An Elite (toughness 2: HAZARD_HEALTH.toughness.elite), raised by `makeElite`. */
+  readonly elite?: boolean;
+  /** Raises it to an Elite before it takes damage (a spawn table entry's `elite`); true if it is one now. */
+  makeElite?(): boolean;
   /** True if the Bunny centred at (x, z) touches this Hazard's weak point (while stunned the whole body is one). */
   inWeakPoint?(x: number, z: number): boolean;
   /** A Dash into the weak point took `damage` health (not called for the Dash that breaks it). */
@@ -126,6 +131,11 @@ export function tuningFootprint(cfg: { readonly size: number; readonly height: n
 export interface HazardDef {
   id: string;
   name: string;
+  /**
+   * What it is and where to hit it, in a line (the House's Hazards: HOMEBASE's smart-home devices,
+   * docs/design.md "Weak points"). Not shown in play yet; optional for the Areas past the House.
+   */
+  description?: string;
   /** Placement footprint used by every spawn path. */
   footprint: HazardFootprint;
   /**
@@ -170,9 +180,11 @@ export class HazardManager implements System {
     this.status = new HazardStatus(run);
   }
 
-  spawn(defId: string, x: number, z: number): Hazard {
+  /** Spawns `defId` at (x, z); `elite`: raised to an Elite (`makeElite`) if it has health. */
+  spawn(defId: string, x: number, z: number, opts: { elite?: boolean } = {}): Hazard {
     const def = hazardRegistry.require(defId);
     const h = def.create(this.run, x, z, this.nextId++, this.rng);
+    if (opts.elite) h.makeElite?.();
     this.hazards.push(h);
     if (h.object3d) this.run.entityRoot.add(h.object3d);
     this.run.events.emit('hazardSpawned', { hazardId: h.id, defId });

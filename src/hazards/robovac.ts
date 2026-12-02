@@ -62,7 +62,6 @@ import { DECAL_COLORS, laneDecal, ringDecal } from './decals';
 import { HazardManager, hazardRegistry, type HazardDef } from './index';
 import { projectileMaterial, Volley, type Projectile } from './projectiles';
 import { scatterDebris } from './shed';
-import { HazardHealth } from './health';
 import { hittable, stunCause, type AbilityStunCause, type StunCause } from './status';
 
 /** The ash volley's phase: waiting, amber lane locked on the target, pellets leaving the chimney. */
@@ -84,8 +83,6 @@ type BossPhase = Exclude<BossState, 'stunned'>;
 export const BOSS_HIT_GRACE = 1.6;
 
 export class RoboVac9000 extends BaseHazard {
-  /** Gone Rogue health (`cfg.health`, the House's boss): replaces `hits` / `maxHits`. */
-  readonly health?: HazardHealth;
   private phase: BossPhase = 'intro';
   /** Seconds left of the current phase (frozen while stunned). */
   private timer: number;
@@ -129,7 +126,8 @@ export class RoboVac9000 extends BaseHazard {
     super(id, def, x, z, cfg.size, cfg.modelId);
     this.maxHits = bossHits(def.id);
     if (cfg.health) {
-      this.health = new HazardHealth(cfg.size, { toughness: cfg.health.toughness, absorbable: true, scrapPieces: cfg.health.scrapPieces });
+      // Gone Rogue health (the House's boss): replaces `hits` / `maxHits`; still absorbable at its absorb size.
+      this.initHealth(cfg.health, true);
       this.recoilHeight = cfg.height;
     }
     // Full-size model scale; `body` carries any change of `size` on top of it (see sync).
@@ -221,7 +219,7 @@ export class RoboVac9000 extends BaseHazard {
         this.drive(run, this.speed(run, c.huntSpeed) * dt, radius);
         if (!bunnySheltered(run, c.height)) {
           const reach = radius + suctionReachFor(c.suctionReach, b.stats.get('suctionMultiplier'));
-          applySuction(run, this.x, this.z, c.suctionStrength, suctionFalloff(dist - b.radius, radius, reach), dt);
+          applySuction(run, this.x, this.z, c.suctionStrength, suctionFalloff(dist - b.radius, radius, reach), dt, this.size);
         }
         const lure = activeLure(run);
         if (lure) {
@@ -444,11 +442,6 @@ export class RoboVac9000 extends BaseHazard {
     super.sync(run);
   }
 
-  /** Its rear dust bin (`cfg.health.weakAngle` off its facing); while stunned the HazardManager treats the whole body as weak. */
-  override get weakAngle(): number | undefined {
-    return this.cfg.health?.weakAngle;
-  }
-
   separate(run: Run): void {
     separateFromBunny(run, this, this.cfg.contactRadius * this.scale, this.cfg.height);
   }
@@ -532,6 +525,7 @@ export class RoboVac9000 extends BaseHazard {
 export const robovacDef = hazardRegistry.register({
   id: 'robovac_9000',
   name: 'Robo-Vac 9000',
+  description: 'HOMEBASE\'s body. Its front, intake and charges hurt; Dash into its rear dust bin, or anywhere while it is dazed.',
   boss: true,
   // Full-size contact radius.
   footprint: { radius: ROBOVAC_9000.contactRadius, height: ROBOVAC_9000.height },

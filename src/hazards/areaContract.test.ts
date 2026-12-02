@@ -1,12 +1,14 @@
 /**
  * The contract every Area's Hazards keep, checked over `AREA_ORDER`: they run in the Area's unit,
- * are a threat on arrival and absorbable before the boss, the spawn tables list only them, the
- * director spawns them and brings the boss at its arrival size, and the boss arrives short of its
- * absorb radius. Area-specific behaviour stays in each Area's own test file.
+ * are a threat on arrival and absorbable before the boss (the House's: Broken, not absorbed, and
+ * breakable before the Boss Room), the spawn tables list only them, the director spawns them and
+ * brings the boss at its arrival size, and the boss arrives short of its absorb radius.
+ * Area-specific behaviour stays in each Area's own test file.
  */
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { AREAS } from '../data/areas';
+import { HOUSE_FLOOR } from '../data/floor';
 import {
   AREA_BOSSES,
   AREA_DIRECTORS,
@@ -40,6 +42,7 @@ import { areaStartRadius, Run } from '../game/run';
 import { AREA_ORDER, type AreaId } from '../world/types';
 import { roomAt } from '../world/house';
 import { absorbRadiusFor, hazardFloorFree } from './common';
+import { dashReachRadius } from './health';
 import { spawnWeights } from './director';
 import { hazardRegistry } from './index';
 
@@ -139,6 +142,23 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
   });
 
   it('are a threat on arrival and absorbable before the boss; the early ones are food by early in the last Tier', () => {
+    if (area === 'house') {
+      // The House's Hazards have health (docs/design.md, "Never absorbed by size"): a Dash on arrival
+      // does nothing, and each becomes breakable before the Boss Room's Doors (from 22 cm).
+      const { firstMin, bossMin } = HOUSE_FLOOR.growth;
+      for (const id of c.hazards) {
+        const { run } = makeRun(area, `break-${id}`);
+        const p = moveToOpen(run, c.open);
+        const h = run.hazards.spawn(id, p.x + c.open.clear / 2, p.z);
+        expect(h.health, id).toBeDefined();
+        expect(h.health!.opts.absorbable ?? false, id).toBe(false);
+        const reach = dashReachRadius(h.health!.size, h.health!.toughness);
+        expect(reach, id).toBeGreaterThan(run.bunny.radius);
+        expect(reach, id).toBeGreaterThan(firstMin);
+        expect(reach, id).toBeLessThan(bossMin);
+      }
+      return;
+    }
     const boss = bossAbsorbRadius(area, ratio);
     const last = tierRadius(area, lastTier);
     for (const id of c.hazards) {

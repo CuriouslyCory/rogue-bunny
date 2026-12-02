@@ -8,6 +8,7 @@ import type { Rng } from '../core/rng';
 import type { Bunny } from '../entities/bunny';
 import type { Run } from '../game/run';
 import type { Hazard } from './index';
+import { SIZE_COSTS } from '../data/massHealth';
 import { canAbsorb } from '../systems/absorb';
 import { hitResistance, hitShare } from './health';
 import { passesUnder } from '../systems/collision';
@@ -120,15 +121,32 @@ export function suctionSpeed(bunnyMaxSpeed: number, strength: number, falloff: n
   return bunnyMaxSpeed * strength * falloff * suctionMultiplier * (invulnerable ? 0.35 : 1);
 }
 
-/** Displaces the Bunny towards (sx, sz) for one tick. Returns the pull speed applied. */
-export function applySuction(run: Run, sx: number, sz: number, strength: number, falloff: number, dt: number): number {
+/**
+ * Size has costs (docs/design.md): suction pulls a bigger Bunny less. The pull's multiplier for a
+ * Bunny of `radius` and a suction source of `sourceSize` (same units): 1 while the Bunny's mass is
+ * at most SIZE_COSTS.suction.fullMassRatio of the source's, then falling with the mass ratio, never
+ * below SIZE_COSTS.suction.min.
+ */
+export function suctionMassFactor(radius: number, sourceSize: number): number {
+  const c = SIZE_COSTS.suction;
+  if (sourceSize <= 0) return c.min;
+  const massRatio = (radius / sourceSize) ** 3;
+  if (massRatio <= c.fullMassRatio) return 1;
+  return clamp((c.fullMassRatio / massRatio) ** c.exponent, c.min, 1);
+}
+
+/**
+ * Displaces the Bunny towards (sx, sz) for one tick: `suctionSpeed`, weaker the heavier the Bunny
+ * is next to the suction source of `sourceSize` (`suctionMassFactor`). Returns the pull speed applied.
+ */
+export function applySuction(run: Run, sx: number, sz: number, strength: number, falloff: number, dt: number, sourceSize: number): number {
   const b = run.bunny;
   if (falloff <= 0 || b.hiddenFromHazards) return 0;
   const dx = sx - b.x;
   const dz = sz - b.z;
   const d = Math.hypot(dx, dz);
   if (d < 1e-3) return 0;
-  const speed = suctionSpeed(maxSpeedFor(b), strength, falloff, b.stats.get('suctionMultiplier'), b.invulnerable > 0);
+  const speed = suctionSpeed(maxSpeedFor(b), strength, falloff, b.stats.get('suctionMultiplier'), b.invulnerable > 0) * suctionMassFactor(b.radius, sourceSize);
   const step = Math.min(d, speed * dt);
   b.x += (dx / d) * step;
   b.z += (dz / d) * step;

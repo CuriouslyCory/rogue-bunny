@@ -204,6 +204,7 @@ describe('Hazard placement knowledge', () => {
     for (const t of [f.feeding.startHazards, ...f.feeding.stages.map((s) => s.hazards), f.boss.hazards]) {
       for (const id of [...(t?.first ?? []), ...Object.keys(t?.types ?? {})]) expect(hazardRegistry.has(id), `floor: ${id}`).toBe(true);
     }
+    for (const id of f.ambush.stages.flatMap((s) => s.waves.flatMap((w) => Object.keys(w.hazards)))) expect(hazardRegistry.has(id), `ambush: ${id}`).toBe(true);
     for (const id of DIRECTOR_EXCLUDE) expect(hazardRegistry.has(id), id).toBe(true);
   });
 
@@ -327,8 +328,13 @@ describe('Hazard placement knowledge', () => {
       // Bosses with a summon (the Ice Sheet calves icebergs instead).
       const mini = BOSSES[AREA_BOSSES[area].id]?.miniId;
       if (mini) expect(ids.has(mini), `${area} minis`).toBe(true);
-      // The Floor's Rooms only spawn Roombas (plus the boss and its minis).
-      expect(ids.size).toBeGreaterThan(floor ? 2 : 3);
+      // The Floor's Rooms bring the House's Hazards in row by row (plus the boss and its minis).
+      expect(ids.size).toBeGreaterThan(3);
+      if (floor) {
+        const rows = new Set(floor.graph.nodes.flatMap((n) => [...Object.keys(n.room.hazards.types), ...(n.room.waves ?? []).flatMap((w) => Object.keys(w.hazards))]));
+        const boss = AREA_BOSSES[area];
+        for (const id of ids) if (id !== boss.id && id !== boss.miniId) expect(rows.has(id) || id === 'micro_roomba', id).toBe(true);
+      }
     });
   }
 });

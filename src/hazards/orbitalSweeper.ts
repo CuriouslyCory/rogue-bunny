@@ -101,7 +101,7 @@ export class OrbitalSweeper extends RoboVac9000 {
     const tip = this.netTip;
     const reach = suctionReachFor(n.reach * this.k, b.stats.get('suctionMultiplier'));
     const falloff = suctionFalloff(Math.hypot(b.x - tip.x, b.z - tip.z) - b.radius, 0, reach);
-    applySuction(run, tip.x, tip.z, n.strength, falloff, dt);
+    applySuction(run, tip.x, tip.z, n.strength, falloff, dt, this.size);
   }
 
   /** Moves it out of a blocking Moon it overlaps, to just touching. True if there was one. */
