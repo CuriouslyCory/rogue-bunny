@@ -178,7 +178,7 @@ export function segmented<T extends string>(opts: SegmentedOptions<T>): { el: HT
   return { el, set };
 }
 
-const FOCUSABLE = 'button:not([disabled]):not([hidden]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]):not([hidden]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Visible focusable elements inside `root`, in DOM order. */
 export function focusables(root: HTMLElement): HTMLElement[] {

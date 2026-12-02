@@ -224,6 +224,8 @@ export function registerUnderTheCouchScreen(): void {
           stitchA = '';
           stitchB = '';
           render();
+          // The button is gone (rebuilt, and disabled with nothing chosen): keyboard focus goes to the first select.
+          (body.querySelector('select[aria-label="First Keepsake"]') as HTMLSelectElement | null)?.focus({ preventScroll: true });
         };
         const preview = check.result
           ? [h('span', { className: 'fuse-from', textContent: '→' }), keepsakeChip(check.result, { describe: true }), ...(check.ok && !meta.knowsRecipe(check.key) ? [h('span', { className: 'fuse-new', textContent: 'New recipe' })] : [])]
