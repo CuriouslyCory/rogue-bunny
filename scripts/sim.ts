@@ -1217,7 +1217,7 @@ for (const characterId of parityOnly ? [] : chars) {
     let doorAt = -1;
     let maxRow = 0;
     const roomTimes: number[] = [];
-    /** Seconds in each Room entered, by Room type (the Boss Room's added at the end on a clear). */
+    /** Seconds in each Room entered, by Room type (the last Room's added at the end of the Run). */
     const kindTimes: Array<[RoomKind, number]> = [];
     events.on('doorOpened', (e) => {
       doorAt = run.time;
@@ -1470,11 +1470,14 @@ for (const characterId of parityOnly ? [] : chars) {
       fl.lintSurplus.push(lintSurplus);
       for (const [k, n] of Object.entries(bought)) fl.bought[k] = (fl.bought[k] ?? 0) + n;
       fl.setBonuses.push(setBonuses);
-      fl.builds.push([[...perksTaken].sort().join(','), [...run.trinkets].sort().join(',')].join(' | '));
+      // The build: every Perk held, starting Perks (`--perks=`) included; perksTaken counts only drafts and the Trader.
+      const perksHeld = run.getStats().perks;
+      fl.builds.push([[...perksHeld].sort().join(','), [...run.trinkets].sort().join(',')].join(' | '));
       for (let k = 0; k <= maxRow; k++) fl.reached[k] = (fl.reached[k] ?? 0) + 1;
-      if (run.endReason === 'victory' && run.floor) {
-        fl.bossTimes.push(run.time - roomAt);
-        kindTimes.push(['boss', run.time - roomAt]);
+      // The Room the Run ended in (the Boss Room on a clear; where it died or timed out otherwise).
+      if (run.floor) {
+        if (run.endReason === 'victory') fl.bossTimes.push(run.time - roomAt);
+        kindTimes.push([run.floor.room.kind, run.time - roomAt]);
       }
       for (const [k, t] of kindTimes) (fl.kindTimes[k] ??= []).push(t);
       fl.rows.push(run.floor?.rowCount ?? 0);
@@ -1482,7 +1485,7 @@ for (const characterId of parityOnly ? [] : chars) {
       // The per-Run summary (printed with --quiet too): route by map row, Lint, build, where a death happened, time against the target.
       const vsTarget = run.time < HOUSE_TARGET_MIN * 60 ? `${fmt(HOUSE_TARGET_MIN * 60 - run.time)} under` : run.time > HOUSE_TARGET_MAX * 60 ? `${fmt(run.time - HOUSE_TARGET_MAX * 60)} over` : 'within';
       const buys = Object.entries(bought).map(([k, n]) => `${n} ${k}`).join(', ');
-      const perkList = [...new Set(perksTaken)].map((id) => { const n = perksTaken.filter((x) => x === id).length; return n > 1 ? `${id}×${n}` : id; }).join(', ');
+      const perkList = [...new Set(perksHeld)].map((id) => { const n = perksHeld.filter((x) => x === id).length; return n > 1 ? `${id}×${n}` : id; }).join(', ');
       floorLine = [
         `${characterId} seed=${seed} ${run.endReason ?? 'timeout'} at ${fmt(run.time)} (${vsTarget} the ${HOUSE_TARGET_MIN}–${HOUSE_TARGET_MAX} min target)${deathRow ? `, died in row ${deathRow} (${route[route.length - 1]})` : ''}`,
         `    route ${route.map((k, i) => `${i + 1}:${k}${kindTimes[i] ? ` ${fmt(kindTimes[i]![1])}` : ''}`).join(' > ')}`,
