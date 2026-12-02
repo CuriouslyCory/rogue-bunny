@@ -135,7 +135,7 @@ const AMASS_SWALLOW_RANGE = 3;
 const DECOY_LURE_TIME = 2;
 /** A hunting boss within this many Bunny radii of Lint's surface gets a Decoy in its way. */
 const DECOY_HUNT_GAP = 2;
-/** Lint's Decoy policy: 'defend' (default: boss telegraphs, Broom aggro, and vacuum cones or spray lanes about to hit) or 'boss' (the first two only, the issue's policy). */
+/** Lint's Decoy policy: 'boss' (default: boss charge lanes, a hunting boss about to reach Lint, and Broom sweeps) or 'defend' (also a spray lane or Broom about to hit). */
 const decoyPolicy = opt('decoy') === 'defend' ? 'defend' : 'boss';
 const ALL_HITS: ReadonlySet<'vacuum' | 'spray' | 'broom'> = new Set(['vacuum', 'spray', 'broom']);
 const VACUUM_HITS: ReadonlySet<'vacuum' | 'spray' | 'broom'> = new Set(['vacuum']);
