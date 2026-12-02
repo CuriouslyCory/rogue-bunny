@@ -13,6 +13,7 @@ import { ROOM_KINDS, ROOM_REWARDS } from '../../data/floor';
 import { formatLength } from '../../data/units';
 import { formatWindow } from '../../game/floor';
 import type { Game } from '../../game/game';
+import { captions, narrate } from '../../story';
 import type { FloorGraph } from '../../world/floorGraph';
 import { button } from '../components';
 import { h, registerScreen } from '../screens';
@@ -61,13 +62,15 @@ export function registerFloorMapScreen(): void {
     create(game) {
       const title = h('h2', { textContent: 'Blueprint' });
       const sub = h('p', { className: 'fm-sub' });
+      // The narrator's Floor map line, on the start Room's map (the Run's first).
+      const story = h('p', { className: 'story-line fm-story' }, h('span', { className: 'story-line-text' }));
       const map = svg('svg', { class: 'fm-map', role: 'img' });
       const cards = h('div', { className: 'fm-doors' });
       cards.setAttribute('role', 'group');
       cards.setAttribute('aria-label', 'Doors');
       const back = button('Back to the room', () => armed <= 0 && game.go('playing'), { icon: '↩', size: 'sm', className: 'fm-back' });
       back.title = 'Keep eating (Esc)';
-      const el = h('div', { className: 'panel fm-panel' }, h('header', { className: 'fm-head' }, title, sub), h('div', { className: 'fm-body' }, map, cards), h('div', { className: 'fm-foot' }, back));
+      const el = h('div', { className: 'panel fm-panel' }, h('header', { className: 'fm-head' }, title, sub, story), h('div', { className: 'fm-body' }, map, cards), h('div', { className: 'fm-foot' }, back));
 
       let armed = 0;
       /** Door under the keyboard cursor (index into the current Room's Doors). */
@@ -113,6 +116,9 @@ export function registerFloorMapScreen(): void {
         const size = run.bunny.realRadius;
         title.textContent = `Blueprint · ${graph.plan.id === 'house' ? 'The House' : graph.plan.id}`;
         sub.textContent = `Room ${f.row + 1} of ${f.rowCount} · you are ${formatLength(size)} · pick a Door`;
+        const line = f.path.length === 1 ? narrate(run, { kind: 'floor', area: run.area, moment: 'floorMap' }) : null;
+        story.hidden = !line;
+        story.firstElementChild!.textContent = line ? captions(line).join(' ') : '';
 
         // The map: every Door as an edge, every Room as a node.
         const H = graph.rows.length * ROW;

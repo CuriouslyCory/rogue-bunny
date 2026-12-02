@@ -34,7 +34,7 @@ import { registerMenuScreens } from './menus';
 import { registerResultsScreen } from './results';
 import '../screens.css';
 
-const TAGLINE = 'Roll. Absorb. Grow. Avoid the cleaning crew.';
+const TAGLINE = 'Roll. Grow. Break the robots. Unplug HOMEBASE.';
 
 /** Title tagline: after the first ending it counts the Universe being played (Universes + 1). */
 function universeTagline(universes: number): string {

@@ -55,6 +55,11 @@
   color: var(--bp-muted);
 }
 
+/* The narrator's line on the Run's first map (src/story/story.css .story-line). */
+.fm-story {
+  margin: 8px auto 0;
+}
+
 .fm-body {
   display: flex;
   gap: 14px;
