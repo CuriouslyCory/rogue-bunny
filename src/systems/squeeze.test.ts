@@ -7,6 +7,13 @@ import { gapRadiusAt } from './collision';
 
 const makeRun = (seed: string) => new Run(new EventBus(), { seed, characterId: 'lint' });
 
+/** A House Run moved into the Floor's Boss Room: the whole House, hallway and front door included. */
+function makeHouseRun(seed: string): Run {
+  const run = makeRun(seed);
+  run.enterRoom(run.floor!.roomCount - 1);
+  return run;
+}
+
 function layoutWith(obstacles: Array<[number, number, number, number]>): HouseLayout {
   const run = makeRun('gap');
   return {
@@ -39,11 +46,12 @@ describe('gap squeeze', () => {
 
 /**
  * Drives a Bunny from in front of each room's hallway door to the front door through the real
- * collision system (no Debris, no Hazards): out of the door, along the hallway, out of the house.
+ * collision system (no Debris, no Hazards): out of the door, along the hallway, out of the house
+ * (in the Floor's Boss Room, going through the open front door wins the Run).
  */
 function rollsOut(seed: string, radius: number): string[] {
   const failed: string[] = [];
-  const probe = makeRun(seed);
+  const probe = makeHouseRun(seed);
   const hall = probe.house.rooms.find((r) => r.id === 'hallway')!.rect;
   const hallZ = (hall.minZ + hall.maxZ) / 2;
   const exit = probe.house.exit!.rect;
@@ -51,7 +59,7 @@ function rollsOut(seed: string, radius: number): string[] {
   for (const door of probe.house.doorways) {
     const roomId = door.rooms[0];
     if (door.rooms[1] !== 'hallway') continue;
-    const run = makeRun(seed);
+    const run = makeHouseRun(seed);
     run.openExit();
     run.debris.clear();
     const dx = (door.rect.minX + door.rect.maxX) / 2;
@@ -73,8 +81,8 @@ function rollsOut(seed: string, radius: number): string[] {
         return { moveX: (tx - b.x) / l, moveZ: (tz - b.z) / l, dash: false };
       },
     };
-    for (let i = 0; i < 60 * 25 && run.area === 'house'; i++) run.update(1 / 60);
-    if (run.area === 'house') failed.push(`${roomId} (stuck at ${b.x.toFixed(0)}, ${b.z.toFixed(0)})`);
+    for (let i = 0; i < 60 * 25 && !run.ended; i++) run.update(1 / 60);
+    if (run.endReason !== 'victory') failed.push(`${roomId} (stuck at ${b.x.toFixed(0)}, ${b.z.toFixed(0)})`);
   }
   return failed;
 }

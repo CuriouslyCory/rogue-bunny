@@ -204,7 +204,7 @@ export class Mop extends BaseHazard {
   onContact(run: Run): void {
     const c = this.cfg;
     if (bunnySheltered(run, c.height)) return;
-    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii })) this.recoilFor = HAZARD_RECOIL;
+    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii })) this.recoilFor = HAZARD_RECOIL;
     separateFromBunny(run, this, this.size, c.height);
   }
 

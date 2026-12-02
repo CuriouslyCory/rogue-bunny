@@ -76,54 +76,48 @@
   box-shadow: 0 6px 16px rgba(20, 10, 5, 0.25);
 }
 
-/* ── Hearts ───────────────────────────────────────────────── */
-.hearts {
+/* ── Floor card (Room, goal, Door window) ───────────────────── */
+.room-card {
+  min-width: 190px;
   display: flex;
+  flex-direction: column;
   gap: 4px;
-  padding: 2px 0;
 }
 
-.heart {
-  width: 30px;
-  height: 27px;
-  display: block;
-  filter: drop-shadow(0 2px 0 rgba(42, 29, 23, 0.7)) drop-shadow(0 3px 4px rgba(20, 10, 5, 0.35));
-  transition: transform var(--dur-med) var(--ease-bounce);
+.room-card-title {
+  font-weight: 800;
+  font-size: 0.95rem;
 }
 
-.heart svg {
-  width: 100%;
+.room-card-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(42, 29, 23, 0.35);
+  overflow: hidden;
+}
+
+.room-card-fill {
   height: 100%;
-  display: block;
-  fill: var(--berry);
-  stroke: #fff;
-  stroke-width: 2.5px;
-  transition: fill var(--dur-med);
+  width: 0;
+  background: var(--berry);
+  transition: width var(--dur-med);
 }
 
-.heart.empty svg {
-  fill: rgba(42, 29, 23, 0.55);
-  stroke: rgba(255, 255, 255, 0.55);
+.room-card-line {
+  font-size: 0.8rem;
+  opacity: 0.9;
 }
 
-.heart.lost {
-  animation: heart-lost 0.6s var(--ease-out);
+.room-card.door-open .room-card-line {
+  color: #bff3b0;
 }
 
-.hud-widget-health.shake {
-  animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-
-.hud-widget-health.heal .heart:not(.empty) {
-  animation: heart-pulse 0.5s var(--ease-bounce);
-}
-
-.hearts.low .heart:not(.empty) {
-  animation: heart-pulse 0.9s ease-in-out infinite;
-}
-
-.hearts.invulnerable {
+.room-card.invulnerable {
   animation: blink-soft 0.18s steps(2) infinite;
+}
+
+.hud-widget-room.shake {
+  animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
 @keyframes shake {
@@ -143,21 +137,6 @@
   40%,
   60% {
     transform: translateX(7px) rotate(2deg);
-  }
-}
-
-@keyframes heart-lost {
-  30% {
-    transform: scale(1.5) rotate(-12deg);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes heart-pulse {
-  50% {
-    transform: scale(1.18);
   }
 }
 
@@ -876,9 +855,8 @@
   .tier-next {
     display: none;
   }
-  .heart {
-    width: 25px;
-    height: 23px;
+  .room-card {
+    min-width: 150px;
   }
   .hud-counter {
     font-size: var(--fs-md);
@@ -920,7 +898,7 @@
    .hud-compact is toggled by hud.ts from COMPACT_QUERY (components.ts); the Tier card and the
    toast layer move into the top-centre slot. */
 .hud-compact {
-  /* Room kept clear for the corner clusters (hearts / counter + buttons) beside the pill. */
+  /* Room kept clear for the corner clusters (Floor card / counter + buttons) beside the pill. */
   --hud-side: calc(max(var(--safe-left), var(--safe-right)) + 200px);
 }
 

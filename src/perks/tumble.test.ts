@@ -8,8 +8,9 @@ import { TUNING } from '../data/tuning';
 import { createRun } from '../game/assembly';
 import type { Run } from '../game/run';
 import { parseRunSnapshot } from '../game/snapshot';
-import { hazardFloorFree } from '../hazards/common';
+import { hazardFloorFree, yawOf } from '../hazards/common';
 import type { RoboVac9000 } from '../hazards/robovac';
+import type { Roomba } from '../hazards/roomba';
 import { growthFactorAt } from '../systems/absorb';
 import { maxSpeedFor } from '../systems/movement';
 import { COMBAT_SYSTEM_ID, type CombatSystem } from './combat';
@@ -81,16 +82,16 @@ describe('Matted Coat', () => {
     const b = run.bunny;
     const blocked = collect(events, 'furCoatBlocked');
     b.shield = 1;
-    const hp = b.health;
+    const r = b.radius;
     expect(getTumblePerks(run)!.coat).toEqual({ charged: true, rechargeLeft: 0 });
-    expect(b.damage(1, 'test')).toBe(false);
-    expect(b.health).toBe(hp);
+    expect(b.damage(0.1, 'test')).toBe(false);
+    expect(b.radius).toBe(r);
     expect(b.shield).toBe(1);
     expect(b.invulnerable).toBe(TUNING.invulnerability);
     expect(blocked).toEqual([{ source: 'test' }]);
     b.invulnerable = 0;
     // Spent: Bubble Wrap takes the next one.
-    expect(b.damage(1, 'test')).toBe(false);
+    expect(b.damage(0.1, 'test')).toBe(false);
     expect(b.shield).toBe(0);
     expect(getTumblePerks(run)!.coat!.charged).toBe(false);
   });
@@ -99,19 +100,19 @@ describe('Matted Coat', () => {
     const { run } = setup(['matted_coat']);
     const b = run.bunny;
     const coat = () => getTumblePerks(run)!.coat!;
-    b.damage(1, 'test');
+    b.damage(0.1, 'test');
     step(run, 15);
     expect(coat().charged).toBe(false);
     expect(coat().rechargeLeft).toBeCloseTo(5, 1);
     b.invulnerable = 0;
-    expect(b.damage(1, 'test')).toBe(true);
+    expect(b.damage(0.1, 'test')).toBe(true);
     step(run, 15);
     expect(coat().charged).toBe(false);
     step(run, 5.1);
     expect(coat().charged).toBe(true);
 
     const fast = setup(stack('matted_coat', 3)).run;
-    fast.bunny.damage(1, 'test');
+    fast.bunny.damage(0.1, 'test');
     step(fast, FX.mattedCoatRecharge[2] + 0.1);
     expect(getTumblePerks(fast)!.coat!.charged).toBe(true);
   });
@@ -119,11 +120,12 @@ describe('Matted Coat', () => {
   it('a blocked Hazard hit knocks nothing back', () => {
     const { run } = setup(['matted_coat']);
     const b = run.bunny;
-    const hp = b.health;
-    const h = run.hazards.spawn('roomba', b.x, b.z);
+    const r = b.radius;
+    const h = run.hazards.spawn('roomba', b.x, b.z) as Roomba;
     h.x = b.x + b.radius * 0.5;
+    h.yaw = yawOf(b.x - h.x, b.z - h.z); // facing Tumble: its bumper hurts (off the weak point)
     run.hazards.update(DT, run);
-    expect(b.health).toBe(hp);
+    expect(b.radius).toBe(r);
     expect(Math.hypot(b.impulseX, b.impulseZ)).toBe(0);
     expect(getTumblePerks(run)!.coat!.charged).toBe(false);
   });
@@ -142,48 +144,61 @@ describe('Shedding', () => {
     return v;
   };
 
-  it('drops 2 absorbable hair clumps per heart lost, each worth about 0.5% of the volume, for free', () => {
+  /** Records the worth of the map's Debris when the hit's own shed volume lands (just before the hair). */
+  const watchShed = (run: Run, events: EventBus) => {
+    const seen = { pieces: 0, worth: 0 };
+    events.on('bunnyShed', (e) => {
+      seen.pieces += e.pieces;
+      seen.worth = worth(run);
+    });
+    return seen;
+  };
+
+  it('drops 2 absorbable hair clumps per landed hit, each worth about 0.5% of the volume, on top of the shed volume', () => {
     const { run, events } = setup(['shedding']);
     const b = run.bunny;
     const shed = collect(events, 'hairShed');
+    const lost = watchShed(run, events);
+    const r0 = b.radius;
+    expect(b.damage(0.1, 'test')).toBe(true);
+    // The hit's share comes off Tumble (mass is health); the hair is free on top of it.
+    expect(b.radius ** 3).toBeCloseTo(r0 ** 3 * 0.9);
     const r = b.radius;
-    expect(b.damage(1, 'test')).toBe(true);
-    expect(b.radius).toBe(r);
-    expect(run.debris.count).toBe(FX.sheddingPieces[0]);
+    expect(run.debris.count - lost.pieces).toBe(FX.sheddingPieces[0]);
     expect(shed).toHaveLength(1);
+    expect(shed[0]).toMatchObject({ pieces: FX.sheddingPieces[0] });
     run.debris.forEach((d) => {
-      expect(d.type.id).toBe('hair_strand');
       expect(d.size).toBeLessThanOrEqual(r * b.stats.get('absorbRatio'));
       expect(Math.hypot(d.x - b.x, d.z - b.z)).toBeGreaterThan(r);
     });
-    expect(worth(run) / r ** 3).toBeGreaterThan(FX.sheddingPieces[0] * FX.sheddingVolume * 0.6);
-    expect(worth(run) / r ** 3).toBeLessThan(FX.sheddingPieces[0] * FX.sheddingVolume * 1.4);
+    const hair = worth(run) - lost.worth;
+    expect(hair / r ** 3).toBeGreaterThan(FX.sheddingPieces[0] * FX.sheddingVolume * 0.6);
+    expect(hair / r ** 3).toBeLessThan(FX.sheddingPieces[0] * FX.sheddingVolume * 1.4);
   });
 
-  it('scales with stacks and whole hearts lost; half hearts count when they empty one', () => {
-    const { run } = setup(stack('shedding', 3));
+  it('scales with stacks, once per landed hit whatever its size', () => {
+    const { run, events } = setup(stack('shedding', 3));
     const b = run.bunny;
-    b.damage(2, 'test');
-    expect(run.debris.count).toBe(FX.sheddingPieces[2] * 2);
-    run.debris.clear();
+    const shed = collect(events, 'hairShed') as { pieces: number }[];
+    b.damage(0.3, 'test');
     b.invulnerable = 0;
-    b.health = 2.5;
-    b.damage(0.4, 'test');
-    expect(run.debris.count).toBe(0);
-    b.invulnerable = 0;
-    b.damage(0.2, 'test');
-    expect(run.debris.count).toBe(FX.sheddingPieces[2]);
+    b.damage(0.05, 'test');
+    expect(shed.map((e) => e.pieces)).toEqual([FX.sheddingPieces[2], FX.sheddingPieces[2]]);
+    // A blocked hit (i-frames) drops nothing.
+    b.damage(0.05, 'test');
+    expect(shed).toHaveLength(2);
   });
 
   it('drops nothing on the killing blow or without the Perk', () => {
     const { run } = setup(['shedding']);
-    run.bunny.health = 1;
-    run.bunny.damage(1, 'test');
+    run.bunny.setRadius(0.66);
+    run.bunny.damage(0.1, 'test');
     expect(run.ended).toBe(true);
     expect(run.debris.count).toBe(0);
-    const plain = setup([]).run;
-    plain.bunny.damage(1, 'test');
-    expect(plain.debris.count).toBe(0);
+    const plain = setup([]);
+    const hair = collect(plain.events, 'hairShed');
+    plain.run.bunny.damage(0.1, 'test');
+    expect(hair).toHaveLength(0);
   });
 });
 
@@ -284,9 +299,9 @@ describe('Tumble Perks on Resume', () => {
     expect(back.bunny.stats.get('acceleration')).toBeCloseTo(run.bunny.stats.get('acceleration'));
     expect(getTumblePerks(back)!.coat!.charged).toBe(true);
     const shed = collect(events, 'hairShed');
-    expect(back.bunny.damage(1, 'test')).toBe(false);
+    expect(back.bunny.damage(0.1, 'test')).toBe(false);
     back.bunny.invulnerable = 0;
-    expect(back.bunny.damage(1, 'test')).toBe(true);
+    expect(back.bunny.damage(0.1, 'test')).toBe(true);
     expect(shed).toHaveLength(1);
     // Other Characters get no Tumble System.
     expect(getTumblePerks(createRun(new EventBus(), { seed: 'x', characterId: 'lint' }, { hazards: false, pickups: false }))).toBeUndefined();

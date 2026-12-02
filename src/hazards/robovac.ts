@@ -52,16 +52,17 @@
  * while that timer runs; `onStunned` drops any telegraph or charge so the boss recovers after it.
  */
 import type { Rng } from '../core/rng';
-import { bossHits, bossPace, GARBAGE_TRUCK, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
+import { bossHits, bossPace, GARBAGE_TRUCK, HAZARD_RECOIL, INCINERATOR, ROBOVAC_9000, STREET_SWEEPER, type AshTuning, type BossTuning } from '../data/hazards';
 import type { Run } from '../game/run';
 import { onScreen } from '../systems/camera';
 import { BaseHazard } from './base';
 import { maxSpeedFor } from '../systems/movement';
-import { absorbRadiusFor, activeLure, aimTarget, applySuction, bunnySheltered, hazardFloorFree, hitBunny, knockbackCm, moveCircle, pullLure, randomIn, separateFromBunny, suctionFalloff, suctionReachFor, turnTowards, yawOf } from './common';
+import { absorbRadiusFor, activeLure, aimTarget, applySuction, bunnySheltered, hazardFloorFree, hitBunny, knockbackCm, moveCircle, pullLure, randomIn, separateFromBunny, suctionFalloff, suctionReachFor, turnTowards, wrapAngle, yawOf } from './common';
 import { DECAL_COLORS, laneDecal, ringDecal } from './decals';
 import { HazardManager, hazardRegistry, type HazardDef } from './index';
 import { projectileMaterial, Volley, type Projectile } from './projectiles';
-import { scatterDebris, shedMass } from './shed';
+import { scatterDebris } from './shed';
+import { HazardHealth } from './health';
 import { hittable, stunCause, type AbilityStunCause, type StunCause } from './status';
 
 /** The ash volley's phase: waiting, amber lane locked on the target, pellets leaving the chimney. */
@@ -83,6 +84,8 @@ type BossPhase = Exclude<BossState, 'stunned'>;
 export const BOSS_HIT_GRACE = 1.6;
 
 export class RoboVac9000 extends BaseHazard {
+  /** Gone Rogue health (`cfg.health`, the House's boss): replaces `hits` / `maxHits`. */
+  readonly health?: HazardHealth;
   private phase: BossPhase = 'intro';
   /** Seconds left of the current phase (frozen while stunned). */
   private timer: number;
@@ -125,6 +128,10 @@ export class RoboVac9000 extends BaseHazard {
   ) {
     super(id, def, x, z, cfg.size, cfg.modelId);
     this.maxHits = bossHits(def.id);
+    if (cfg.health) {
+      this.health = new HazardHealth(cfg.size, { toughness: cfg.health.toughness, absorbable: true, scrapPieces: cfg.health.scrapPieces });
+      this.recoilHeight = cfg.height;
+    }
     // Full-size model scale; `body` carries any change of `size` on top of it (see sync).
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     this.timer = cfg.introTime;
@@ -337,11 +344,9 @@ export class RoboVac9000 extends BaseHazard {
       this.ashLane.root.scale.set(1, 1, a.range);
       this.ashLane.pulse(this.time, 1 - this.ashTimer / this.attackTime(run, a.telegraph));
     }
-    const b = run.bunny;
     this.ashVolley!.update(dt, run, this, { radius: a.radius, height: this.cfg.height * this.scale, blockHeight: this.cfg.height }, (p) => {
-      if (hitBunny(run, p.x, p.z, { damage: a.damage, source: this.def.id, knockbackCm: a.knockbackCm, knockbackRadii: a.knockbackRadii, dirX: p.vx, dirZ: p.vz }) && b.alive) {
-        shedMass(run, this.rng, a.shedFraction, this.def.id);
-      }
+      // Mass is health: the hit itself sheds (hitBunny).
+      hitBunny(run, p.x, p.z, { size: this.size, damage: a.damage, source: this.def.id, knockbackCm: a.knockbackCm, knockbackRadii: a.knockbackRadii, dirX: p.vx, dirZ: p.vz });
     });
   }
 
@@ -439,11 +444,37 @@ export class RoboVac9000 extends BaseHazard {
     super.sync(run);
   }
 
+  /** Its rear dust bin (`cfg.health.weakAngle` off its facing); while stunned the HazardManager treats the whole body as weak. */
+  inWeakPoint(x: number, z: number): boolean {
+    const weak = this.cfg.health?.weakAngle;
+    return weak !== undefined && Math.abs(wrapAngle(yawOf(x - this.x, z - this.z) - this.yaw)) > weak;
+  }
+
+  separate(run: Run): void {
+    separateFromBunny(run, this, this.cfg.contactRadius * this.scale, this.cfg.height);
+  }
+
+  /** A Dash into its weak point landed: a stun is cut short (one Hit per stun, as before) and the Bunny gets away. */
+  onDamaged(run: Run, _damage: number): void {
+    const bonus = this.hitBonus;
+    run.hazards.status.landHit(this, bonus?.hold ?? 0);
+    this.hitGrace = BOSS_HIT_GRACE + (bonus?.hold ?? 0);
+  }
+
+  /** Its health ran out: Broken (the HazardManager dropped its scrap). */
+  onBroken(run: Run): void {
+    this.defeated(run);
+  }
+
   onContact(run: Run): void {
     const c = this.cfg;
     const b = run.bunny;
     if (bunnySheltered(run, c.height)) return;
     const radius = c.contactRadius * this.scale;
+    if (this.stunned && this.health) {
+      separateFromBunny(run, this, radius, c.height);
+      return;
+    }
     if (this.stunned) {
       const bonus = this.hitBonus;
       // A Hit lands once per stun; the stun is then cut to HIT_STUN (+ the bonus hold).
@@ -469,9 +500,9 @@ export class RoboVac9000 extends BaseHazard {
       return;
     }
     const knock = this.state === 'charge' ? 1.5 : 1;
-    if (hitBunny(run, this.x, this.z, { damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && b.alive) {
-      shedMass(run, this.rng, c.shedFraction, this.def.id);
-    }
+    // Mass is health: the hit itself sheds (hitBunny). Hearts no longer end a pin against a wall,
+    // so after a landed hit the boss backs off for a moment (as the Roomba does).
+    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm * knock, knockbackRadii: c.knockbackRadii * knock }) && this.health) this.recoilFor = HAZARD_RECOIL;
     separateFromBunny(run, this, radius, c.height);
   }
 
@@ -482,6 +513,11 @@ export class RoboVac9000 extends BaseHazard {
 
   override onAbsorbed(run: Run): void {
     super.onAbsorbed(run);
+    this.defeated(run);
+  }
+
+  /** Absorbed or Broken: its minis go, `bossDefeated`, then the Area is cleared (or the Run won). */
+  private defeated(run: Run): void {
     for (const h of run.hazards.hazards) if (this.minis.has(h.id)) h.dead = true;
     run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time });
     if (this.cfg.onDefeat === 'victory') {

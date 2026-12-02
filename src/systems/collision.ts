@@ -6,7 +6,7 @@ import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
 import type { HouseLayout, Obstacle } from '../world/types';
 import { SYSTEM_ORDER, type System } from '../game/system';
-import { canAbsorb, debrisLocked } from './absorb';
+import { canAbsorbDebris, debrisLocked } from './absorb';
 import { canonicalX } from '../world/wrap';
 
 /** True if the Bunny can pass under this obstacle (diameter below its clearance). */
@@ -146,7 +146,6 @@ export const collisionSystem: System = {
   order: SYSTEM_ORDER.collision,
   update(_dt, run) {
     const b = run.bunny;
-    const ratio = b.stats.get('absorbRatio');
     // On a map that wraps east–west the obstacles are stored once (canonical x): resolve them
     // against the Bunny moved back by whole laps. Debris lives in the Bunny's own lap.
     const lap = b.x - canonicalX(run.house, b.x);
@@ -165,7 +164,7 @@ export const collisionSystem: System = {
       scratch.length = 0;
       run.debris.queryOverlapping(b.x, b.z, b.radius, scratch);
       for (const d of scratch) {
-        if (canAbsorb(b.radius, ratio, d.size) && !debrisLocked(b, d)) continue;
+        if (canAbsorbDebris(b, d)) continue;
         // Debris collides with a slightly smaller disc so things feel less sticky.
         const p = circleVsCircle(b.x, b.z, b.radius, d.x, d.z, d.size * 0.85);
         if (!p) continue;

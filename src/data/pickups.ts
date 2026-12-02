@@ -51,7 +51,7 @@ export const PICKUPS = {
     id: 'crumb_cake',
     name: 'Crumb Cake',
     icon: '🍰',
-    description: 'Heal 1 heart',
+    description: 'Regrow 10% of your size',
     color: '#ffb36b',
     spawnWeight: 0.8,
   },

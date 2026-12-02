@@ -16,17 +16,17 @@ export interface PerkData {
 }
 
 export const PERKS = {
-  thick_fur: { id: 'thick_fur', name: 'Thick Fur', icon: '🧶', description: '+1 max heart and heal 1', maxStacks: 3 },
+  thick_fur: { id: 'thick_fur', name: 'Thick Fur', icon: '🧶', description: '+1 toughness (hits shed less) and regrow 10% of your size', maxStacks: 3 },
   aerodynamic: { id: 'aerodynamic', name: 'Aerodynamic', icon: '💨', description: '+10% speed', maxStacks: 5 },
   sticky_fibers: { id: 'sticky_fibers', name: 'Sticky Fibers', icon: '🕸️', description: 'Absorb Debris 5% bigger (relative to your size)', maxStacks: 3 },
   static_field: { id: 'static_field', name: 'Static Field', icon: '⚡', description: 'Small permanent magnet pull', maxStacks: 3 },
-  second_wind: { id: 'second_wind', name: 'Second Wind', icon: '💞', description: 'Revive once with full hearts', unique: true, weight: 0.7 },
+  second_wind: { id: 'second_wind', name: 'Second Wind', icon: '💞', description: 'Survive one hit that would end the Run', unique: true, weight: 0.7 },
   quick_dash: { id: 'quick_dash', name: 'Quick Dash', icon: '⏩', description: '−30% Dash cooldown', maxStacks: 3 },
   hoarder: { id: 'hoarder', name: 'Hoarder', icon: '🎒', description: '+40% Pickup duration', maxStacks: 3 },
   slippery: { id: 'slippery', name: 'Slippery', icon: '🧼', description: '25% chance to dodge damage', maxStacks: 3 },
   glutton: { id: 'glutton', name: 'Glutton', icon: '😋', description: '+15% growth', maxStacks: 5 },
   lucky_find: { id: 'lucky_find', name: 'Lucky Find', icon: '🍀', description: 'Pickups appear 50% more often', maxStacks: 3 },
-  regrowth: { id: 'regrowth', name: 'Regrowth', icon: '🌱', description: 'Heal 1 heart every 45 s (faster per stack)', maxStacks: 3 },
+  regrowth: { id: 'regrowth', name: 'Regrowth', icon: '🌱', description: 'Regrow 10% of your size every 45 s, up to your biggest (faster per stack)', maxStacks: 3 },
   spiky_dash: { id: 'spiky_dash', name: 'Spiky Dash', icon: '🦔', description: 'Dashing into a Hazard stuns it instead of hurting you', unique: true, weight: 0.8 },
 } satisfies Record<string, PerkData>;
 
@@ -37,7 +37,7 @@ export const PERKS = {
  */
 export const CHARACTER_PERKS = {
   // Lint
-  well_rounded: { id: 'well_rounded', name: 'Well-Rounded', icon: '🧦', description: "Raises Lint's caps: speed +0.1, +1 heart, magnet +0.25, knockback resistance +0.1", maxStacks: 3, character: 'lint' },
+  well_rounded: { id: 'well_rounded', name: 'Well-Rounded', icon: '🧦', description: "Raises Lint's caps: speed +0.1, +1 toughness, magnet +0.25, knockback resistance +0.1", maxStacks: 3, character: 'lint' },
   smother: { id: 'smother', name: 'Smother', icon: '🫧', description: 'Touch a clogged Hazard up to 1.1× your absorb limit to absorb it', unique: true, character: 'lint' },
   loose_threads: { id: 'loose_threads', name: 'Loose Threads', icon: '🪢', description: 'A Hazard drops 1 / 2 / 3 fibre pieces when its clog ends', maxStacks: 3, character: 'lint' },
   lint_trail: { id: 'lint_trail', name: 'Lint Trail', icon: '🌀', description: 'Dashing leaves a 2 s fluff streak that clogs the first Hazard to cross it', maxStacks: 3, character: 'lint' },
@@ -45,7 +45,7 @@ export const CHARACTER_PERKS = {
   // Tumble
   snowballing: { id: 'snowballing', name: 'Snowballing', icon: '🛞', description: '+0.1 acceleration (top speed unchanged)', maxStacks: 3, character: 'tumble' },
   matted_coat: { id: 'matted_coat', name: 'Matted Coat', icon: '🧥', description: 'A fur shield blocks one hit and its knockback; recharges after 20 / 15 / 10 s unhurt', maxStacks: 3, character: 'tumble' },
-  shedding: { id: 'shedding', name: 'Shedding', icon: '🐾', description: 'Losing a heart drops 2 / 3 / 4 hair clumps, each worth 0.5% of your volume', maxStacks: 3, character: 'tumble' },
+  shedding: { id: 'shedding', name: 'Shedding', icon: '🐾', description: 'Each hit drops 2 / 3 / 4 hair clumps, each worth 0.5% of your volume', maxStacks: 3, character: 'tumble' },
   heavy_pull: { id: 'heavy_pull', name: 'Heavy Pull', icon: '🧲', description: 'Magnet +1 / +2 / +3 r while Amassing (within your magnet cap)', maxStacks: 3, character: 'tumble' },
   heavy_landing: { id: 'heavy_landing', name: 'Heavy Landing', icon: '🌋', description: 'Ending a Dash sends a shockwave that stuns Hazards within 1.5 / 2 / 2.5 r', maxStacks: 3, character: 'tumble' },
   // Zap
@@ -76,7 +76,7 @@ export const CHARACTER_PERK_EFFECTS = {
   snowballingAccel: 0.1,
   /** Matted Coat: seconds without damage to recharge the fur shield. */
   mattedCoatRecharge: [20, 15, 10],
-  /** Shedding: hair clumps dropped per heart lost, each worth this fraction of the Bunny's volume. */
+  /** Shedding: hair clumps dropped per hit that lands, each worth this fraction of the Bunny's volume. */
   sheddingPieces: [2, 3, 4],
   sheddingVolume: 0.005,
   /** Heavy Pull: magnet radius added while Amassing (r), below the cap stage. */

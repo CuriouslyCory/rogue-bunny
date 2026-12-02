@@ -30,6 +30,7 @@ import type { HazardModelId } from '../hazards/models';
 import { AREA_ORDER, nextArea, type AreaId } from '../world/types';
 import { AREAS, areaUnit } from './areas';
 import { getTier } from './tiers';
+import { HAZARD_HEALTH, WEAK_POINTS } from './massHealth';
 
 /** Seconds a Roomba / Mop / Upright Vacuum holds still after landing a hit (no pinning against walls). */
 export const HAZARD_RECOIL = 1.4;
@@ -121,6 +122,12 @@ export interface RoombaTuning {
   pulseAxis?: 'y' | 'all';
   pulseAmount?: number;
   pulseRate?: number;
+  /**
+   * Gone Rogue health (src/hazards/health.ts): Broken by Dashes into the weak point (the Bunny more
+   * than `weakAngle` radians off its facing: the rear and sides), never absorbed by size. Without
+   * it the inherited absorb rule applies (the Areas past the House).
+   */
+  health?: { toughness: number; weakAngle: number; scrapPieces: number };
 }
 
 export const ROOMBA: RoombaTuning = {
@@ -139,9 +146,10 @@ export const ROOMBA: RoombaTuning = {
   modelSize: 17,
   spinNode: 'side_brush',
   spinRate: 14,
+  health: { toughness: HAZARD_HEALTH.toughness.normal, weakAngle: WEAK_POINTS.roomba.minAngle, scrapPieces: HAZARD_HEALTH.scrapPieces.normal },
 };
 
-/** Mini Roombas summoned by the boss: Roomba behaviour, smaller and faster. */
+/** Mini Roombas summoned by the boss: Roomba behaviour, smaller and faster (and its health and weak point). */
 export const MINI_ROOMBA: RoombaTuning = {
   ...ROOMBA,
   size: 11,
@@ -492,6 +500,13 @@ export interface BossTuning {
   modelSize: number;
   /** Optional ranged volley while hunting (the Incinerator's chimney ash). */
   ash?: AshTuning;
+  /**
+   * Gone Rogue health (the House's Robo-Vac 9000): health = size³ × toughness in place of `hits`;
+   * Dashes into its weak point (more than `weakAngle` radians off its facing: the rear dust bin) or
+   * anywhere while stunned deal damage. It can still be absorbed at its absorb size. Without it the
+   * inherited Hit ledger applies (`AREA_BOSSES.hits`).
+   */
+  health?: { toughness: number; weakAngle: number; scrapPieces: number };
 }
 
 /**
@@ -557,6 +572,7 @@ export const ROBOVAC_9000: BossTuning = {
   onDefeat: 'openExit',
   modelId: 'robovac_9000',
   modelSize: 36,
+  health: { toughness: HAZARD_HEALTH.toughness.boss, weakAngle: WEAK_POINTS.robovac_9000.minAngle, scrapPieces: HAZARD_HEALTH.scrapPieces.boss },
 };
 
 // ── Neighborhood Hazards (Tiers 5–7, Bunny radius ≈ 50–250 cm) ──

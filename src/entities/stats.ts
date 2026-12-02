@@ -20,7 +20,7 @@ export interface BunnyStatValues {
   speed: number;
   /** Acceleration multiplier. */
   acceleration: number;
-  /** Whole hearts. */
+  /** Inherited hearts, now hit resistance under mass as health (`hitResistance`, src/hazards/health.ts). */
   maxHealth: number;
   /** Largest absorbable Debris size as a fraction of radius. */
   absorbRatio: number;

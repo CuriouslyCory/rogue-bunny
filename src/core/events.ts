@@ -55,8 +55,13 @@ export interface GameEvents {
   bunnyLeapt: { radius: number; previousRadius: number };
   /** Crossed a Tier threshold upward. Emitted once per Tier crossed. */
   tierUp: { tier: number; previousTier: number; tierName: string };
-  bunnyDamaged: { amount: number; source: string; health: number; maxHealth: number };
-  bunnyHealed: { amount: number; health: number; maxHealth: number };
+  /**
+   * A hit landed (mass is health): `amount` is the share of volume it took, `volume` the r³ shed
+   * (0 for a `lethal` hit, which ends the Run instead), radii in world units.
+   */
+  bunnyDamaged: { amount: number; source: string; volume: number; radius: number; previousRadius: number; lethal: boolean };
+  /** Lost mass came back (`amount`: share of the volume before). */
+  bunnyHealed: { amount: number; radius: number };
   bunnyDied: { source: string };
   dashStarted: { cooldown: number };
   /** The Run is over. `runKey` tells Runs apart: a Run is credited once per key (src/meta/meta.ts). */
@@ -79,6 +84,12 @@ export interface GameEvents {
   areaCompleted: { stats: AreaStats; characterId: string; difficulty: DifficultyId };
   /** The Bunny left for another area; the Run has swapped `run.house` and repopulated Debris. */
   areaEntered: { area: AreaId; timeSec: number };
+  /** A Feeding Room's Door opened (goal met, Bunny big enough to push it). Position = centre of the opening. */
+  doorOpened: { room: number; roomId: string; x: number; z: number };
+  /** The Bunny went through a Room's Door; `surplus` = volume (world units³) above the Door's maximum, shed on the way. */
+  doorPassed: { room: number; roomId: string; surplus: number };
+  /** The Run moved into Room `room` of its Floor; the Run has swapped `run.house` and repopulated Debris. */
+  roomEntered: { room: number; roomId: string; kind: 'feeding' | 'boss'; timeSec: number };
   /** The cheat code was entered (src/cheats): the Run stops counting for leaderboards and Keepsakes. Once per Run. */
   cheatsUnlocked: { timeSec: number };
 }

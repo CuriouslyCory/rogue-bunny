@@ -11,6 +11,7 @@ import { CAP_PRIORITY, getCharacter } from '../data/characters';
 import { difficultyModifiers, getDifficulty, type DifficultyDef, type DifficultyId } from '../data/difficulty';
 import { DEBRIS_TYPES } from '../data/debris';
 import { TUNING } from '../data/tuning';
+import { HIT } from '../data/massHealth';
 import { isLoadoutFor, LOADOUT_SLOTS, type KeepsakeRef, type Loadout } from '../data/keepsakes';
 import { tierForRadius } from '../data/tiers';
 import { Bunny } from '../entities/bunny';
@@ -43,6 +44,10 @@ import { canonicalX } from '../world/wrap';
 import type { AreaStats, RunEndReason, RunStats } from './runStats';
 import { SYSTEM_ORDER, type System } from './system';
 import { AreaProgress, type AreaProgressView } from './areaProgress';
+import { doorOpens, Floor } from './floor';
+import { TRACER_FLOOR, type RoomDebris } from '../data/floor';
+import { generateRoom } from '../world/room';
+import { isFloorFree } from '../systems/spawner';
 import { legacyRunKey, newRunKey, SNAPSHOT_VERSION, type RunSnapshot } from './snapshot';
 
 export interface RunConfig {
@@ -87,6 +92,26 @@ const AREA_WORLDS: Record<AreaId, { generate: (seed: string) => HouseLayout; cel
   universe: { generate: generateUniverse, cellSize: UNIVERSE.debrisCellSize, startRadius: UNIVERSE.debugStartRadiusCm },
 };
 
+/**
+ * Where a Bunny of `radius` enters a layout: its spawn if the Bunny fits there, else the nearest
+ * free floor in a widening ring round it (the Boss Room's spawn is under the couch, which a grown
+ * Bunny no longer fits under).
+ */
+export function entrySpot(layout: HouseLayout, radius: number): { x: number; z: number } {
+  const { x, z } = layout.spawn;
+  if (isFloorFree(layout, x, z, radius * 1.05)) return { x, z };
+  for (let ring = 1; ring <= 40; ring++) {
+    const d = ring * Math.max(radius * 0.5, 4);
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const px = x + Math.cos(a) * d;
+      const pz = z + Math.sin(a) * d;
+      if (isFloorFree(layout, px, pz, radius * 1.05)) return { x: px, z: pz };
+    }
+  }
+  return { x, z };
+}
+
 /** Real Bunny radius (cm) a Run starting in `area` begins with (about the size after the previous boss). */
 export function areaStartRadius(area: AreaId): number {
   return AREA_WORLDS[area].startRadius;
@@ -94,7 +119,9 @@ export function areaStartRadius(area: AreaId): number {
 
 /**
  * Leaves the area once its exit is open and the Bunny rolls up to it (the bounds stop the
- * Bunny's centre a radius short of the outer wall, so touching the opening is enough).
+ * Bunny's centre a radius short of the outer wall, so touching the opening is enough). On a Floor
+ * the exit is the Room's Door: going through moves to the next Room, or from the Boss Room (the
+ * front door) wins the Run (`Run.passDoor`).
  */
 const exitSystem: System = {
   id: 'exit',
@@ -104,9 +131,25 @@ const exitSystem: System = {
     if (!exit?.open) return;
     const b = run.bunny;
     // The exit is stored once on a wrap-around map: test the Bunny's canonical copy.
-    if (circleVsRect(canonicalX(run.house, b.x), b.z, b.radius + Math.max(6 / b.unit, b.radius * 0.05), exit.rect) !== null) run.enterNextArea();
+    if (circleVsRect(canonicalX(run.house, b.x), b.z, b.radius + Math.max(6 / b.unit, b.radius * 0.05), exit.rect) === null) return;
+    if (run.floor) run.passDoor();
+    else run.enterNextArea();
   },
 };
+
+/** Opens a Feeding Room's Door once its goal is met and the Bunny is big enough to push it (`doorOpens`). */
+const doorSystem: System = {
+  id: 'door',
+  order: SYSTEM_ORDER.growth + 40,
+  update(_dt, run) {
+    const f = run.floor;
+    if (!f || f.isBossRoom || f.doorOpen) return;
+    if (doorOpens(f.goalMet, run.bunny.realRadius, f.window)) run.openDoor();
+  },
+};
+
+/** Debris profile the spawner uses: the Area's, or the current Room's on a Floor. */
+export interface DebrisProfile extends RoomDebris {}
 
 export class Run {
   readonly rng: Rng;
@@ -144,6 +187,11 @@ export class Run {
   debrisAbsorbed = 0;
   hazardsAbsorbed = 0;
   readonly tierTimes: Record<number, number> = { 1: 0 };
+  /**
+   * The Floor (src/game/floor.ts): which Room the Run is in, its goal and Door. Null for a Run that
+   * started past the House, and once the cheats or debug tools move it to another Area.
+   */
+  floor: Floor | null = null;
   ended = false;
   endReason: RunEndReason | null = null;
 
@@ -164,7 +212,8 @@ export class Run {
     this.runKey = config.resume ? config.resume.runKey || legacyRunKey(config.resume) : newRunKey();
     this.difficulty = getDifficulty(config.difficulty);
     this.tucked = config.loadout && isLoadoutFor(config.characterId, config.loadout) ? config.loadout.map((k) => ({ ...k })) : [];
-    this.house = generateHouse(config.seed);
+    if (!config.area || config.area === 'house') this.floor = new Floor(TRACER_FLOOR);
+    this.house = this.floor ? this.roomLayout(0) : generateHouse(config.seed);
 
     const character = getCharacter(config.characterId);
     const stats = new StatBlock({ ...BASE_BUNNY_STATS, ...character.stats }, { caps: character.caps, capPriority: CAP_PRIORITY });
@@ -179,11 +228,12 @@ export class Run {
     this.spawner = new DebrisSpawner(this.rng.fork('debris'));
     this.perkDraft = new PerkDraft(this);
 
-    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, collisionSystem, this.pickups, growthSystem, exitSystem, new WrapSystem(), this.spawner]) {
+    for (const s of [new VoidSlowSystem(), movementSystem, magnetSystem, this.hazards, absorbSystem, collisionSystem, this.pickups, growthSystem, doorSystem, exitSystem, new WrapSystem(), this.spawner]) {
       this.addSystem(s);
     }
 
     this.spawner.populate(this);
+    this.setRoomGoal();
     this.disposables.add(events.on('bunnyDied', () => this.end('died')));
     if (config.resume) {
       this.beginArea();
@@ -209,13 +259,110 @@ export class Run {
     return areaUnit(this.area);
   }
 
+  /** The Floor's Room `index` as a layout: a Feeding Room from its template, the Boss Room the whole House. */
+  private roomLayout(index: number): HouseLayout {
+    const def = TRACER_FLOOR.rooms[index]!;
+    if (def.kind === 'boss' || !def.template) return generateHouse(this.config.seed);
+    return generateRoom(this.config.seed, { id: def.id, template: def.template, width: def.width ?? 600, depth: def.depth ?? 400, doorSide: def.doorSide ?? 'n' });
+  }
+
+  /** What the Debris spawner populates and tops up from: the current Room's profile on a Floor, else the Area's. */
+  get debrisProfile(): DebrisProfile {
+    const a = AREAS[this.area];
+    return this.floor?.room.debris ?? { tiers: a.tiers, initialScatter: a.initialScatter, startCluster: a.startCluster, startClusterRadius: a.startClusterRadius };
+  }
+
+  /**
+   * Sets the Room goal from the Debris it was just populated with (Feeding Rooms): `goalShare` of
+   * its edible volume, the Debris a Bunny inside the Door's window could absorb (size up to the
+   * window's maximum × the base absorb ratio).
+   */
+  private setRoomGoal(): void {
+    const f = this.floor;
+    if (!f) return;
+    const share = f.room.goalShare ?? 0;
+    const edible = (f.window.max * BASE_BUNNY_STATS.absorbRatio) / this.bunny.unit;
+    let volume = 0;
+    if (share > 0) this.debris.forEach((d) => (volume += d.size <= edible ? d.type.mass * d.size ** 3 : 0));
+    f.goalTarget = share * volume;
+  }
+
+  /**
+   * Opens the current Feeding Room's Door (the `door` System calls it once the goal and the fit
+   * window allow; tests and debug tools may call it directly). Emits doorOpened.
+   */
+  openDoor(): void {
+    const f = this.floor;
+    if (!f || f.isBossRoom || f.doorOpen || this.ended) return;
+    f.doorOpen = true;
+    openExit(this.house);
+    const exit = this.house.exit!;
+    this.events.emit('doorOpened', { room: f.roomIndex, roomId: f.room.id, x: (exit.rect.minX + exit.rect.maxX) / 2, z: (exit.rect.minZ + exit.rect.maxZ) / 2 });
+  }
+
+  /**
+   * Goes through the open Door: from a Feeding Room into the next Room, shedding any size above
+   * the Door's maximum (`surplus`, real cm³-equivalent volume; slice 4 turns it into Lint); from the
+   * Boss Room (the front door) the Run is won (`victory`, then `runEnded`). False while it is shut.
+   */
+  passDoor(): boolean {
+    const f = this.floor;
+    if (!f || this.ended || !this.house.exit?.open) return false;
+    if (f.isBossRoom) {
+      this.changeAreas((p) => p.clear(this.area));
+      this.events.emit('victory', { timeSec: this.time, radius: this.bunny.realRadius });
+      this.end('victory');
+      return true;
+    }
+    const b = this.bunny;
+    const max = f.window.max / b.unit;
+    let surplus = 0;
+    if (b.radius > max) {
+      surplus = b.radius ** 3 - max ** 3;
+      b.setRadius(max);
+    }
+    const from = f.roomIndex;
+    this.events.emit('doorPassed', { room: from, roomId: f.room.id, surplus });
+    this.enterRoom(from + 1);
+    return true;
+  }
+
+  /**
+   * Moves the Run into Room `index` of the Floor: swaps in its layout (as `enterArea` does, without
+   * the unit re-base), resets Debris, clears Hazards and floor Pickups, puts the Bunny at the Room's
+   * entry, repopulates and sets the Room goal. Emits roomEntered (RunView rebuilds the world view).
+   */
+  enterRoom(index: number): void {
+    const f = this.floor;
+    if (!f || this.ended || index < 0 || index >= f.roomCount) return;
+    f.enter(index);
+    this.house = this.roomLayout(index);
+    this.debris.reset(TUNING.debris.cellSize);
+    this.hazards.clear();
+    this.pickups.clearFloor();
+    const spot = entrySpot(this.house, this.bunny.radius);
+    this.bunny.teleport(spot.x, spot.z);
+    this.spawner.populate(this);
+    this.clearAround(this.bunny);
+    this.setRoomGoal();
+    this.events.emit('roomEntered', { room: index, roomId: f.room.id, kind: f.room.kind, timeSec: this.time });
+  }
+
+  /** Removes Debris overlapping the Bunny (a fresh Room or a resumed Run never starts inside clutter). */
+  private clearAround(b: Bunny): void {
+    for (const d of this.debris.query(b.x, b.z, b.radius + this.debris.maxSize, [])) {
+      if ((d.x - b.x) ** 2 + (d.z - b.z) ** 2 < (b.radius + d.size) ** 2) this.debris.remove(d);
+    }
+  }
+
   /**
    * The current Area's boss was absorbed: its exit opens onto the next Area, or, in the last
    * Area (the Universe), the Run is won (`victory`, then `runEnded`).
    */
   clearArea(): void {
     if (this.ended) return;
-    if (nextArea(this.area) !== null) {
+    // On a Floor the boss's fall opens the front door; going through it wins the Run (passDoor).
+    if (this.floor || nextArea(this.area) !== null) {
       this.openExit();
       return;
     }
@@ -248,9 +395,9 @@ export class Run {
     if (next) this.enterArea(next);
   }
 
-  /** True once the area's exit is open and another area follows (the HUD's skip button shows). */
+  /** True once the area's exit is open and another area follows, or on a Floor once the Room's Door is open (the HUD's skip button shows). */
   get canLeaveArea(): boolean {
-    return !this.ended && !!this.house.exit?.open && nextArea(this.area) !== null;
+    return !this.ended && !!this.house.exit?.open && (!!this.floor || nextArea(this.area) !== null);
   }
 
   /**
@@ -260,6 +407,7 @@ export class Run {
    */
   leaveArea(): boolean {
     if (!this.canLeaveArea) return false;
+    if (this.floor) return this.passDoor();
     this.enterNextArea();
     return true;
   }
@@ -274,6 +422,8 @@ export class Run {
    */
   enterArea(area: AreaId): void {
     if (AREA_ORDER.indexOf(area) <= AREA_ORDER.indexOf(this.area)) return;
+    // Leaving the House for a later Area (`?area=`, the cheats, debug tools) leaves the Floor behind.
+    this.floor = null;
     if (this.areaStart) {
       const done = this.currentAreaStats(true);
       this.areasDone.push(done);
@@ -298,6 +448,7 @@ export class Run {
       this.enterArea(area);
       return;
     }
+    this.floor = null;
     this.changeAreas((p) => p.rewindTo(area, this.time));
     this.areasDone = this.areasDone.filter((s) => AREA_ORDER.indexOf(s.area) < to);
     this.area = area;
@@ -318,8 +469,8 @@ export class Run {
       this.bunny.maxRadius = this.bunny.radius;
     } else if (arrival !== undefined) this.bunny.leapTo(arrival);
     this.bunny.teleport(this.house.spawn.x, this.house.spawn.z);
-    // Fresh air: arriving in a new area restores a heart (not on Hardcore).
-    this.bunny.heal(this.difficulty.areaHeal);
+    // Fresh air: arriving in a new area restores a heart's worth of mass (not on Hardcore).
+    this.bunny.heal(this.difficulty.areaHeal * HIT.heartShare);
     this.spawner.populate(this);
     this.beginArea();
     this.events.emit('areaEntered', { area: this.area, timeSec: this.time });
@@ -397,6 +548,7 @@ export class Run {
     this.spawner.noteAbsorbed(d);
     this.debris.remove(d);
     this.debrisAbsorbed++;
+    if (this.floor && !this.floor.isBossRoom) this.floor.goalProgress += d.type.mass * d.size ** 3;
     this.absorbMass(d.size, d.type.mass, d.type.id, { x: d.x, y: d.size * 0.5, z: d.z }, 'debris');
   }
 
@@ -448,7 +600,6 @@ export class Run {
         z: b.z,
         realRadius: b.realRadius,
         maxRealRadius: b.maxRadius * b.unit,
-        health: b.health,
         shield: b.shield,
         revives: b.revives,
         form: b.form,
@@ -458,6 +609,7 @@ export class Run {
       perkDraft: { pending: this.perkDraft.pending, rerollsUsed: this.perkDraft.rerollsUsed },
       pickups: this.pickups.active.map((e) => ({ id: e.def.id, remaining: e.remaining })),
       placementsGone: this.spawner.placementsGone(),
+      ...(this.floor ? { floor: this.floor.toSnapshot() } : {}),
       stats: this.getStats(),
     };
   }
@@ -477,7 +629,11 @@ export class Run {
     this.changeAreas((p) => p.resume(s.area, s.areaTimes));
     this.area = s.area;
     const world = AREA_WORLDS[s.area];
-    this.house = world.generate(this.config.seed);
+    // On a Floor the saved Room is rebuilt from the seed; otherwise the saved Area.
+    const fs = s.area === 'house' ? s.floor : undefined;
+    this.floor = fs ? new Floor(TRACER_FLOOR) : null;
+    if (this.floor && fs) this.floor.enter(fs.room);
+    this.house = this.floor ? this.roomLayout(this.floor.roomIndex) : world.generate(this.config.seed);
     this.debris.reset(world.cellSize ?? this.debris.hash.cellSize);
     this.hazards.clear();
     this.pickups.clearFloor();
@@ -500,8 +656,6 @@ export class Run {
     b.maxRadius = Math.max(b.radius, s.bunny.maxRealRadius / b.unit);
     b.form = s.bunny.form;
     b.heading = s.bunny.heading;
-    // Hits can leave fractions (Amass's guard); a living Bunny never resumes at 0.
-    b.health = s.bunny.health > 0 ? Math.min(s.bunny.health, b.maxHealth) : b.maxHealth;
     b.shield = Math.max(0, s.bunny.shield);
     b.revives = Math.max(0, s.bunny.revives);
     const bd = this.house.bounds;
@@ -512,14 +666,21 @@ export class Run {
 
     this.spawner.populate(this, new Set(s.placementsGone));
     // The Bunny's own spot stays clear: nothing respawns inside it.
-    for (const d of this.debris.query(b.x, b.z, b.radius + this.debris.maxSize, [])) {
-      if ((d.x - b.x) ** 2 + (d.z - b.z) ** 2 < (b.radius + d.size) ** 2) this.debris.remove(d);
+    this.clearAround(b);
+    if (this.floor && fs) {
+      // The Room goal keeps its progress against the target it was set with.
+      this.floor.goalTarget = Math.max(0, fs.goalTarget);
+      this.floor.goalProgress = Math.max(0, fs.goalProgress);
+      if (fs.doorOpen && !this.floor.isBossRoom) {
+        this.floor.doorOpen = true;
+        openExit(this.house);
+      }
     }
 
     this.areasDone = s.areasDone.map((a) => ({ ...a }));
     if (s.areaStart?.area === s.area) this.areaStart = { ...s.areaStart };
     else this.beginArea();
-    if (s.areaCleared && nextArea(this.area) !== null) {
+    if (s.areaCleared && (this.floor?.isBossRoom || (!this.floor && nextArea(this.area) !== null))) {
       this.changeAreas((p) => p.clear(this.area));
       openExit(this.house);
     }

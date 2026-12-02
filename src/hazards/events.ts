@@ -5,6 +5,13 @@ declare module '../core/events' {
   interface GameEvents {
     /** A Hazard small enough was absorbed (emitted before hazardRemoved). */
     hazardAbsorbed: { hazardId: number; defId: string; size: number; radius: number; boss: boolean };
+    /**
+     * A Dash hit a Hazard's weak point (src/hazards/health.ts): `damage` health taken (0 and
+     * `tooSmall` when the Bunny bounced off), `health` left of `maxHealth`.
+     */
+    hazardDamaged: { hazardId: number; defId: string; damage: number; tooSmall: boolean; health: number; maxHealth: number; boss: boolean };
+    /** A Hazard's health ran out: Broken (its scrap is on the floor; emitted before hazardRemoved). */
+    hazardBroken: { hazardId: number; defId: string; size: number; boss: boolean };
     /** A Hazard started telegraphing an attack (floor decal shown). */
     hazardTelegraph: { hazardId: number; defId: string; attack: string; duration: number };
     /** The Bunny lost volume to a Hazard; `pieces` Debris were scattered on the floor. */

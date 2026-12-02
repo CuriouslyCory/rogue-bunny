@@ -24,11 +24,11 @@ export interface DifficultyDef {
   graceSeconds: number;
   /** × attack wind-ups (telegraphs, warm-ups), turret cooldowns and boss summon intervals. */
   attackTiming: number;
-  /** Hearts added to the Character's max health (negative removes; at least 1 remains). */
+  /** Added to the Character's `maxHealth` stat, now hit resistance (negative: hits shed more; at least 1 remains). */
   maxHealth: number;
   /** × Pickup spawn rate (the pickupLuck stat). */
   pickupRate: number;
-  /** Hearts restored on reaching a new area. */
+  /** Hearts' worth of mass (× HIT.heartShare of the volume) restored on reaching a new area. */
   areaHeal: number;
   /** × Fluff earned by a Run. */
   fluff: number;
@@ -66,7 +66,7 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultyDef>> = {
   hardcore: {
     id: 'hardcore',
     name: 'Hardcore',
-    description: 'Relentless Hazards, one heart fewer, fewer Pickups, no heal between areas.',
+    description: 'Relentless Hazards, hits shed more, fewer Pickups, no heal between areas.',
     hazardSpeed: 1.4,
     hazardBudget: 1.6,
     spawnInterval: 0.6,

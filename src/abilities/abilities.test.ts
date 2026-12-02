@@ -5,7 +5,7 @@ import { AMASS, DECOY, DISCHARGE } from '../data/abilities';
 import { ROBOVAC_9000 } from '../data/hazards';
 import { createRun } from '../game/assembly';
 import type { Run } from '../game/run';
-import { aimTarget, hazardFloorFree } from '../hazards/common';
+import { aimTarget, bunnyHitShare, hazardFloorFree } from '../hazards/common';
 import type { RoboVac9000 } from '../hazards/robovac';
 import type { SprayBottle } from '../hazards/sprayBottle';
 import { maxSpeedFor } from '../systems/movement';
@@ -166,11 +166,11 @@ describe('Lint · Decoy', () => {
     expect(ended).toMatchObject([{ ability: 'decoy', reason: 'shot' }]);
   });
 
-  it('clogs a boss (hittable while clogged), at most once per 6 s', () => {
+  it('clogs a boss (its whole body a weak point while clogged), at most once per 6 s', () => {
     const { run, input, sys, events } = setup('lint');
     const b = run.bunny;
     b.setRadius(30);
-    const hits = collect(events, 'bossHit');
+    const hits = collect(events, 'hazardDamaged');
     const boss = run.hazards.spawn('robovac_9000', b.x + 300, b.z) as RoboVac9000;
     input.ability = true;
     run.update(1 / 60);
@@ -181,10 +181,20 @@ describe('Lint · Decoy', () => {
     run.update(1 / 60);
     expect(boss.state).toBe('stunned');
     expect(boss.stunCause).toBe('decoy');
-    // Ram it while it is clogged: one hit.
+    // Touching it while it is clogged does nothing; a Dash into it (anywhere: stunned) deals mass damage.
+    const r = b.radius;
     b.teleport(boss.x, boss.z + ROBOVAC_9000.contactRadius + b.radius - 4);
     run.update(1 / 60);
-    expect(hits).toHaveLength(1);
+    expect(hits).toHaveLength(0);
+    expect(b.radius).toBe(r);
+    b.teleport(boss.x, boss.z + ROBOVAC_9000.contactRadius + b.radius - 4);
+    b.dashTime = 0.2;
+    b.dashDirX = 0;
+    b.dashDirZ = -1; // towards the boss
+    b.dashCount++;
+    run.update(1 / 60);
+    expect(hits).toMatchObject([{ hazardId: boss.id, tooSmall: false }]);
+    expect(boss.health!.damage).toBeCloseTo(r ** 3);
     expect(sys.canStunBoss(boss)).toBe(false);
     run.time += 6;
     expect(sys.canStunBoss(boss)).toBe(true);
@@ -215,14 +225,18 @@ describe('Tumble · Amass', () => {
     expect(b.dashing).toBe(false);
     b.knockback(1, 0, 50);
     expect(b.impulseX).toBe(0);
-    const hp = b.health;
-    expect(b.damage(1, 'test')).toBe(true);
-    expect(b.health).toBeCloseTo(hp - (1 - AMASS.damageReduction));
+    const r = b.radius;
+    expect(b.damage(0.1, 'test')).toBe(true);
+    // 30 % less of the volume shed.
+    expect(b.radius ** 3).toBeCloseTo(r ** 3 * (1 - 0.1 * (1 - AMASS.damageReduction)));
+    // Smaller now, so a different top speed; drop the shed Debris so Amass can't pull it back in.
+    run.debris.clear();
+    const speed1 = maxSpeedFor(b) / AMASS.moveSpeedMul;
     step(run, 0.5);
     input.abilityHeld = false;
     run.update(1 / 60);
     expect(b.amassing).toBe(false);
-    expect(maxSpeedFor(b)).toBeCloseTo(speed0);
+    expect(maxSpeedFor(b)).toBeCloseTo(speed1);
     expect(b.stats.get('suctionMultiplier')).toBeCloseTo(suction0);
     const ctl = sys.controller as AmassAbility;
     expect(ctl.cooldownTotal).toBeCloseTo(AMASS.cooldownBase + AMASS.cooldownPerSecondHeld * ctl.held, 5);
@@ -288,7 +302,7 @@ describe('Tumble · Amass', () => {
     expect(b.radius).toBeGreaterThan(r0);
     expect(run.debris.count - debris0).toBeGreaterThan(0);
     expect(other.stunnedFor).toBeGreaterThan(AMASS.shockwaveStun - 0.05);
-    expect(b.health).toBe(b.maxHealth);
+    expect(b.alive).toBe(true);
   });
 
   it('pulls small non-boss Hazards, never bosses or Hazards over 1.25 r', () => {
@@ -310,11 +324,12 @@ describe('Tumble · Amass', () => {
     expect([boss.x, boss.z]).toEqual([bossX, bossZ]);
   });
 
-  it('a charging boss crashes into the core: stunned and hit at once with 2 more parts; inside 6 s it hits as usual', () => {
+  it('a charging boss crashes into the core: stunned with 2 more parts, Tumble unhurt; inside 6 s it hits as usual', () => {
     const { run, input, sys, events } = setup('tumble');
     const b = run.bunny;
     b.setRadius(30);
     const hits = collect(events, 'bossHit');
+    const damaged = collect(events, 'hazardDamaged');
     const crashes = collect(events, 'bossCrashedIntoAmass');
     amass(run, input);
     const boss = run.hazards.spawn('robovac_9000', b.x + ROBOVAC_9000.contactRadius + b.radius - 3, b.z) as RoboVac9000;
@@ -323,10 +338,13 @@ describe('Tumble · Amass', () => {
     run.update(1 / 60);
     expect(boss.stunCause).toBe('amass');
     expect(boss.hitBonus).toMatchObject({ pieces: AMASS.bossHitParts });
-    expect(hits).toHaveLength(1);
+    // The House's boss has health, not the Hit ledger: the crash only stuns it (no Dash, no damage).
+    expect(hits).toHaveLength(0);
+    expect(damaged).toHaveLength(0);
     expect(crashes).toHaveLength(1);
     expect(Math.hypot(b.x - bx, b.z - bz)).toBeLessThan(0.5);
-    expect(b.health).toBe(b.maxHealth);
+    const r = b.radius;
+    expect(r).toBe(30);
     // Again inside the 6 s limit (and past the post-hit grace): a normal hit, 30% lighter.
     step(run, 0.5);
     boss.hitGrace = 0;
@@ -334,10 +352,11 @@ describe('Tumble · Amass', () => {
     boss.state = 'charge';
     boss.x = b.x + ROBOVAC_9000.contactRadius * boss.scale + b.radius - 3;
     boss.z = b.z;
+    const share = bunnyHitShare(b, boss.size, ROBOVAC_9000.damage) * (1 - AMASS.damageReduction);
     run.update(1 / 60);
-    expect(hits).toHaveLength(1);
+    expect(crashes).toHaveLength(1);
     expect(sys.canStunBoss(boss)).toBe(false);
-    expect(b.health).toBeCloseTo(b.maxHealth - ROBOVAC_9000.damage * (1 - AMASS.damageReduction));
+    expect(b.radius ** 3).toBeCloseTo(r ** 3 * (1 - share));
   });
 
   it('a hunting boss that touches the core is not stunned', () => {

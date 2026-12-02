@@ -105,8 +105,10 @@ export abstract class BaseHazard implements Hazard {
     this.body.position.set(this.x + (t > 0 ? t * Math.sin(this.time * 53 + this.id) : 0), 0, this.z + (t > 0 ? t * Math.cos(this.time * 61 + this.id) : 0));
     this.body.rotation.y = this.yaw;
     this.body.rotation.z = this.stunned ? Math.sin(this.time * 30) * 0.08 : 0;
-    // Green ring: absorbable, or small enough for an Amass in progress to swallow on contact.
-    const absorbable = bunnyCanAbsorb(run, this.size) || (!this.def.boss && this.size <= run.bunny.amassSwallowSize);
+    // Green ring: absorbable (never a Hazard with health, bar a boss's outgrow path), or small
+    // enough for an Amass in progress to swallow on contact.
+    const hp = (this as Hazard).health;
+    const absorbable = ((!hp || hp.opts.absorbable) && bunnyCanAbsorb(run, this.size)) || (!this.def.boss && this.size <= run.bunny.amassSwallowSize);
     this.absorbMarker.visible = absorbable;
     if (absorbable) {
       const r = this.markerRadius();

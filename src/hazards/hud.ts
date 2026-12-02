@@ -19,8 +19,9 @@ import { RoboVac9000 } from './robovac';
 import { expansionNotch, TheExpansion } from './theExpansion';
 import './hud.css';
 
-/** Hits taken and hits that break it, for a boss with health (every area boss). */
+/** Hits taken and hits that break it, for a boss on the inherited Hit ledger (the Areas past the House). */
 function bossHealth(boss: Hazard | undefined): { hits: number; maxHits: number } | null {
+  if (boss?.health) return null;
   return boss instanceof RoboVac9000 || boss instanceof TheExpansion ? { hits: boss.hits, maxHits: boss.maxHits } : null;
 }
 
@@ -52,6 +53,16 @@ export function installHazardHud(game: Game): void {
   game.events.on('bossSwallowed', (e) => {
     if (e.fullness < e.threshold) announce('Gulp!', `Indigestion ${+e.fullness.toFixed(1)}/${e.threshold}`, 1.4);
   });
+  // A boss with Gone Rogue health (the House's Robo-Vac 9000): Dash hits on its weak point.
+  game.events.on('hazardDamaged', (e) => {
+    if (!e.boss) return;
+    if (e.tooSmall) {
+      announce('Too small!', 'Grow bigger before it hurts', 1.4);
+      return;
+    }
+    game.hud.flash('boss-health', 'hit');
+    if (e.health > 0) announce('Hit!', `${Math.ceil((e.health / e.maxHealth) * 100)}% health left`, 1.6);
+  });
   game.events.on('bossHit', (e) => {
     game.hud.flash('boss-health', 'hit');
     game.hud.flash('boss-tug', 'hit');
@@ -73,8 +84,10 @@ export function installHazardHud(game: Game): void {
 
   const name = h('div', { className: 'boss-health-name' });
   const pips = h('div', { className: 'boss-pips', role: 'img' });
+  const barFill = h('div', { className: 'boss-health-fill' });
+  const bar = h('div', { className: 'boss-health-bar', role: 'img' }, barFill);
   const absorb = h('div', { className: 'boss-health-absorb' });
-  const card = h('div', { className: 'boss-health' }, name, pips, absorb);
+  const card = h('div', { className: 'boss-health' }, name, pips, bar, absorb);
   card.hidden = true;
   let shownLeft = -1;
   game.hud.addWidget({
@@ -85,14 +98,25 @@ export function installHazardHud(game: Game): void {
       const run = g.run;
       const boss = currentBoss();
       const health = bossHealth(boss);
+      const hp = boss?.health;
       // The Expansion is never absorbed: its tug-of-war bar replaces this card.
-      card.hidden = !boss || !run || !health || boss instanceof TheExpansion;
-      if (card.hidden || !boss || !run || !health) return;
+      card.hidden = !boss || !run || (!health && !hp) || boss instanceof TheExpansion;
+      if (card.hidden || !boss || !run) return;
       if (name.textContent !== boss.def.name) name.textContent = boss.def.name;
-      const left = health.maxHits - health.hits;
-      if (left !== shownLeft || pips.children.length !== health.maxHits) {
-        renderPips(pips, left, health.maxHits);
-        shownLeft = left;
+      // Health pool (bar) or the inherited Hits (pips).
+      pips.hidden = !health;
+      bar.hidden = !hp;
+      if (hp) {
+        const pct = Math.ceil(hp.fraction * 100);
+        barFill.style.width = `${pct}%`;
+        bar.setAttribute('aria-label', `${pct}% health left`);
+      }
+      if (health) {
+        const left = health.maxHits - health.hits;
+        if (left !== shownLeft || pips.children.length !== health.maxHits) {
+          renderPips(pips, left, health.maxHits);
+          shownLeft = left;
+        }
       }
       const need = absorbRadiusFor(boss.size, run.bunny.stats.get('absorbRatio'));
       const can = run.bunny.radius >= need;

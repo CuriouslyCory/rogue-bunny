@@ -9,6 +9,10 @@
  * scales the budget, spawn interval and grace period. Its absolute margins (DIRECTOR.spawnMargin,
  * ringMin, despawnMin and the debug / boss fallbacks) are real cm, divided by the Area's unit (`run.unit`). A def with `spawnZones` is only
  * placed in those zones when the layout has one (the River Barge on the river).
+ *
+ * On a Floor (`run.floor`) each Room has its own spawn table and grace period (`FloorRoomDef.hazards`,
+ * src/data/floor.ts) in place of the Tier tables, entering a Room resets the director like a new
+ * Area, and the boss arrives `arrivalDelay` s after the Boss Room is entered (never in a Feeding Room).
  */
 import { lerp } from '../core/math';
 import type { Rng } from '../core/rng';
@@ -72,6 +76,15 @@ export function pickHazardType(
   return rng.weighted(ids, (id) => weights[id]!) ?? null;
 }
 
+/** pickHazardType for a Floor Room's own spawn table (src/data/floor.ts) instead of the Tier tables. */
+export function pickFromTable(table: TierSpawnTable, progress: number, alive: Readonly<Record<string, number>>, rng: Rng, exclude: readonly string[] = DIRECTOR_EXCLUDE, budgetScale = 1): string | null {
+  const total = Object.entries(alive).reduce((n, [id, c]) => (exclude.includes(id) ? n : n + c), 0);
+  const p = Math.min(1, Math.max(0, progress));
+  if (total >= Math.round(lerp(table.budget[0], table.budget[1], p) * budgetScale)) return null;
+  const ids = Object.keys(table.types).filter((id) => (alive[id] ?? 0) < table.types[id]!.max);
+  return rng.weighted(ids, (id) => table.types[id]!.weight) ?? null;
+}
+
 /**
  * Ring [inner, outer] (world units from the Bunny) just outside the view for a Hazard of `radius`;
  * `unit` is the Area's cm per world unit (the margins are real cm).
@@ -88,6 +101,8 @@ export class HazardDirector {
   private bossTimer = -1;
   bossId: number | null = null;
   private area: AreaId = 'house';
+  /** The Floor Room the director last set up for (-1: none, off a Floor). */
+  private room = -1;
 
   constructor(
     private readonly rng: Rng,
@@ -97,14 +112,17 @@ export class HazardDirector {
   }
 
   update(dt: number, run: Run, mgr: HazardManager): void {
-    if (run.area !== this.area) this.enterArea(run.area);
+    const room = run.floor?.roomIndex ?? -1;
+    if (run.area !== this.area || room !== this.room) this.enterArea(run.area, run);
     const b = run.bunny;
     const viewR = viewRadiusFor(b.radius, run.tier);
     this.despawn(dt, run, mgr, viewR);
 
     const boss = AREA_BOSSES[run.area];
+    // On a Floor the boss comes with the Boss Room; elsewhere at its arrival size.
+    const due = run.floor ? run.floor.isBossRoom : b.radius >= bossArrivalRadius(run.area, b.stats.get('absorbRatio'));
     // A resumed Run whose boss already fell keeps the Area clear of it.
-    if (!this.bossSpawned && !run.isAreaCleared(run.area) && b.radius >= bossArrivalRadius(run.area, b.stats.get('absorbRatio')) && hazardRegistry.has(boss.id)) {
+    if (!this.bossSpawned && !run.isAreaCleared(run.area) && due && hazardRegistry.has(boss.id)) {
       if (this.bossTimer < 0) this.bossTimer = boss.arrivalDelay;
       this.bossTimer -= dt;
       if (this.bossTimer <= 0) this.spawnBoss(run, mgr);
@@ -119,7 +137,9 @@ export class HazardDirector {
     this.spawnTimer = spawnInterval(run.tier, progress, run.area) * d.spawnInterval;
     const alive: Record<string, number> = {};
     for (const h of mgr.hazards) if (!h.dead) alive[h.def.id] = (alive[h.def.id] ?? 0) + 1;
-    const id = pickHazardType(run.tier, progress, alive, this.rng, DIRECTOR_EXCLUDE, run.area, d.hazardBudget);
+    const table = run.floor?.room.hazards;
+    if (table) this.spawnTimer = lerp(table.interval[0], table.interval[1], progress) * d.spawnInterval;
+    const id = table ? pickFromTable(table, progress, alive, this.rng, DIRECTOR_EXCLUDE, d.hazardBudget) : pickHazardType(run.tier, progress, alive, this.rng, DIRECTOR_EXCLUDE, run.area, d.hazardBudget);
     if (!id) return;
     const def = hazardRegistry.require(id);
     const fp = def.footprint;
@@ -128,10 +148,11 @@ export class HazardDirector {
     if (spot) mgr.spawn(id, spot.x, spot.z);
   }
 
-  /** New area: fresh grace period and the new area's boss still to come. */
-  private enterArea(area: AreaId): void {
+  /** New area (or Floor Room): fresh grace period and the new area's boss still to come. */
+  private enterArea(area: AreaId, run?: Run): void {
     this.area = area;
-    this.spawnTimer = AREA_DIRECTORS[area].graceSeconds * this.difficulty.graceSeconds;
+    this.room = run?.floor?.roomIndex ?? -1;
+    this.spawnTimer = (run?.floor?.room.graceSeconds ?? AREA_DIRECTORS[area].graceSeconds) * this.difficulty.graceSeconds;
     this.farTime.clear();
     this.bossSpawned = false;
     this.bossTimer = -1;
@@ -140,7 +161,7 @@ export class HazardDirector {
 
   /** Spawns the current area's boss now (also used by debug tools). */
   spawnBoss(run: Run, mgr: HazardManager): Hazard | null {
-    if (run.area !== this.area) this.enterArea(run.area);
+    if (run.area !== this.area || (run.floor?.roomIndex ?? -1) !== this.room) this.enterArea(run.area, run);
     const bossId = AREA_BOSSES[run.area].id;
     if (this.bossSpawned || !hazardRegistry.has(bossId)) return null;
     const fp = HazardManager.footprint(bossId);

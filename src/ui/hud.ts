@@ -22,7 +22,7 @@ import { getDebrisType } from '../data/debris';
 import { AREA_BOSSES, bossArrivalRadius } from '../data/hazards';
 import { getTier, MAX_TIER, tierProgress } from '../data/tiers';
 import { AREAS, pastNextArrival } from '../data/areas';
-import { EVERYTHING_TIER, formatAmount, lengthUnitFor } from '../data/units';
+import { EVERYTHING_TIER, formatAmount, formatLength, lengthUnitFor } from '../data/units';
 import { hazardRegistry } from '../hazards';
 import type { Game } from '../game/game';
 import { perkRegistry } from '../perks';
@@ -126,9 +126,6 @@ for (const [id, glyph] of [
   ['spiky_dash', '🦔'],
 ] as const)
   registerHudIcon('perk', id, { glyph });
-
-const HEART_SVG =
-  '<svg viewBox="0 0 32 29" aria-hidden="true"><path d="M16 28.5S1.5 19.6 1.5 9.6C1.5 4.9 5.2 1.5 9.4 1.5c2.8 0 5.2 1.5 6.6 3.8 1.4-2.3 3.8-3.8 6.6-3.8 4.2 0 7.9 3.4 7.9 8.1 0 10-14.5 18.9-14.5 18.9z"/></svg>';
 
 function chip(kind: 'pickup' | 'perk', id: string, name: string, fallbackColor?: string, defIcon?: string, description?: string): { el: HTMLElement; ring?: SVGCircleElement } {
   const registered = getHudIcon(kind, id);
@@ -470,49 +467,55 @@ export class Hud {
   }
 }
 
-function heartsWidget(hud: Hud, game: Game): void {
-  const el = h('div', { className: 'hearts' });
-  el.setAttribute('role', 'img');
-  let shown = -1;
-  let shownMax = -1;
-  const render = (health: number, max: number): void => {
-    if (el.children.length !== max) {
-      el.replaceChildren(
-        ...Array.from({ length: max }, () => {
-          const s = h('span', { className: 'heart' });
-          s.innerHTML = HEART_SVG;
-          return s;
-        }),
-      );
-    }
-    [...el.children].forEach((c, i) => c.classList.toggle('empty', i >= Math.ceil(health)));
-    el.setAttribute('aria-label', `Health ${Math.ceil(health)} of ${max}`);
-  };
-  game.events.on('bunnyDamaged', (e) => {
-    hud.flash('health', 'shake');
-    const lost = el.children[Math.ceil(e.health)] as HTMLElement | undefined;
-    lost?.classList.remove('lost');
-    void lost?.offsetWidth;
-    lost?.classList.add('lost');
+/**
+ * The Floor card (mass is health, so no hearts): which Room of the Floor the Bunny is in, the Room
+ * goal's progress and the Door's fit window, or in the Boss Room what opens the front door. Hidden
+ * for a Run off the Floor (a later Area). Slice 5 replaces it with the mass bar.
+ */
+function roomWidget(hud: Hud, game: Game): void {
+  const title = h('div', { className: 'room-card-title' });
+  const fill = h('div', { className: 'room-card-fill' });
+  const bar = h('div', { className: 'room-card-bar' }, fill);
+  const line = h('div', { className: 'room-card-line' });
+  const el = h('div', { className: 'hud-card room-card' }, title, bar, line);
+  el.setAttribute('role', 'status');
+  el.hidden = true;
+  game.events.on('bunnyDamaged', () => {
+    hud.flash('room', 'shake');
     const v = hud.el.querySelector('.hud-vignette');
     v?.classList.remove('hit');
     void (v as HTMLElement | null)?.offsetWidth;
     v?.classList.add('hit');
   });
-  game.events.on('bunnyHealed', () => hud.flash('health', 'heal'));
+  game.events.on('doorOpened', () => hud.flash('room'));
+  const set = (node: HTMLElement, text: string) => {
+    if (node.textContent !== text) node.textContent = text;
+  };
   hud.addWidget({
-    id: 'health',
+    id: 'room',
     el,
     update(g) {
-      const b = g.run?.bunny;
-      if (!b) return;
-      if (b.health !== shown || b.maxHealth !== shownMax) {
-        shown = b.health;
-        shownMax = b.maxHealth;
-        render(b.health, b.maxHealth);
+      const run = g.run;
+      const f = run?.floor;
+      el.hidden = !run || !f;
+      if (!run || !f) return;
+      const cm = (v: number) => formatLength(v, 'cm');
+      set(title, `Room ${f.roomIndex + 1}/${f.roomCount} · ${f.room.name}`);
+      el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
+      if (f.isBossRoom) {
+        bar.hidden = true;
+        const frontOpen = run.house.exit?.open === true;
+        el.classList.toggle('door-open', frontOpen);
+        set(line, frontOpen ? 'Front door open: roll out!' : 'Break or outgrow the boss');
+        return;
       }
-      el.classList.toggle('invulnerable', b.invulnerable > 0);
-      el.classList.toggle('low', b.health <= 1 && b.maxHealth > 1);
+      bar.hidden = false;
+      fill.style.width = `${Math.round(f.goalFraction * 100)}%`;
+      const w = f.window;
+      const size = run.bunny.realRadius;
+      const state = f.doorOpen ? 'open' : !f.goalMet ? `eat ${Math.round(f.goalFraction * 100)}%` : size < w.min ? 'too small' : 'opening';
+      set(line, `Door ${cm(w.min)}–${cm(w.max)} · ${state}`);
+      el.classList.toggle('door-open', f.doorOpen);
     },
   });
 }
@@ -827,7 +830,7 @@ function bossIntroCard(game: Game): void {
 
 export function addDefaultHudWidgets(hud: Hud, game: Game): void {
   hud.el.prepend(h('div', { className: 'hud-vignette' }));
-  heartsWidget(hud, game);
+  roomWidget(hud, game);
   tierWidget(hud, game);
   hud.slot('top-left').append(hud.slot('status'));
   pickupTimersWidget(hud);

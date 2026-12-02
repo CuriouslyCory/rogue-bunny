@@ -35,8 +35,8 @@ function characterCard(c: CharacterDef): HTMLElement {
     ability.icon,
     note(c.description),
     note(`Strengths: ${c.strengths.join(' · ')}. Weaknesses: ${c.weaknesses.join(' · ')}.`),
-    note(`Base stats (Casual, before Shop Upgrades): ${s.maxHealth} hearts · speed ×${s.speed} · acceleration ×${s.acceleration} · starting radius ${s.startRadius} cm · Dash cooldown ${s.dashCooldown} s · magnet reach ${s.magnetRadius} r · knockback resistance ${Math.round(s.knockbackResistance * 100)}% · suction ×${s.suctionMultiplier}.`),
-    note(`Permanent stat limits: speed ×${caps.speed?.max} · ${caps.maxHealth?.max} hearts · Dash cooldown at least ${caps.dashCooldown?.min} s · magnet ${caps.magnetRadius?.max} r · knockback resistance ${Math.round((caps.knockbackResistance?.max ?? 0) * 100)}% · suction at least ×${caps.suctionMultiplier?.min}.`),
+    note(`Base stats (Casual, before Shop Upgrades): toughness ${s.maxHealth} · speed ×${s.speed} · acceleration ×${s.acceleration} · starting radius ${s.startRadius} cm · Dash cooldown ${s.dashCooldown} s · magnet reach ${s.magnetRadius} r · knockback resistance ${Math.round(s.knockbackResistance * 100)}% · suction ×${s.suctionMultiplier}.`),
+    note(`Permanent stat limits: speed ×${caps.speed?.max} · toughness ${caps.maxHealth?.max} · Dash cooldown at least ${caps.dashCooldown?.min} s · magnet ${caps.magnetRadius?.max} r · knockback resistance ${Math.round((caps.knockbackResistance?.max ?? 0) * 100)}% · suction at least ×${caps.suctionMultiplier?.min}.`),
     abilityCard(c.ability, []),
     note(`Use ${ability.trigger === 'hold' ? 'hold' : 'tap'} E, right mouse button, or the touch Ability button. ${extra}`),
   );

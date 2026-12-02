@@ -47,7 +47,7 @@ function record(run: Run, seconds: number, midway?: () => void): string[] {
   const log: string[] = [];
   run.events.on('hazardSpawned', (e) => log.push(`${run.time.toFixed(2)} hazard ${e.defId}`));
   run.events.on('pickupSpawned', (e) => log.push(`${run.time.toFixed(2)} pickup ${e.defId}`));
-  run.bunny.health = 999;
+  run.bunny.lethalRealRadius = 0;
   run.input = { sample: () => ({ moveX: Math.sin(run.time), moveZ: Math.cos(run.time * 0.7), dash: false }) };
   step(run, seconds / 2);
   midway?.();
@@ -75,7 +75,7 @@ describe('Run assembly', () => {
       events.on('hazardSpawned', () => hazards++);
       events.on('pickupSpawned', () => pickups++);
       const run = createRun(events, { seed: 'node', characterId: 'zap', perks: ['regrowth'] });
-      run.bunny.health = 999;
+      run.bunny.lethalRealRadius = 0;
       for (let i = 0; i < 60 * 30; i++) run.update(1 / 60);
       console.log(JSON.stringify({ hazards, pickups, director: !!getHazardDirector(run) }));
     `;
@@ -91,6 +91,7 @@ describe('Run assembly', () => {
     const run = createRun(events, config({ seed: 'assembly-spiky', perks: ['spiky_dash'] }));
     moveToOpenFloor(run);
     const b = run.bunny;
+    const r0 = b.radius;
     const roomba = run.hazards.spawn('roomba', b.x + b.radius + 6, b.z)!;
     expect(roomba.size).toBeGreaterThan(b.radius * b.stats.get('absorbRatio')); // contact, not absorb
     const stunned: number[] = [];
@@ -102,7 +103,7 @@ describe('Run assembly', () => {
     step(run, 0.5, () => stunned.length > 0);
     expect(stunned).toEqual([roomba.id]);
     expect(damaged).toBe(0);
-    expect(b.health).toBe(b.maxHealth);
+    expect(b.radius).toBeGreaterThanOrEqual(r0); // no hit shed any volume
     expect(roomba.stunnedFor).toBeGreaterThan(PERK_EFFECTS.spikyStun - 0.1);
 
     // Out of reach so the Hazard is free to move once the stun wears off.
@@ -148,7 +149,7 @@ describe('Run assembly', () => {
     const run = createRun(events, config({ seed: 'assembly-hazards' }));
     const spawned: number[] = [];
     events.on('hazardSpawned', () => spawned.push(run.time));
-    run.bunny.health = 999;
+    run.bunny.lethalRealRadius = 0;
     step(run, 40);
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned[0]).toBeGreaterThanOrEqual(DIRECTOR.graceSeconds * run.difficulty.graceSeconds);
@@ -202,12 +203,12 @@ describe('Run assembly', () => {
     expect(run.bunny.stats.modifiers().some((m) => m.source === 'upgrade:fast_feet')).toBe(true);
     expect(run.perkStacks('aerodynamic')).toBe(1);
     expect(run.difficulty).toBe(getDifficulty('hardcore'));
-    expect(run.bunny.maxHealth).toBe(base.bunny.maxHealth - 1);
+    expect(run.bunny.stats.get('maxHealth')).toBe(base.bunny.stats.get('maxHealth') - 1);
     expect(run.area).toBe('neighborhood');
 
     const spawned: string[] = [];
     run.events.on('hazardSpawned', (e) => spawned.push(e.defId));
-    run.bunny.health = 999;
+    run.bunny.lethalRealRadius = 0;
     step(run, 40);
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned).not.toContain('roomba');

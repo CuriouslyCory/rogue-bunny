@@ -10,7 +10,7 @@ import { TUNING } from '../data/tuning';
 import { Run } from '../game/run';
 import { stepBunnyMovement } from '../systems/movement';
 import { NO_INPUT } from '../core/input';
-import { absorbRadiusFor, hazardFloorFree, suctionFalloff, suctionReachFor, suctionSpeed } from './common';
+import { absorbRadiusFor, bunnyHitShare, hazardFloorFree, suctionFalloff, suctionReachFor, suctionSpeed, yawOf } from './common';
 import { areaQuiet, hazardBudget, pickHazardType, spawnInterval, spawnRing, spawnWeights } from './director';
 import { puddleScale } from './mop';
 import { planShed } from './shed';
@@ -26,6 +26,18 @@ const makeRun = (seed = 'hazards') => {
   const events = new EventBus();
   const run = new Run(events, { seed, characterId: 'lint' });
   return { events, run };
+};
+
+/** A House Run moved to the Floor's Boss Room (the whole House, where the Robo-Vac 9000 lives). */
+const makeBossRoomRun = (seed = 'hazards') => {
+  const made = makeRun(seed);
+  made.run.enterRoom(made.run.floor!.roomCount - 1);
+  return made;
+};
+
+/** Turns a Hazard to face the Bunny, so its contact lands off any weak point (front bumper). */
+const faceBunny = (run: Run, h: { x: number; z: number }) => {
+  (h as { yaw?: number }).yaw = yawOf(run.bunny.x - h.x, run.bunny.z - h.z);
 };
 
 /** Moves the Bunny to an open floor spot (not under furniture) so Hazards can reach it. */
@@ -81,21 +93,28 @@ describe('damage and i-frames', () => {
   it('blocks damage during invulnerability, then allows it again', () => {
     const { run, events } = makeRun();
     const b = run.bunny;
+    b.setRadius(10);
     const hits: number[] = [];
-    events.on('bunnyDamaged', (e) => hits.push(e.health));
-    expect(b.damage(1, 'test')).toBe(true);
-    expect(b.damage(1, 'test')).toBe(false);
+    events.on('bunnyDamaged', (e) => hits.push(e.radius));
+    expect(b.damage(0.1, 'test')).toBe(true);
+    expect(b.damage(0.1, 'test')).toBe(false);
     for (let t = 0; t < TUNING.invulnerability + 0.05; t += 1 / 60) stepBunnyMovement(b, NO_INPUT, 1 / 60);
-    expect(b.damage(1, 'test')).toBe(true);
-    expect(hits).toEqual([b.maxHealth - 1, b.maxHealth - 2]);
+    expect(b.damage(0.1, 'test')).toBe(true);
+    // Mass is health: each landed hit sheds 10 % of the volume.
+    expect(hits).toHaveLength(2);
+    expect(hits[0]).toBeCloseTo(10 * Math.cbrt(0.9));
+    expect(hits[1]).toBeCloseTo(10 * Math.cbrt(0.81));
+    expect(b.radius).toBeCloseTo(hits[1]!);
   });
 
-  it('ends the Run as died at zero health', () => {
+  it('ends the Run as died when a hit would leave the Bunny below the lethal radius', () => {
     const { run, events } = makeRun();
     let died = '';
     events.on('bunnyDied', (e) => (died = e.source));
-    run.bunny.health = 1;
-    run.bunny.damage(1, 'roomba');
+    run.bunny.setRadius(run.bunny.lethalRealRadius / run.bunny.unit + 0.01);
+    expect(run.bunny.wouldDie(0.1)).toBe(true);
+    run.bunny.damage(0.1, 'roomba');
+    expect(run.bunny.alive).toBe(false);
     expect(died).toBe('roomba');
     expect(run.ended).toBe(true);
     expect(run.endReason).toBe('died');
@@ -103,55 +122,86 @@ describe('damage and i-frames', () => {
 });
 
 describe('absorbing Hazards', () => {
-  it('damages a small Bunny and is absorbed by a big one', () => {
+  it('damages a small Bunny; a Roomba (Hazard health) is never absorbed by size, an inherited Hazard is', () => {
     const { run, events } = makeRun();
     moveToOpenFloor(run);
     const b = run.bunny;
     b.setRadius(10);
     const h = run.hazards.spawn('roomba', b.x + b.radius + ROOMBA.size - 1, b.z);
+    faceBunny(run, h);
+    const share = bunnyHitShare(b, ROOMBA.size, ROOMBA.damage);
     run.update(1 / 60);
-    expect(b.health).toBe(b.maxHealth - 1);
+    // Mass is health: the hit sheds the Roomba's hit share of the Bunny's volume.
+    expect(b.radius).toBeCloseTo(10 * Math.cbrt(1 - share));
     expect(h.dead).toBeFalsy();
 
     const absorbed: string[] = [];
     events.on('hazardAbsorbed', (e) => absorbed.push(e.defId));
     b.setRadius(absorbRadiusFor(ROOMBA.size, b.stats.get('absorbRatio')) + 0.5);
-    const r0 = b.radius;
     h.x = b.x + b.radius;
     h.z = b.z;
     run.update(1 / 60);
-    expect(absorbed).toEqual(['roomba']);
-    expect(run.hazards.count('roomba')).toBe(0);
-    expect(run.hazardsAbsorbed).toBe(1);
-    expect(b.radius).toBeGreaterThan(r0 * 1.05);
+    expect(absorbed).toEqual([]);
+    expect(run.hazards.count('roomba')).toBe(1);
+
+
+    // A Hazard without health keeps the inherited rule: a big enough Bunny absorbs it.
+    const fresh = makeRun();
+    moveToOpenFloor(fresh.run);
+    const b2 = fresh.run.bunny;
+    const absorbed2: string[] = [];
+    fresh.events.on('hazardAbsorbed', (e) => absorbed2.push(e.defId));
+    const bottle = fresh.run.hazards.spawn('spray_bottle', b2.x + 300, b2.z);
+    expect(bottle.health).toBeUndefined();
+    b2.setRadius(absorbRadiusFor(bottle.size, b2.stats.get('absorbRatio')) + 0.5);
+    const r0 = b2.radius;
+    bottle.x = b2.x + b2.radius;
+    bottle.z = b2.z;
+    fresh.run.update(1 / 60);
+    expect(absorbed2).toEqual(['spray_bottle']);
+    expect(fresh.run.hazards.count('spray_bottle')).toBe(0);
+    expect(fresh.run.hazardsAbsorbed).toBe(1);
+    expect(b2.radius).toBeGreaterThan(r0);
   });
 
-  it('breaks the Robo-Vac 9000 on its third hit (never shrinking it), and the Bunny absorbs it', () => {
-    const { run, events } = makeRun();
+  it('the Robo-Vac 9000 takes one Dash per stun-cut hit (never shrinking), and Breaks open the front door', () => {
+    const { run, events } = makeBossRoomRun();
     moveToOpenFloor(run);
     const b = run.bunny;
-    b.setRadius(40);
+    b.setRadius(ROBOVAC_9000.size);
     const boss = run.hazards.spawn('robovac_9000', b.x + 200, b.z) as RoboVac9000;
-    expect(boss.maxHits).toBe(AREA_BOSSES.house.hits);
-    const hits: string[] = [];
+    expect(boss.health?.toughness).toBe(3);
+    const damage: number[] = [];
     const order: string[] = [];
-    events.on('bossHit', (e) => hits.push(`${e.hits}/${e.maxHits}`));
+    events.on('hazardDamaged', (e) => damage.push(e.damage));
     events.on('hazardAbsorbed', (e) => order.push(`absorbed:${e.defId}`));
+    events.on('hazardBroken', (e) => order.push(`broken:${e.defId}`));
     events.on('bossDefeated', () => order.push('bossDefeated'));
     events.on('exitOpened', () => order.push('exitOpened'));
+    const r0 = b.radius;
     for (let i = 1; i <= 3; i++) {
       run.hazards.status.stun(boss, 2, 'wall');
-      boss.onContact(run);
-      // One hit per stun.
-      boss.onContact(run);
-      expect(boss.hits).toBe(i);
+      expect(boss.hittable).toBe(true);
+      boss.x = b.x + b.radius + ROBOVAC_9000.contactRadius - 2;
+      boss.z = b.z;
+      b.dashTime = TUNING.dashDuration;
+      b.dashCount++;
+      run.hazards.update(1 / 60, run);
+      // The same Dash never hits twice.
+      boss.x = b.x + b.radius + ROBOVAC_9000.contactRadius - 2;
+      boss.z = b.z;
+      b.dashTime = TUNING.dashDuration;
+      run.hazards.update(1 / 60, run);
+      expect(damage).toHaveLength(i);
       expect(boss.size).toBe(ROBOVAC_9000.size);
+      // A landed Dash cuts the stun short (one Hit per stun, as before).
+      if (i < 3) expect(boss.hittable).toBe(false);
     }
-    expect(hits).toEqual(['1/3', '2/3', '3/3']);
+    for (const d of damage) expect(d).toBeCloseTo(r0 ** 3);
     expect(boss.dead).toBe(true);
-    expect(order).toEqual(['absorbed:robovac_9000', 'bossDefeated', 'exitOpened']);
+    expect(order).toEqual(['broken:robovac_9000', 'bossDefeated', 'exitOpened']);
     expect(run.isAreaCleared('house')).toBe(true);
-    expect(b.radius).toBeGreaterThan(40);
+    expect(b.radius).toBe(r0);
   });
 
   it('slows a boss against a Bunny below its pace Tier, and lands no contact damage right after a hit', () => {
@@ -160,28 +210,35 @@ describe('absorbing Hazards', () => {
     expect(bossPace('robovac_9000', getTier(5).minRadius * 0.8)).toBeCloseTo(0.8);
     expect(bossPace('roomba', 1)).toBe(1);
 
-    const { run } = makeRun();
+    const { run } = makeBossRoomRun();
     moveToOpenFloor(run);
     const b = run.bunny;
     b.setRadius(36);
     const boss = run.hazards.spawn('robovac_9000', b.x + 200, b.z) as RoboVac9000;
     boss.abilityStun(run, 2, 'amass');
     expect(boss.hittable).toBe(true);
-    boss.onContact(run);
+    // A Dash into the stunned boss lands a hit and cuts the stun short.
+    boss.x = b.x + b.radius + ROBOVAC_9000.contactRadius - 2;
+    boss.z = b.z;
+    b.dashTime = TUNING.dashDuration;
+    b.dashCount++;
+    run.hazards.update(1 / 60, run);
+    expect(boss.health!.damage).toBeGreaterThan(0);
     expect(boss.hittable).toBe(false);
     // Recovered, but still inside the grace: touching it does nothing.
     run.hazards.status.clear(boss);
     boss.state = 'hunt';
+    b.dashTime = 0;
     b.invulnerable = 0;
-    const hp = b.health;
+    const r0 = b.radius;
     boss.onContact(run);
-    expect(b.health).toBe(hp);
+    expect(b.radius).toBe(r0);
     boss.hitGrace = 0;
     boss.onContact(run);
-    expect(b.health).toBe(hp - 1);
+    expect(b.radius).toBeLessThan(r0);
   });
 
-  it('brings the boss in short of its absorb radius, and goes quiet near the next boss', () => {
+  it('brings the boss in short of its absorb radius (on the Floor: with the Boss Room), and goes quiet near the next boss', () => {
     const { run, events } = makeRun();
     installGameplay(run);
     moveToOpenFloor(run);
@@ -195,14 +252,20 @@ describe('absorbing Hazards', () => {
       if (!nextArea(a) || !Number.isFinite(AREA_BOSSES[a].size)) continue;
       expect(quietRadius(a, ratio), a).toBeGreaterThan(bossAbsorbRadius(a, ratio) * AREAS[a].unit * 1.2);
     }
+    // On the Floor the boss never comes to a Feeding Room, whatever the Bunny's size...
+    run.bunny.lethalRealRadius = 0;
     let spawned = -1;
     events.on('bossSpawned', () => (spawned = run.time));
-    b.setRadius(arrival * 0.97);
+    b.setRadius(arrival * 1.01);
     for (let i = 0; i < 60 * 6; i++) run.update(1 / 60);
     expect(spawned).toBe(-1);
-    b.setRadius(arrival * 1.01);
+    // ...but arrives `arrivalDelay` s after the Boss Room is entered.
+    run.enterRoom(run.floor!.roomCount - 1);
+    moveToOpenFloor(run);
+    const entered = run.time;
     for (let i = 0; i < 60 * (AREA_BOSSES.house.arrivalDelay + 1) && spawned < 0; i++) run.update(1 / 60);
     expect(spawned).toBeGreaterThan(0);
+    expect(spawned - entered).toBeCloseTo(AREA_BOSSES.house.arrivalDelay, 0);
 
     // Close to the Street Sweeper's arrival size: no more Debris tops up and no Hazards spawn.
     expect(areaQuiet(run)).toBe(false);
@@ -223,8 +286,8 @@ describe('absorbing Hazards', () => {
     expect(run.debris.count).toBeLessThanOrEqual(debris);
   });
 
-  it('opens the front door when the Robo-Vac 9000 is absorbed, and the Run continues outside', () => {
-    const { run, events } = makeRun();
+  it('opens the front door when the Robo-Vac 9000 is absorbed, and rolling through it wins the Run', () => {
+    const { run, events } = makeBossRoomRun();
     moveToOpenFloor(run);
     const b = run.bunny;
     const order: string[] = [];
@@ -232,6 +295,7 @@ describe('absorbing Hazards', () => {
     events.on('exitOpened', () => order.push('exitOpened'));
     events.on('areaEntered', (e) => order.push(`areaEntered:${e.area}`));
     events.on('runEnded', (e) => order.push(`runEnded:${e.reason}`));
+    // Its health is `absorbable`: a Bunny at its absorb size still outgrows it.
     b.setRadius(absorbRadiusFor(ROBOVAC_9000.size, b.stats.get('absorbRatio')) + 1);
     run.hazards.spawn('robovac_9000', b.x + b.radius, b.z);
     run.update(1 / 60);
@@ -240,17 +304,15 @@ describe('absorbing Hazards', () => {
     expect(run.isAreaCleared('house')).toBe(true);
     expect(run.house.obstacles.some((o) => o.id === run.house.exit!.obstacleId)).toBe(false);
 
-    // Rolling into the open doorway leaves the house.
+    // Rolling into the open front door ends the Run as a victory (the House is the whole first build).
     const exit = run.house.exit!.rect;
     b.teleport((exit.minX + exit.maxX) / 2 - run.house.exit!.dir.x * b.radius * 0.4, (exit.minZ + exit.maxZ) / 2);
     run.update(1 / 60);
-    expect(order).toEqual(['bossDefeated', 'exitOpened', 'areaEntered:neighborhood']);
-    expect(run.area).toBe('neighborhood');
-    expect(run.house.area).toBe('neighborhood');
-    expect(run.hazards.hazards).toHaveLength(0);
-    expect(run.debris.count).toBeGreaterThan(500);
+    expect(order).toEqual(['bossDefeated', 'exitOpened', 'runEnded:victory']);
+    expect(run.ended).toBe(true);
+    expect(run.endReason).toBe('victory');
+    expect(run.area).toBe('house');
   });
-
 
   it('makes every Hazard absorbable by the end of the Tier ladder (except the boss at full size)', () => {
     const top = TIERS[TIERS.length - 1]!.minRadius;
@@ -330,8 +392,9 @@ describe('roguelike hooks', () => {
     run.hazards.update(1 / 60, run);
     expect([h.x, h.z]).toEqual([x0, z0]);
     h.x = b.x + b.radius + ROOMBA.size - 1;
+    faceBunny(run, h);
     run.hazards.update(1 / 60, run);
-    expect(b.health).toBe(b.maxHealth);
+    expect(b.radius).toBe(5);
   });
 
   it('backs off after a hit instead of pinning the Bunny (no repeat hit when i-frames end)', () => {
@@ -342,8 +405,10 @@ describe('roguelike hooks', () => {
       b.setRadius(8);
       const h = run.hazards.spawn(id, b.x + b.radius + 10, b.z);
       h.x = b.x + b.radius + h.size - 2;
+      faceBunny(run, h);
       run.hazards.update(1 / 60, run);
-      expect(b.health).toBe(b.maxHealth - 1);
+      const hit = b.radius;
+      expect(hit, id).toBeLessThan(8);
       const d0 = Math.hypot(h.x - b.x, h.z - b.z);
       // Hold the Bunny in place (as if against a wall) until the i-frames run out.
       const [bx, bz] = [b.x, b.z];
@@ -354,20 +419,21 @@ describe('roguelike hooks', () => {
         run.hazards.update(1 / 60, run);
       }
       expect(b.invulnerable).toBe(0);
-      expect(b.health).toBe(b.maxHealth - 1);
+      expect(b.radius, id).toBe(hit);
       expect(Math.hypot(h.x - b.x, h.z - b.z)).toBeGreaterThan(d0);
     }
   });
 
-  it('the Upright Vacuum cuts out after a hit and deals 1 damage', () => {
+  it('the Upright Vacuum cuts out after a hit, which sheds its hit share (weight 1)', () => {
     const { run } = makeRun('vacuum-hit');
     moveToOpenFloor(run);
     const b = run.bunny;
     b.setRadius(10);
     const h = run.hazards.spawn('upright_vacuum', b.x + b.radius + UPRIGHT_VACUUM.size - 2, b.z) as UprightVacuum;
     h.state = 'on';
+    const share = bunnyHitShare(b, h.size, UPRIGHT_VACUUM.damage);
     run.hazards.update(1 / 60, run);
-    expect(b.health).toBe(b.maxHealth - UPRIGHT_VACUUM.damage);
+    expect(b.radius).toBeCloseTo(10 * Math.cbrt(1 - share));
     expect(UPRIGHT_VACUUM.damage).toBe(1);
     expect(h.state).toBe('off');
   });
@@ -401,28 +467,34 @@ describe('roguelike hooks', () => {
     events.on('bunnyShed', () => shed++);
     run.hazards.spawn('lint_roller', b.x + b.radius + 5, b.z);
     run.hazards.update(1 / 60, run);
-    expect(b.health).toBe(b.maxHealth);
+    expect(b.radius).toBe(4);
     expect(b.rooted).toBe(0);
     expect(shed).toBe(0);
   });
 });
 
 describe('director in a headless Run', () => {
-  it('spawns Hazards after the grace period and brings the boss at Tier 5', () => {
+  it('spawns the Room\'s Hazards after its grace period and brings the boss only in the Boss Room', () => {
     const { run, events } = makeRun('director');
     installGameplay(run);
-    let spawned = 0;
+    const spawned: string[] = [];
     let boss = 0;
-    events.on('hazardSpawned', () => spawned++);
+    events.on('hazardSpawned', (e) => spawned.push(e.defId));
     events.on('bossSpawned', () => boss++);
     for (let i = 0; i < 60 * 40 && !run.ended; i++) run.update(1 / 60);
-    expect(spawned).toBeGreaterThan(0);
+    expect(spawned.length).toBeGreaterThan(0);
+    // Room A's own spawn table (Roombas only), not the House's Tier tables.
+    expect(new Set(spawned)).toEqual(new Set(Object.keys(run.floor!.room.hazards.types)));
     expect(boss).toBe(0);
 
-    run.bunny.health = 999;
+    // Growing to the boss's Tier in a Feeding Room does not bring it; the Boss Room does.
+    run.bunny.lethalRealRadius = 0;
     run.bunny.setRadius(getTier(5).minRadius * 1.02);
     for (let i = 0; i < 60 * (AREA_BOSSES.house.arrivalDelay + 1) && !run.ended; i++) run.update(1 / 60);
     expect(run.tier).toBe(5);
+    expect(boss).toBe(0);
+    run.enterRoom(run.floor!.roomCount - 1);
+    for (let i = 0; i < 60 * (AREA_BOSSES.house.arrivalDelay + 1) && !run.ended; i++) run.update(1 / 60);
     expect(boss).toBe(1);
     expect(run.hazards.count('robovac_9000')).toBe(1);
   });

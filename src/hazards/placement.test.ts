@@ -284,26 +284,41 @@ describe('Hazard placement knowledge', () => {
     it(`director spawns, the ${area} boss arrival and its summons all land on spots clear for their footprints`, () => {
       const { run } = makeRun(area, `director-${area}`);
       const placements = trackPlacements(run);
-      run.bunny.health = 999;
+      run.bunny.lethalRealRadius = 0;
       run.bunny.invulnerable = 1e9;
       const { firstTier, tiers } = AREA_DIRECTORS[area];
       const step = (seconds: number) => {
         for (let i = 0; i < 60 * seconds && !run.ended; i++) run.update(1 / 60);
       };
-      for (let t = firstTier; t < firstTier + tiers.length; t++) {
-        run.bunny.setRadius((getTier(t).minRadius * 1.05) / run.unit);
-        step(25);
+      const floor = run.floor;
+      if (floor) {
+        // The House plays as a Floor: each Feeding Room (at its Door's minimum size) spawns from its
+        // own table, then the boss comes with the Boss Room.
+        for (let i = 0; i < floor.roomCount - 1; i++) {
+          if (i > 0) run.enterRoom(i);
+          run.bunny.setRadius(floor.room.door.min / run.unit);
+          step(floor.room.graceSeconds + 25);
+        }
+        run.enterRoom(floor.roomCount - 1);
+        run.bunny.setRadius(floor.def.rooms[floor.roomCount - 2]!.door.max / run.unit);
+      } else {
+        for (let t = firstTier; t < firstTier + tiers.length; t++) {
+          run.bunny.setRadius((getTier(t).minRadius * 1.05) / run.unit);
+          step(25);
+        }
+        // The boss arrives by size (some past the last spawn table's Tier).
+        run.bunny.setRadius(Math.max(run.bunny.radius, bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02));
       }
-      // The boss arrives by size (some past the last spawn table's Tier).
-      run.bunny.setRadius(Math.max(run.bunny.radius, bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02));
-      step(AREA_BOSSES[area].arrivalDelay + 20);
+      // The Boss Room's boss charges between summons, so give it longer to summon its minis.
+      step(AREA_BOSSES[area].arrivalDelay + (floor ? 40 : 20));
       expect(placements.filter((p) => !p.clear)).toEqual([]);
       const ids = new Set(placements.map((p) => p.id));
       expect(ids.has(AREA_BOSSES[area].id), `${area} boss`).toBe(true);
       // Bosses with a summon (the Ice Sheet calves icebergs instead).
       const mini = BOSSES[AREA_BOSSES[area].id]?.miniId;
       if (mini) expect(ids.has(mini), `${area} minis`).toBe(true);
-      expect(ids.size).toBeGreaterThan(3);
+      // The Floor's Rooms only spawn Roombas (plus the boss and its minis).
+      expect(ids.size).toBeGreaterThan(floor ? 2 : 3);
     });
   }
 });

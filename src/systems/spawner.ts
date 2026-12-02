@@ -14,7 +14,7 @@ import type { Debris, DebrisField } from '../entities/debris';
 import { BASE_BUNNY_STATS } from '../entities/stats';
 import type { Run } from '../game/run';
 import { SYSTEM_ORDER, type System } from '../game/system';
-import { AREAS, areaDebrisTier, type AreaTuning } from '../data/areas';
+import { AREAS, type AreaTuning } from '../data/areas';
 import { areaQuietFor } from '../data/hazards';
 import { roomAt } from '../world/house';
 import type { HouseLayout, RoomType } from '../world/types';
@@ -128,14 +128,16 @@ export class DebrisSpawner implements System {
     });
 
     // Start cluster: dense small Debris around the spawn (under the couch in the house).
+    // A Floor Room swaps in its own Tier band and densities (`run.debrisProfile`).
     const r0 = run.bunny.radius;
     const area = AREAS[run.area];
-    const [tierLo, tierHi] = area.tiers;
-    const minStart = run.area === 'house' ? 0 : r0 * TUNING.spawner.meaningfulRatio;
+    const profile = run.debrisProfile;
+    const [tierLo, tierHi] = profile.tiers;
+    const minStart = run.area === 'house' && !run.floor?.roomIndex ? 0 : r0 * TUNING.spawner.meaningfulRatio;
     const startTypes = types.filter((t) => t.tiers[0] <= tierLo && t.size <= r0 * 1.6 && t.size >= minStart);
-    for (let n = 0, tries = 0; n < area.startCluster && tries < area.startCluster * 6; tries++) {
+    for (let n = 0, tries = 0; n < profile.startCluster && tries < profile.startCluster * 6; tries++) {
       const a = rng.range(0, Math.PI * 2);
-      const d = Math.sqrt(rng.next()) * area.startClusterRadius + r0 * 1.5;
+      const d = Math.sqrt(rng.next()) * profile.startClusterRadius + r0 * 1.5;
       const x = house.spawn.x + Math.cos(a) * d;
       const z = house.spawn.z + Math.sin(a) * d;
       const room = roomAt(house, x, z);
@@ -148,7 +150,7 @@ export class DebrisSpawner implements System {
 
     // Scatter: Tier band grows with distance from the spawn point.
     const maxDist = len2(house.bounds.maxX - house.bounds.minX, house.bounds.maxZ - house.bounds.minZ);
-    for (let n = 0, tries = 0; n < area.initialScatter && tries < area.initialScatter * 4; tries++) {
+    for (let n = 0, tries = 0; n < profile.initialScatter && tries < profile.initialScatter * 4; tries++) {
       const x = rng.range(house.bounds.minX, house.bounds.maxX);
       const z = rng.range(house.bounds.minZ, house.bounds.maxZ);
       const room = roomAt(house, x, z);
@@ -188,7 +190,8 @@ export class DebrisSpawner implements System {
     const s = TUNING.spawner;
     const r = bunny.radius;
     const ratio = bunny.stats.get('absorbRatio');
-    const tier = areaDebrisTier(run.area, tierForRadius(bunny.realRadius).index);
+    const [lo, hi] = run.debrisProfile.tiers;
+    const tier = Math.min(hi, Math.max(lo, tierForRadius(bunny.realRadius).index));
     const viewR = viewRadiusFor(r, run.tier);
     const outer = viewR * s.spawnOuter;
     const inner = viewR * s.spawnInner;

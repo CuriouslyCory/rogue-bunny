@@ -254,6 +254,10 @@ export class Game {
       this.applyAtmosphere();
       this.rig.snap(run.bunny.x, run.bunny.z, run.bunny.radius, run.tier);
     });
+    this.events.on('roomEntered', () => {
+      const run = this.run;
+      if (run) this.rig.snap(run.bunny.x, run.bunny.z, run.bunny.radius, run.tier);
+    });
     this.loop = new FixedLoop({ update: (dt) => this.update(dt), render: (a, fdt) => this.render(a, fdt) });
   }
 

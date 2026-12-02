@@ -11,6 +11,7 @@ import type { Run } from '../game/run';
 import type { AreaId } from '../world/types';
 import { isFloorFree } from '../systems/spawner';
 import { growthFactorAt } from '../systems/absorb';
+import { AREAS } from '../data/areas';
 
 export const SHED_PIECES = 10;
 
@@ -69,8 +70,19 @@ export function scatterDebris(run: Run, rng: Rng, x: number, z: number, count: n
   return scatterDebrisPieces(run, rng, x, z, count, size, inner, outer, type).length;
 }
 
-/** scatterDebris, returning the Debris that landed (Recharge Snack tags Discharge scrap). */
-export function scatterDebrisPieces(run: Run, rng: Rng, x: number, z: number, count: number, size: number, inner: number, outer: number, type = pickShedType(run.debris.types, size, run.tier, run.area)): Debris[] {
+/** scatterDebris, returning the Debris that landed (Recharge Snack tags Discharge scrap); `anySize`: absorbable at any size (a Broken Hazard's scrap). */
+export function scatterDebrisPieces(
+  run: Run,
+  rng: Rng,
+  x: number,
+  z: number,
+  count: number,
+  size: number,
+  inner: number,
+  outer: number,
+  type = pickShedType(run.debris.types, size, run.tier, run.area),
+  anySize = false,
+): Debris[] {
   const placed: Debris[] = [];
   if (!type || count <= 0 || size <= 0) return placed;
   const index = run.debris.types.indexOf(type);
@@ -81,10 +93,31 @@ export function scatterDebrisPieces(run: Run, rng: Rng, x: number, z: number, co
     const pz = z + Math.sin(a) * d;
     const s = size * rng.range(0.85, 1.1);
     if (!isFloorFree(run.house, px, pz, s)) continue;
-    const piece = run.debris.spawn(index, px, pz, rng, { size: s });
+    const piece = run.debris.spawn(index, px, pz, rng, { size: s, anySize });
     if (piece) placed.push(piece);
   }
   return placed;
+}
+
+/**
+ * Scatters `volume` (r³ units) the Bunny already lost (a hit, `bunnyDamaged`) as Debris round
+ * (x, z), sized so that re-absorbing every piece gives about that volume back, and emits bunnyShed.
+ * The exception is a growth multiplier (Glue Dab, Feast, Glutton): the pieces are ordinary Debris,
+ * so re-absorbing them while one is active returns that much more (slice 5's Tufts replace this).
+ * Returns how many pieces landed.
+ */
+export function scatterShedVolume(run: Run, rng: Rng, volume: number, x: number, z: number, source: string): number {
+  const b = run.bunny;
+  if (volume <= 0 || b.radius <= 0) return 0;
+  const before = Math.cbrt(b.radius ** 3 + volume);
+  const fraction = volume / before ** 3;
+  const ratio = b.stats.get('absorbRatio');
+  const approx = planShed(before, fraction, ratio);
+  const type = pickShedType(run.debris.types, approx.pieceSize, run.tier, run.area);
+  const plan = planShed(before, fraction, ratio, growthFactorAt(b.realRadius) * AREAS[run.area].growth, type?.mass ?? 1);
+  const pieces = scatterDebris(run, rng, x, z, plan.pieces, plan.pieceSize, b.radius * 2.5, b.radius * 6, type);
+  run.events.emit('bunnyShed', { volume, pieces, source, radius: b.radius });
+  return pieces;
 }
 
 /** Sheds `fraction` of the Bunny's volume onto the floor around it and emits bunnyShed. */

@@ -152,7 +152,7 @@ export class Pulsar extends BaseHazard {
     const d = Math.hypot(dx, dz) || 1;
     const tx = (dz / d) * this.dir;
     const tz = (-dx / d) * this.dir;
-    if (hitBunny(run, this.x, this.z, { damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii, dirX: tx + (dx / d) * 0.8, dirZ: tz + (dz / d) * 0.8 })) {
+    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii, dirX: tx + (dx / d) * 0.8, dirZ: tz + (dz / d) * 0.8 })) {
       this.hitThisBurn = true;
       this.hits++;
     }
