@@ -34,6 +34,8 @@ export interface FloorSnapshot {
   rewarded: boolean;
   /** Paying the Lint Trader with mass left the Bunny below the Doors' minimum (`Floor.regrow`). */
   regrow?: boolean;
+  /** The Room's Core (real cm, `bunny.coreRealRadius`): set on entry from the Bunny's size then, so not rebuilt from the seed. */
+  core?: number;
   /** A Lint Trader's Room: its stall, as item keys (src/game/trader.ts `itemKey`) and whether each sold. */
   trader?: { item: string; sold: boolean }[];
 }
@@ -138,6 +140,15 @@ export class Floor {
    */
   get goalRadius(): number {
     return windowTop(this.graph.plan, this.window);
+  }
+
+  /**
+   * The minimum (real cm) of the Doors into the current Room's row, the Door the Bunny came in by
+   * (every Door into a row has the same window); Infinity for the start Room. The Room's Core is
+   * set from it (`roomCore`).
+   */
+  get entryMin(): number {
+    return this.row > 0 ? this.graph.windows[this.row]!.min : Infinity;
   }
 
   /** The Room goal is met (always, for a Room without one). */

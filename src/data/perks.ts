@@ -20,7 +20,7 @@ export const PERKS = {
   aerodynamic: { id: 'aerodynamic', name: 'Aerodynamic', icon: '💨', description: '+10% speed', maxStacks: 5 },
   sticky_fibers: { id: 'sticky_fibers', name: 'Sticky Fibers', icon: '🕸️', description: 'Absorb Debris 5% bigger (relative to your size)', maxStacks: 3 },
   static_field: { id: 'static_field', name: 'Static Field', icon: '⚡', description: 'Small permanent magnet pull', maxStacks: 3 },
-  second_wind: { id: 'second_wind', name: 'Second Wind', icon: '💞', description: 'Survive one hit that would end the Run', unique: true, weight: 0.7 },
+  second_wind: { id: 'second_wind', name: 'Second Wind', icon: '💞', description: 'Once, a hit that would take you below the Core leaves you at the Core', unique: true, weight: 0.7 },
   quick_dash: { id: 'quick_dash', name: 'Quick Dash', icon: '⏩', description: '−30% Dash cooldown', maxStacks: 3 },
   hoarder: { id: 'hoarder', name: 'Hoarder', icon: '🎒', description: '+40% Pickup duration', maxStacks: 3 },
   slippery: { id: 'slippery', name: 'Slippery', icon: '🧼', description: '25% chance to dodge damage', maxStacks: 3 },

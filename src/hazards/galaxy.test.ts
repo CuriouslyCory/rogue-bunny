@@ -136,7 +136,7 @@ describe('galaxy Hazards', () => {
     const p = moveToOpen(run);
     const b = run.bunny;
     b.setRadius(1.2);
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     const h = run.hazards.spawn('pulsar', p.x, p.z - 6) as Pulsar;
     const head = h.model.getObjectByName('head')!;
     run.hazards.update(STEP, run);
@@ -226,7 +226,7 @@ describe('Sagittarius A*', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run);
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(opts.radius ?? 3.2);
     clearAround(run, p.x - d, p.z, 60);
     const boss = run.hazards.spawn('sagittarius_a', p.x - d, p.z) as SagittariusA;

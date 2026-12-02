@@ -3,6 +3,7 @@
  * a seeded Floor graph is drawn from (src/world/floorGraph.ts). Every number is a starting value to
  * tune with `pnpm sim`.
  */
+import type { DifficultyId } from '../shared/difficulty';
 import type { TierSpawnTable } from './hazards';
 import type { WallSide } from '../world/rooms';
 import type { IndoorRoomType } from '../world/types';
@@ -29,8 +30,10 @@ export interface RoomDebris {
    * The Room's Debris budget (real cm of Bunny radius): after the scatter, the spawner adds Debris
    * until a Bunny entering at `from` can grow to `to` from the Room's Debris alone, smallest first
    * (docs/design.md: each row's minimum is reachable from the Debris in the Rooms before it).
+   * `fromCore`: from the Room's Core instead, if smaller (the Lint Trader's Room, where paying with
+   * mass can take the Bunny down to it, and the Boss Room, where hits can).
    */
-  readonly reach?: { readonly from: number; readonly to: number };
+  readonly reach?: { readonly from: number; readonly to: number; readonly fromCore?: boolean };
 }
 
 /**
@@ -200,6 +203,12 @@ export interface FloorPlan {
   };
 }
 
+/**
+ * `pnpm sim`'s pass mark per Difficulty: the share of Floor Runs that must clear (deaths are part of
+ * the design, so the sim fails on fewer clears than this, or on any timeout). Starting values.
+ */
+export const FLOOR_CLEAR_BANDS: Readonly<Record<DifficultyId, number>> = { casual: 0.8, arcade: 0.65, hardcore: 0.5 };
+
 /** The House: 7–9 Rooms in 4–5 rows from the House's room templates, the whole House as the Boss Room. */
 export const HOUSE_FLOOR: FloorPlan = {
   id: 'house',
@@ -246,8 +255,10 @@ export const HOUSE_FLOOR: FloorPlan = {
   quietHazards: { budget: [0, 0], interval: [10, 10], types: {} },
   boss: {
     name: 'The House',
-    // The whole House, stocked for a Bunny that arrives from 22 cm.
-    debris: { tiers: [3, 5], initialScatter: 1400, startCluster: 150, startClusterRadius: 250 },
+    // The whole House, for a Bunny that arrives from 22 cm. Stocked so a Bunny shrunk to the Room's
+    // Core (0.6 × 22 cm) can grow back to where its Dash hurts the Robo-Vac 9000 (from about 28.6 cm,
+    // `dashReachRadius`), with some to spare: otherwise a small Bunny could neither hurt it nor die.
+    debris: { tiers: [3, 5], initialScatter: 1400, startCluster: 150, startClusterRadius: 250, reach: { from: 22, to: 31, fromCore: true } },
     hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 } } },
     graceSeconds: 8,
   },

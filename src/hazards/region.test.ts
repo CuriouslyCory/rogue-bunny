@@ -141,7 +141,7 @@ describe('region Hazards', () => {
   it('the Incinerator hunts, summons mini compactors, is stunned when a charge hits the map edge and takes a hit', () => {
     const { run, events } = makeRun('incinerator-hunt');
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     // Mid Tier 10: too small to absorb it by size.
     b.setRadius(tierRadius(run, 10) * 2);
     // Close to the east edge, so a charge at the Bunny ends in the ridge.
@@ -182,7 +182,7 @@ describe('region Hazards', () => {
     const { run, events } = makeRun(seed);
     installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     const b = run.bunny;
-    b.lethalRealRadius = 0;
+    b.coreRealRadius = 0;
     b.setRadius(tierRadius(run, 11) * 1.05);
     const boss = run.hazards.spawn('incinerator', 30, 75) as RoboVac9000;
     place(run, boss);

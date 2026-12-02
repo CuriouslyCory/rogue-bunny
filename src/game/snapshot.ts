@@ -210,6 +210,7 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   const fl = s.floor;
   if (fl !== undefined && !(isObj(fl) && Array.isArray(fl.path) && fl.path.length > 0 && fl.path.length <= 64 && fl.path.every((i) => Number.isInteger(i) && (i as number) >= 0) && isNum(fl.goalProgress) && isNum(fl.goalTarget) && typeof fl.doorOpen === 'boolean' && typeof fl.rewarded === 'boolean')) return null;
   if (fl !== undefined && fl.regrow !== undefined && typeof fl.regrow !== 'boolean') return null;
+  if (fl !== undefined && fl.core !== undefined && !(isNum(fl.core) && (fl.core as number) > 0)) return null;
   if (fl !== undefined && fl.trader !== undefined && !(Array.isArray(fl.trader) && fl.trader.length <= 16 && fl.trader.every((o) => isObj(o) && isStr(o.item) && typeof o.sold === 'boolean'))) return null;
   if (!isObj(s.stats) || !isStr(s.stats.seed) || !isNum(s.stats.timeSec) || !isNum(s.stats.maxRadius) || !isNum(s.stats.tierReached) || !isArea(s.stats.area)) return null;
   if (s.keepsakes !== undefined && !(isObj(s.keepsakes) && isStr(s.keepsakes.salt) && Array.isArray(s.keepsakes.drops))) return null;

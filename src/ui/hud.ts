@@ -470,14 +470,35 @@ export class Hud {
   }
 }
 
+/** The mass bar's scale reaches this much past the biggest of the radius and the Door window's top. */
+const MASS_BAR_HEADROOM = 1.15;
+/** The mass bar turns to its warning colour while the radius is below this × the Core. */
+const MASS_BAR_WARN = 1.25;
+/** Seconds the Core label reads "Core rises" after entering a Room with a higher Core. */
+const CORE_RISE_SECONDS = 2.5;
+
 /**
- * The Floor card (mass is health, so no hearts): which Room of the Floor the Bunny is in, the Room
- * goal's progress and the Door's fit window, or in the Boss Room what opens the front door, the
- * Lint held and, in a Lint Trader's Room, a button back to the stall (B). Hidden for a Run off the
- * Floor (a later Area). Slice 5 replaces it with the mass bar.
+ * The Floor card (mass is health, so no hearts): which Room of the Floor the Bunny is in, the mass
+ * bar (docs/design.md, "Mass is health": the radius, the current Room's Core line, which moves up
+ * with a short "Core rises" flash when a Room is entered, and the current Room's Door window, on a
+ * scale from 0), the Room goal's progress or in the Boss Room what opens the front
+ * door, the Lint held and, in a Lint Trader's Room, a button back to the stall (B). Hidden for a
+ * Run off the Floor (a later Area).
  */
 function roomWidget(hud: Hud, game: Game): void {
   const title = h('div', { className: 'room-card-title' });
+  const massWindow = h('div', { className: 'mass-window' });
+  const massFill = h('div', { className: 'mass-fill' });
+  const massCore = h('div', { className: 'mass-core' });
+  const mass = h('div', { className: 'mass-bar' }, massWindow, massFill, massCore);
+  mass.setAttribute('role', 'meter');
+  mass.setAttribute('aria-valuemin', '0');
+  const massRadius = h('span', { className: 'mass-radius' });
+  const massCoreLabel = h('span', { className: 'mass-core-label' });
+  massCoreLabel.title = 'The Core: a hit that would take you below it ends the Run';
+  const massDoors = h('span', { className: 'mass-doors' });
+  massDoors.title = "The Doors' fit window: big enough to push one, small enough to fit through it";
+  const massLabels = h('div', { className: 'mass-labels' }, massRadius, massCoreLabel, massDoors);
   const fill = h('div', { className: 'room-card-fill' });
   const bar = h('div', { className: 'room-card-bar' }, fill);
   const line = h('div', { className: 'room-card-line' });
@@ -489,7 +510,7 @@ function roomWidget(hud: Hud, game: Game): void {
   }, { size: 'sm', icon: '⚖', className: 'room-card-stall' });
   stall.title = 'Back to the Lint Trader (B)';
   const foot = h('div', { className: 'room-card-foot' }, currency, stall);
-  const el = h('div', { className: 'hud-card room-card' }, title, bar, line, foot);
+  const el = h('div', { className: 'hud-card room-card' }, title, mass, massLabels, bar, line, foot);
   el.setAttribute('role', 'status');
   el.hidden = true;
   game.events.on('bunnyDamaged', () => {
@@ -506,19 +527,68 @@ function roomWidget(hud: Hud, game: Game): void {
   const set = (node: HTMLElement, text: string) => {
     if (node.textContent !== text) node.textContent = text;
   };
+  /** The Core shown last frame (0: none yet) and the clock (s) until which it reads "Core rises". */
+  let shownCore = 0;
+  let riseUntil = 0;
+  let clock = 0;
+  /** The Run the label last tracked: a new (or resumed) Run starts with no Core to compare against. */
+  let trackedRun: unknown = null;
   hud.addWidget({
     id: 'room',
     el,
-    update(g) {
+    update(g, dt) {
+      clock += dt;
       const run = g.run;
       const f = run?.floor;
       el.hidden = !run || !f;
+      if (run !== trackedRun || !run || !f) {
+        trackedRun = run;
+        shownCore = 0;
+        riseUntil = 0;
+        massCore.classList.remove('rise');
+        massCoreLabel.classList.remove('rise');
+      }
       if (!run || !f) return;
       const cm = (v: number) => formatLength(v, 'cm');
       set(title, `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(f.room)}`);
       el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
       set(currency, `${CURRENCY.icon} ${formatCurrency(run.currency)}`);
       stall.hidden = !f.trader || run.ended;
+
+      // The mass bar: radius, Core line and the Doors' window, on one scale from 0 (real cm).
+      const w = f.window;
+      const size = run.bunny.realRadius;
+      const core = run.bunny.coreRealRadius;
+      const doors = f.isBossRoom ? null : w;
+      const top = Math.max(size, core, doors ? f.goalRadius : run.bunny.maxRadius * run.bunny.unit) * MASS_BAR_HEADROOM;
+      const pct = (v: number) => `${((Math.min(v, top) / top) * 100).toFixed(1)}%`;
+      massFill.style.width = pct(size);
+      massCore.style.left = pct(core);
+      massWindow.hidden = !doors;
+      if (doors) {
+        massWindow.style.left = pct(doors.min);
+        massWindow.style.width = `${(((Number.isFinite(doors.max) ? Math.min(doors.max, top) : top) - Math.min(doors.min, top)) / top) * 100}%`;
+      }
+      mass.classList.toggle('near-core', size < core * MASS_BAR_WARN);
+      mass.classList.toggle('in-window', !!doors && size >= doors.min && size <= doors.max);
+      mass.setAttribute('aria-valuemax', top.toFixed(2));
+      mass.setAttribute('aria-valuenow', size.toFixed(2));
+      const doorText = doors ? (Number.isFinite(doors.max) ? `Doors ${cm(doors.min)}–${cm(doors.max)}` : `Doors from ${cm(doors.min)}`) : '';
+      mass.setAttribute('aria-label', `Size ${cm(size)}, Core ${cm(core)}${doorText ? `, ${doorText}` : ''}`);
+      set(massRadius, cm(size));
+      // Each Room's Core is set on entry: when it goes up, the line and its label flash.
+      if (shownCore > 0 && core > shownCore * (1 + 1e-6)) {
+        riseUntil = clock + CORE_RISE_SECONDS;
+        for (const n of [massCore, massCoreLabel]) {
+          n.classList.remove('rise');
+          void n.offsetWidth;
+          n.classList.add('rise');
+        }
+      }
+      shownCore = core;
+      set(massCoreLabel, clock < riseUntil ? `Core rises to ${cm(core)}` : `Core ${cm(core)}`);
+      set(massDoors, doorText);
+
       if (f.isBossRoom) {
         bar.hidden = true;
         const frontOpen = run.house.exit?.open === true;
@@ -533,11 +603,10 @@ function roomWidget(hud: Hud, game: Game): void {
       const wave = a && a.phase === 'wave' && waves[a.wave] ? 1 - a.timer / waves[a.wave]!.seconds : 0;
       const fraction = a && waves.length ? Math.min(1, (a.wave + wave) / waves.length) : f.goalFraction;
       fill.style.width = `${Math.round(fraction * 100)}%`;
-      const w = f.window;
-      const size = run.bunny.realRadius;
-      const goal = a ? (a.phase === 'wave' ? `wave ${a.wave + 1}/${waves.length} · ${Math.ceil(a.timer)} s` : `wave ${a.wave + 1} in ${Math.ceil(a.timer)} s`) : `eat ${Math.round(f.goalFraction * 100)}%`;
-      const state = f.regrow ? `grow back to ${cm(w.min)}` : f.doorOpen ? 'open' : !f.goalMet ? goal : size < w.min ? 'too small' : 'opening';
-      set(line, `Doors ${Number.isFinite(w.max) ? `${cm(w.min)}–${cm(w.max)}` : `from ${cm(w.min)}`} · ${state}`);
+      const goal =a ? (a.phase === 'wave' ? `wave ${a.wave + 1}/${waves.length} · ${Math.ceil(a.timer)} s` : `wave ${a.wave + 1} in ${Math.ceil(a.timer)} s`) : `eat ${Math.round(f.goalFraction * 100)}%`;
+      // The window itself is on the mass bar; this says what stands between the Bunny and the Doors.
+      const state = f.regrow ? `Grow back to ${cm(w.min)}` : f.doorOpen ? 'Doors open' : !f.goalMet ? `Goal: ${goal}` : size < w.min ? `Grow to ${cm(w.min)}` : 'Doors opening';
+      set(line, state);
       el.classList.toggle('door-open', f.doorOpen);
     },
   });

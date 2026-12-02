@@ -47,7 +47,7 @@ function record(run: Run, seconds: number, midway?: () => void): string[] {
   const log: string[] = [];
   run.events.on('hazardSpawned', (e) => log.push(`${run.time.toFixed(2)} hazard ${e.defId}`));
   run.events.on('pickupSpawned', (e) => log.push(`${run.time.toFixed(2)} pickup ${e.defId}`));
-  run.bunny.lethalRealRadius = 0;
+  run.bunny.coreRealRadius = 0;
   run.input = { sample: () => ({ moveX: Math.sin(run.time), moveZ: Math.cos(run.time * 0.7), dash: false }) };
   step(run, seconds / 2);
   midway?.();
@@ -75,7 +75,7 @@ describe('Run assembly', () => {
       events.on('hazardSpawned', () => hazards++);
       events.on('pickupSpawned', () => pickups++);
       const run = createRun(events, { seed: 'node', characterId: 'zap', perks: ['regrowth'] });
-      run.bunny.lethalRealRadius = 0;
+      run.bunny.coreRealRadius = 0;
       for (let i = 0; i < 60 * 30; i++) run.update(1 / 60);
       console.log(JSON.stringify({ hazards, pickups, director: !!getHazardDirector(run) }));
     `;
@@ -149,7 +149,7 @@ describe('Run assembly', () => {
     const run = createRun(events, config({ seed: 'assembly-hazards' }));
     const spawned: number[] = [];
     events.on('hazardSpawned', () => spawned.push(run.time));
-    run.bunny.lethalRealRadius = 0;
+    run.bunny.coreRealRadius = 0;
     step(run, 40);
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned[0]).toBeGreaterThanOrEqual(DIRECTOR.graceSeconds * run.difficulty.graceSeconds);
@@ -208,7 +208,7 @@ describe('Run assembly', () => {
 
     const spawned: string[] = [];
     run.events.on('hazardSpawned', (e) => spawned.push(e.defId));
-    run.bunny.lethalRealRadius = 0;
+    run.bunny.coreRealRadius = 0;
     step(run, 40);
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned).not.toContain('roomba');

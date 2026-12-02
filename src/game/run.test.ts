@@ -64,7 +64,7 @@ describe('Run (headless)', () => {
     expect(b.damage(0.1, 'test')).toBe(false); // invulnerable
     expect(ended).toBeNull();
     b.invulnerable = 0;
-    b.setRadius(b.lethalRealRadius / b.unit + 0.01);
+    b.setRadius(b.coreRealRadius / b.unit + 0.01);
     b.damage(0.1, 'test'); // would leave it below the lethal radius
     expect(b.alive).toBe(false);
     expect(ended).toBe('died');

@@ -19,6 +19,8 @@ export const SYSTEM_ORDER = {
   /** After movement and hazards so the pull can outpace everything that moved the Bunny this tick. */
   magnet: 350,
   absorb: 400,
+  /** After absorb, so a Tuft the Bunny touches on its last tick is absorbed before it goes (src/hazards/shed.ts). */
+  tufts: 410,
   collision: 500,
   pickups: 550,
   growth: 600,

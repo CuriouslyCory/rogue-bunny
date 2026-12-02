@@ -33,7 +33,7 @@ function firstSpawnAt(difficulty: DifficultyId, seconds = 30): number {
   installGameplay(run);
   let at = Infinity;
   run.events.on('hazardSpawned', () => (at = Math.min(at, run.time)));
-  run.bunny.lethalRealRadius = 0;
+  run.bunny.coreRealRadius = 0;
   for (let i = 0; i < 60 * seconds && at === Infinity && !run.ended; i++) run.update(1 / 60);
   return at;
 }

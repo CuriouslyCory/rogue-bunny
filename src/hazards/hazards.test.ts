@@ -111,7 +111,7 @@ describe('damage and i-frames', () => {
     const { run, events } = makeRun();
     let died = '';
     events.on('bunnyDied', (e) => (died = e.source));
-    run.bunny.setRadius(run.bunny.lethalRealRadius / run.bunny.unit + 0.01);
+    run.bunny.setRadius(run.bunny.coreRealRadius / run.bunny.unit + 0.01);
     expect(run.bunny.wouldDie(0.1)).toBe(true);
     run.bunny.damage(0.1, 'roomba');
     expect(run.bunny.alive).toBe(false);
@@ -253,7 +253,7 @@ describe('absorbing Hazards', () => {
       expect(quietRadius(a, ratio), a).toBeGreaterThan(bossAbsorbRadius(a, ratio) * AREAS[a].unit * 1.2);
     }
     // On the Floor the boss never comes to a Feeding Room, whatever the Bunny's size...
-    run.bunny.lethalRealRadius = 0;
+    run.bunny.coreRealRadius = 0;
     let spawned = -1;
     events.on('bossSpawned', () => (spawned = run.time));
     b.setRadius(arrival * 1.01);
@@ -488,7 +488,7 @@ describe('director in a headless Run', () => {
     expect(boss).toBe(0);
 
     // Growing to the boss's Tier in a Feeding Room does not bring it; the Boss Room does.
-    run.bunny.lethalRealRadius = 0;
+    run.bunny.coreRealRadius = 0;
     run.bunny.setRadius(getTier(5).minRadius * 1.02);
     for (let i = 0; i < 60 * (AREA_BOSSES.house.arrivalDelay + 1) && !run.ended; i++) run.update(1 / 60);
     expect(run.tier).toBe(5);

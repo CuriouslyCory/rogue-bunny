@@ -17,14 +17,18 @@
  * walking to it or opening the Floor map: the first, left to right, into a Room type it has not
  * visited yet this Run, else the first (so a Run meets mixed Room types; slice 13 adds a route
  * policy); in the Boss Room it breaks the boss by Dashing into it while it is stunned (or outgrows
- * it), then leaves through the front door, which wins the Run. It Dashes into Roombas' weak points
+ * it), then leaves through the front door, which wins the Run; while its Dash is too small to hurt
+ * the boss it feeds, preferring Tufts and scrap. It Dashes into Roombas' weak points
  * (rear and sides) once a Dash would hurt them. The summary prints one line per Character: Floors
- * cleared, deaths (with the Room type each happened in), timeouts, the map rows reached, the median
+ * cleared and the clear rate against the Difficulty's band, deaths (with the map row and Room type
+ * each happened in, also printed per Run), timeouts, the Bunny's radius ÷ the Room's Core when hits
+ * landed (mean by map row), the map rows reached, the median
  * time per row, Room types visited and Ambush waves survived / broken, against the 8–12 minute House
  * target, and Lint earned, spent and left per Run. At a Lint Trader the bot buys the cheapest Perk it
  * can pay for with Lint, while any is affordable, and on leaving its Room with mass too while that
- * keeps the Bunny at the Doors' minimum (slice 13 adds a real policy). The sim exits non-zero when any Character fails to clear the Floor on any seed (not with
- * --no-hazards, which has no boss to clear).
+ * keeps the Bunny at the Doors' minimum (slice 13 adds a real policy). The sim exits non-zero when any Character's Floor Run times out (a stall)
+ * or its clear rate falls below the Difficulty's band (FLOOR_CLEAR_BANDS: Casual 80 %); deaths are
+ * part of the design and do not fail it on their own (not with --no-hazards, which has no boss to clear).
  *
  * When an area boss falls (Robo-Vac 9000, Street Sweeper, Garbage Truck, Incinerator, Ice Sheet, Orbital Sweeper, the Sun, Sagittarius A*) the bot does not walk to
  * the exit: the Run moves straight to the next area (logged), so outdoor, city, region, continent, globe, solar system, galaxy and universe pacing
@@ -68,7 +72,7 @@ import { EventBus } from '../src/core/events';
 import type { InputSource, InputState } from '../src/core/input';
 import { Rng } from '../src/core/rng';
 import { AREAS } from '../src/data/areas';
-import { roomTitle, type RoomKind } from '../src/data/floor';
+import { FLOOR_CLEAR_BANDS, roomTitle, type RoomKind } from '../src/data/floor';
 import { TIERS } from '../src/data/tiers';
 import { formatLength } from '../src/data/units';
 import { AREA_ORDER, nextArea, type AreaId } from '../src/world/types';
@@ -202,6 +206,8 @@ class Planner {
   private parent = new Int32Array(0);
   private builtFor = -1;
   private builtAt = -1;
+  /** Cells the last flood reached (1: the Bunny is boxed in on the grid, e.g. shrunk among Debris now too big to roll over). */
+  reached = 0;
 
   constructor(private readonly run: Run) {}
 
@@ -335,6 +341,7 @@ class Planner {
         }
       }
     }
+    this.reached = tail;
   }
 
   /** Path length (cm) to (x, z), or -1 if unreachable. Checks a few cells around the point. */
@@ -422,12 +429,15 @@ class Bot implements InputSource {
       const dz = bunny.z - h.z;
       const d = Math.hypot(dx, dz) || 1;
       const boss = h instanceof RoboVac9000 ? h : null;
+      const hp = h.health;
+      const feeding = !!(h.def.boss && hp && dashHit(r, hp.size, hp.toughness).tooSmall);
       const reach = (h.shape.kind === 'circle' ? h.shape.radius : Math.max(h.shape.halfW, h.shape.halfD)) + r;
       // A stunned boss takes one hit per stun: once it has landed, back off before it recovers.
       // A Hazard with health is chased while a Dash would hurt it: a stunned boss, a Roomba's rear.
       const absorbable = (!h.health || h.health.opts.absorbable) && canAbsorb(r, ratio, h.size);
       if (absorbable || (boss?.hittable && !boss.health) || this.breakable(h)) {
-        if (d < chaseD && d < chaseRange) {
+        // A stunned boss a Dash would hurt is worth crossing the Room for (the stun is short).
+        if (d < chaseD && (d < chaseRange || (h.def.boss && h.health))) {
           chase = h;
           chaseD = d;
         }
@@ -512,8 +522,9 @@ class Bot implements InputSource {
         urgent = boss.state === 'charge' || d < 200 / this.run.unit;
         continue;
       }
-      // Real cm floors (30 cm) are divided by the Area's unit (10 m per unit in the Region).
-      const danger = reach + Math.max(30 / this.run.unit, r * 3);
+      // Real cm floors (30 cm) are divided by the Area's unit (10 m per unit in the Region). A boss
+      // the Bunny is too small to hurt is given a wide berth while it feeds.
+      const danger = reach + Math.max(30 / this.run.unit, r * (feeding ? 8 : 3));
       if (d < danger) this.nearDanger.push({ x: -dx / d, z: -dz / d });
       if (d < danger) {
         const w = (danger - d) / (danger - reach * 0.9);
@@ -540,7 +551,9 @@ class Bot implements InputSource {
     const ratio = bunny.stats.get('absorbRatio');
     this.planner.ensure();
     this.planner.flood();
-    const near = debris.query(bunny.x, bunny.z, viewRadiusFor(r, this.run.tier) * sight);
+    // Too small for a Dash to hurt the boss: feed, looking further and putting Tufts and scrap first (they don't last).
+    const feed = this.run.hazards.hazards.some((h) => h.def.boss && !h.dead && h.health && dashHit(r, h.health.size, h.health.toughness).tooSmall);
+    const near = debris.query(bunny.x, bunny.z, viewRadiusFor(r, this.run.tier) * sight * (feed ? 1.5 : 1));
     // Against Sagittarius A*, leave star clusters for it to choke on (two quickly stun it).
     const sgr = this.run.hazards.hazards.find((h): h is SagittariusA => h instanceof SagittariusA && !h.dead && !canAbsorb(r, ratio, h.size));
     let best: Debris | null = null;
@@ -548,7 +561,7 @@ class Bot implements InputSource {
     for (const d of near) {
       if (!canAbsorbDebris(bunny, d) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time || !reachableBy(house, d.x, d.z, d.size, r)) continue;
       const crow = Math.hypot(d.x - bunny.x, d.z - bunny.z);
-      const worth = eatNear ? 1 : (d.size / r) ** 3 * d.type.mass;
+      const worth = (eatNear ? 1 : (d.size / r) ** 3 * d.type.mass) * (feed && d.anySize ? 3 : 1);
       const quick = worth / (crow + r);
       if (quick <= bestScore) continue; // path length >= straight line, so it can't win
       const path = this.planner.pathTo(d.x, d.z, r + d.size);
@@ -575,6 +588,23 @@ class Bot implements InputSource {
       const path = reach.filter((d) => this.planner.pathTo(d.x, d.z, r + d.size) >= 0);
       console.log(`  pick t=${this.run.time.toFixed(1)} r=${r.toFixed(1)} pos=(${bunny.x.toFixed(0)},${bunny.z.toFixed(0)}) near=${near.length} absorbable=${ab.length} reachable=${reach.length} pathable=${path.length} best=${best?.type.id} cell=${this.planner.cell.toFixed(1)} startFree=${this.planner.debugStart()}`);
       for (const d of reach.slice(0, 5)) console.log(`    ${d.type.id} s=${d.size.toFixed(1)} (${d.x.toFixed(0)},${d.z.toFixed(0)})`);
+    }
+    // Boxed in on the grid (the flood reached next to nothing): head straight for the best Debris in view.
+    if (!best && this.planner.reached < 8) {
+      for (const d of near) {
+        if (!canAbsorbDebris(bunny, d) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time) continue;
+        const worth = (d.size / r) ** 3 * d.type.mass * (feed && d.anySize ? 3 : 1);
+        const score = worth / (Math.hypot(d.x - bunny.x, d.z - bunny.z) + r);
+        if (score > bestScore) {
+          bestScore = score;
+          best = d;
+        }
+      }
+      if (best) {
+        this.target = best;
+        this.steer = { x: best.x, z: best.z };
+        return;
+      }
     }
     this.target = best;
     this.steer = best ? this.planner.steerTo(best.x, best.z, r + best.size) : null;
@@ -722,6 +752,8 @@ class Bot implements InputSource {
       const tx = rear === null ? c.x : c.x - Math.sin(rear) * (c.size + bunny.radius * 1.2);
       const tz = rear === null ? c.z : c.z - Math.cos(rear) * (c.size + bunny.radius * 1.2);
       chaseSteer = this.planner.steerTo(tx, tz, rear === null ? bunny.radius + c.size : bunny.radius);
+      // Boxed in on the grid (see pickTarget): head straight for it.
+      if (!chaseSteer && this.planner.reached < 8) chaseSteer = { x: tx, z: tz };
       this.chaseTime += dt;
       if (!chaseSteer || this.chaseTime > 12) {
         this.chaseGiveUp.set(avoid.chase.id, this.run.time + 8);
@@ -823,7 +855,7 @@ interface Validation {
 }
 const summary: Record<
   string,
-  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[]; kinds: Record<string, number>; deathKinds: Record<string, number>; waves: { survived: number; broken: number }; perks: number[]; lintEarned: number[]; lintSpent: number[]; lintLeft: number[]; bought: number[]; boughtMass: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
+  { tiers: number[][]; ends: number[]; fluff: number[]; wins: number; deaths: number; n: number; floor: { runs: number; cleared: number[]; died: number; timeout: number; reached: number[]; roomTimes: number[][]; bossTimes: number[]; rows: number[]; kinds: Record<string, number>; deathKinds: Record<string, number>; deathRows: Record<string, number>; hitCore: Record<string, number[]>; waves: { survived: number; broken: number }; perks: number[]; lintEarned: number[]; lintSpent: number[]; lintLeft: number[]; bought: number[]; boughtMass: number[] }; fights: Record<string, number>; kills: Record<string, number>; abilityUses: number; stuns: Record<string, number>; loadout: Loadout; v: Validation; acts: Record<string, number[]>; expansion: number[]; rips: number; expansionDeaths: number; growth: Record<string, number[][]> }
 > = {};
 const BOSS_IDS = AREA_ORDER.map((a) => AREA_BOSSES[a].id);
 const modifiers = upgradeModifiers(upgrades);
@@ -856,8 +888,8 @@ for (const characterId of chars) {
     wins: 0,
     deaths: 0,
     n: 0,
-    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per row and in the Boss Room (clears), rows per Floor, Rooms entered by type, deaths by Room type, Ambush waves survived / broken, Perks picked per Run. */
-    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[], kinds: {} as Record<string, number>, deathKinds: {} as Record<string, number>, waves: { survived: 0, broken: 0 }, perks: [] as number[], lintEarned: [] as number[], lintSpent: [] as number[], lintLeft: [] as number[], bought: [] as number[], boughtMass: [] as number[] },
+    /** Floor Runs (House starts): clear times, deaths, timeouts, map rows reached (count per row), seconds per row and in the Boss Room (clears), rows per Floor, Rooms entered by type, deaths by Room type and by map row ("row/rows"), the Bunny's radius ÷ the Room's Core when each hit landed (by map row), Ambush waves survived / broken, Perks picked per Run. */
+    floor: { runs: 0, cleared: [] as number[], died: 0, timeout: 0, reached: [] as number[], roomTimes: [] as number[][], bossTimes: [] as number[], rows: [] as number[], kinds: {} as Record<string, number>, deathKinds: {} as Record<string, number>, deathRows: {} as Record<string, number>, hitCore: {} as Record<string, number[]>, waves: { survived: 0, broken: 0 }, perks: [] as number[], lintEarned: [] as number[], lintSpent: [] as number[], lintLeft: [] as number[], bought: [] as number[], boughtMass: [] as number[] },
     fights: {} as Record<string, number>,
     kills: {} as Record<string, number>,
     abilityUses: 0,
@@ -915,7 +947,14 @@ for (const characterId of chars) {
       doorAt = -1;
       maxRow = Math.max(maxRow, e.row);
       route.push(e.kind);
-      log.push(`${fmt(run.time)} entered ${e.roomId} ${run.floor ? roomTitle(run.floor.room) : ''} (row ${e.row + 1}) r=${run.bunny.radius.toFixed(1)}`);
+      log.push(`${fmt(run.time)} entered ${e.roomId} ${run.floor ? roomTitle(run.floor.room) : ''} (row ${e.row + 1}) r=${run.bunny.radius.toFixed(1)} core=${(run.bunny.coreRealRadius / run.bunny.unit).toFixed(1)}`);
+    });
+    // How close to the Core each hit lands (radius before the hit ÷ the Room's Core), by map row.
+    events.on('bunnyDamaged', (e) => {
+      const f = run.floor;
+      if (!f || bossOnly) return;
+      const key = `${f.row + 1}/${f.rowCount}`;
+      (sum.floor.hitCore[key] ??= []).push((e.previousRadius * run.bunny.unit) / run.bunny.coreRealRadius);
     });
     events.on('roomRewarded', (e) => log.push(`${fmt(run.time)} ${e.roomId} reward ${e.reward}${e.drafts ? ` (${e.drafts} Perk draft${e.drafts > 1 ? 's' : ''})` : ''}${e.currency ? ` +${e.currency} Lint` : ''}`));
     // The Lint Trader (a simple policy until slice 13): buy the cheapest Perk it can pay for with
@@ -1101,6 +1140,8 @@ for (const characterId of chars) {
       sum.ends.push(run.time);
     }
     if (run.endReason === 'died') sum.deaths++;
+    // The map row a death happened in ("row/rows"; the last row is the Boss Room's): the design's check that deaths come late in the Floor.
+    const deathRow = run.endReason === 'died' && run.floor ? `${run.floor.row + 1}/${run.floor.rowCount}` : undefined;
     if (onFloor && !bossOnly) {
       const fl = sum.floor;
       fl.runs++;
@@ -1109,6 +1150,7 @@ for (const characterId of chars) {
         fl.died++;
         const k = route[route.length - 1]!;
         fl.deathKinds[k] = (fl.deathKinds[k] ?? 0) + 1;
+        if (deathRow) fl.deathRows[deathRow] = (fl.deathRows[deathRow] ?? 0) + 1;
       } else fl.timeout++;
       for (const k of route) fl.kinds[k] = (fl.kinds[k] ?? 0) + 1;
       fl.perks.push(perksPicked);
@@ -1128,14 +1170,18 @@ for (const characterId of chars) {
     if (quiet) continue;
     const tiers = TIERS.map((t) => `${t.name} ${fmt(run.tierTimes[t.index])}`).join(' | ');
     console.log(
-      `${characterId} seed=${seed} end=${run.endReason ?? 'timeout'}@${fmt(run.time)} r=${formatLength(run.bunny.realRadius)} hits=${hits} absorbed=${run.debrisAbsorbed}+${run.hazardsAbsorbed}h debris=${run.debris.count} starved=${bot.starved.toFixed(0)}s fluff=${fluff} sim=${(ms / 1000).toFixed(1)}s\n  ${tiers}\n  supply (r / reachable absorbables in view): ${supply.join(' ')}`,
+      `${characterId} seed=${seed} end=${run.endReason ?? 'timeout'}@${fmt(run.time)}${deathRow ? ` in row ${deathRow} (${route[route.length - 1]})` : ''} r=${formatLength(run.bunny.realRadius)} hits=${hits} absorbed=${run.debrisAbsorbed}+${run.hazardsAbsorbed}h debris=${run.debris.count} starved=${bot.starved.toFixed(0)}s fluff=${fluff} sim=${(ms / 1000).toFixed(1)}s\n  ${tiers}\n  supply (r / reachable absorbables in view): ${supply.join(' ')}`,
     );
     if (log.length) console.log(`  ${log.join('\n  ')}`);
   }
 }
 
 const med = (xs: number[]) => (xs.length ? [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] : undefined);
-/** Set when any Character failed to clear the Floor on some seed: the sim then exits non-zero. */
+/**
+ * Set when a Character's Floor Runs timed out (a stall: neither cleared nor died) or cleared less
+ * often than the Difficulty's band (FLOOR_CLEAR_BANDS): the sim then exits non-zero. Deaths alone
+ * do not fail it: they are part of the design.
+ */
 let floorFailed = false;
 console.log(`\nMedian Tier times (runs reaching it), ${difficulty}${withAbility ? '' : ', no Abilities'}${opt('loadout') ? `, loadout ${opt('loadout')}` : ''}:`);
 for (const [id, s] of Object.entries(summary)) {
@@ -1147,11 +1193,17 @@ for (const [id, s] of Object.entries(summary)) {
     const reached = fl.reached.map((n, k) => `${k + 1}:${n}`).join(' ');
     const rooms = `${fl.roomTimes.map((xs, k) => `${k + 1} ${fmt(med(xs))}`).join('  ')}  Boss Room ${fmt(med(fl.bossTimes))}`;
     // --no-hazards spawns no boss, so the Floor cannot be cleared: report it without a verdict.
-    const verdict = !withHazards ? 'n/a (no Hazards, no boss)' : fl.cleared.length === fl.runs ? 'PASS' : 'FAIL';
+    const band = FLOOR_CLEAR_BANDS[difficulty];
+    const rate = fl.cleared.length / fl.runs;
+    const verdict = !withHazards ? 'n/a (no Hazards, no boss)' : fl.timeout === 0 && rate >= band ? 'PASS' : 'FAIL';
     if (verdict === 'FAIL') floorFailed = true;
     const shapes = [4, 5].map((n) => `${n} rows ×${fl.rows.filter((r) => r === n).length}`).join(', ');
     const deaths = Object.entries(fl.deathKinds).map(([k, n]) => `${k} ${n}`).join(', ');
-    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}${deaths ? ` (in ${deaths})` : ''}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per row, then the Boss Room (median) ${rooms}`);
+    const deathRows = Object.entries(fl.deathRows).sort(([a], [b]) => a.localeCompare(b)).map(([k, n]) => `${k} ×${n}`).join(', ');
+    console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} = ${Math.round(rate * 100)}% (band ≥ ${Math.round(band * 100)}%, median ${fmt(med(fl.cleared))}), died ${fl.died}${deaths ? ` (in ${deaths}; rows ${deathRows})` : ''}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per row, then the Boss Room (median) ${rooms}`);
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const hitCore = Object.entries(fl.hitCore).sort(([a], [b]) => a.localeCompare(b)).map(([k, xs]) => `${k} ${mean(xs).toFixed(2)} (${xs.length})`).join(', ');
+    if (hitCore) console.log(`          radius ÷ Core when hit (mean, by row; hits): ${hitCore}`);
     const target = med(fl.cleared);
     const vs = target === undefined ? '' : target < HOUSE_TARGET_MIN * 60 ? 'under' : target > HOUSE_TARGET_MAX * 60 ? 'over' : 'within';
     const kinds = (['feeding', 'ambush', 'trader', 'stash', 'boss'] as const).map((k) => `${k} ${fl.kinds[k] ?? 0}`).join(', ');
@@ -1183,6 +1235,6 @@ for (const [id, s] of Object.entries(summary)) {
 }
 if (validate && Object.values(summary).some((s) => s.v.rejected.length)) process.exitCode = 1;
 if (floorFailed) {
-  console.log('\nFloor FAIL: at least one Character did not clear the Floor on every seed.');
+  console.log(`\nFloor FAIL: a Character's Floor Runs timed out, or cleared less often than the ${difficulty} band (${Math.round(FLOOR_CLEAR_BANDS[difficulty] * 100)}%).`);
   process.exitCode = 1;
 }
