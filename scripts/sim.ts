@@ -2,7 +2,7 @@
  * Headless balance bot. Plays Runs like a competent player: it plans paths on a coarse
  * occupancy grid (walls, furniture it cannot roll under, Obstacle Debris), heads for the best
  * absorbable Debris it can see, sidesteps Hazard telegraphs, picks a random Perk from every draft
- * (Room rewards on a Floor, Tier-ups off one), grabs Pickups it passes and fights the boss by dodging charges and ramming it
+ * (Room rewards on a Floor, Tier-ups off one), takes the first Trinket a Stash offers, grabs Pickups it passes and fights the boss by dodging charges and ramming it
  * while stunned (against Sagittarius A* it leaves star clusters for the boss to choke on, and
  * against a Pulsar it backs out of reach of the lit beams; it steps off a Gamma-ray burst's locked
  * lane). Against the Expansion (no body: nothing to dodge or ram) it keeps eating the best Debris

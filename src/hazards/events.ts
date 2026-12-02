@@ -26,7 +26,7 @@ declare module '../core/events' {
     /**
      * The boss is stunned for `seconds` and can be rammed (emitted by HazardStatus.stun): it crashed
      * into a wall (`cause` 'wall'), Sagittarius A* swallowed star clusters too fast ('indigestion'),
-     * Spiky Dash ('spiky'), or an Ability stunned it ('decoy' clog, 'amass': a charge into an
+     * Cactus Spine ('spiky'), or an Ability stunned it ('decoy' clog, 'amass': a charge into an
      * Amassing Tumble or a Collapse, 'discharge').
      */
     bossStunned: { hazardId: number; cause: StunCause; seconds: number };

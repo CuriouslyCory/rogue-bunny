@@ -63,7 +63,7 @@ export interface Hazard {
   readonly ranged?: boolean;
   /**
    * Not a body (the Expansion): never touches the Bunny or the Decoy (`HazardManager.touches` is
-   * false), so it is never absorbed or contacted, and Abilities and Spiky Dash ignore it.
+   * false), so it is never absorbed or contacted, and Abilities and Cactus Spine ignore it.
    */
   readonly intangible?: boolean;
   /** Seconds of Stun left: no movement or attacks. Written only by HazardStatus (./status.ts), like the timers below. */

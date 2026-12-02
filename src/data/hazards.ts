@@ -2402,7 +2402,7 @@ export const DARK_ENERGY_GUST: AirConeTuning = {
 /**
  * The Expansion (universe boss, Tier 21; src/hazards/theExpansion.ts). Not a body: a metric
  * lattice round the Bunny (the `the_expansion` model's hollow drawn at `hollow` × the Bunny's
- * radius), never touched, never absorbed by size, ignored by Abilities and Spiky Dash. Its health
+ * radius), never touched, never absorbed by size, ignored by Abilities and Cactus Spine. Its health
  * is a tug-of-war bar, `gravity` in [0, 1]: absorbing anything pulls it up by
  * `gain` × (size / r₀)³ (r₀: the Bunny's radius when it arrived), the expansion drains it at a rate ramping from `drain[0]` to
  * `drain[1]` over `ramp` s. At 1 it collapses (`collapse`: every Debris in view rushes into the

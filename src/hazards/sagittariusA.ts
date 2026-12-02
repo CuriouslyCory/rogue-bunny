@@ -13,7 +13,7 @@
  *   meals of the last `clusters.window` s, shown as a ring filling round it (`bossSwallowed`). At
  *   `threshold` (two star clusters within a few seconds) it is stunned (`bossStunned`, cause
  *   'indigestion'): an amber ring circles the disc, the glow sputters, its jets cough, and ramming it
- *   lands a hit. No crash stuns it: the map edge just ends a charge. Abilities and Spiky Dash still
+ *   lands a hit. No crash stuns it: the map edge just ends a charge. Abilities and Cactus Spine still
  *   stun it as usual.
  * - **Clusters drift in.** When it starts hunting, and every `clusters.interval` s of hunting, if
  *   less than `clusters.count` meals' worth of clusters is within `clusters.range` of it, that many

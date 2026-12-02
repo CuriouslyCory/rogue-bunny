@@ -14,7 +14,7 @@
  *   Uranus, Neptune, the Hot Jupiter) that the Bunny can't absorb yet (`canAbsorbDebris`, so a
  *   Jupiter still locked until Tier 17 counts) stops against it and stuns it (`chargeBlocked`,
  *   `crashStuns`): an eclipse, its glow dims (`eclipseGlow`) and the wind stops. Such a planet also
- *   blocks it while it hunts. Abilities and Spiky Dash still stun it as usual.
+ *   blocks it while it hunts. Abilities and Cactus Spine still stun it as usual.
  * - **The Hot Jupiter swings round.** When it starts hunting, and every `giants.interval` s of
  *   hunting, if no blocking giant is within `giants.range` of the Bunny, a `hot_jupiter` lands near
  *   the Bunny (between the Bunny and the Sun the first time), at least the type's size and
