@@ -127,7 +127,7 @@ import { bodyRadius, weakPointBearing } from '../src/hazards/readout';
 import { isStunned } from '../src/hazards/status';
 import { viewRadiusFor } from '../src/systems/camera';
 import { passesUnder } from '../src/systems/collision';
-import { reachableBy } from '../src/systems/spawner';
+import { mainFloor, reachableBy } from '../src/systems/spawner';
 import { wrapWidth } from '../src/world/wrap';
 
 /**
@@ -137,8 +137,21 @@ import { wrapWidth } from '../src/world/wrap';
  */
 const BOXED_IN_CELLS = 64;
 
+/** The bot leaves Debris in pockets a Bunny this many times its size could not leave (Bot.inPocket). */
+const POCKET_GROWTH = 1.2;
+
 /** Policy 'grow': the berth (Bunny radii past the boss's body) the bot keeps while it feeds for the whole fight. */
 const GROW_BERTH_RADII = 4;
+
+/** While feeding, the berth (Bunny radii past the body) the bot keeps round a stunned boss (it does no contact damage). */
+const STUNNED_BERTH_RADII = 0.5;
+
+/**
+ * Stuck (it moved less than half its radius in 0.8 s): for this long the bot keeps only off a
+ * boss's body, as round a stunned one. A boss wedged behind furniture and the berth round it held
+ * a feeding bot against a wall for minutes.
+ */
+const BOSS_UNPIN_SECONDS = 3;
 
 /** Policy 'grow': within this many Bunny radii of the boss's body, the bot heads away along the floor before it eats on. */
 const ESCAPE_RADII = 2;
@@ -485,6 +498,10 @@ class Bot implements InputSource {
   private readonly chaseGiveUp = new Map<number, number>();
   /** Policy 'grow': heading away from the boss along the floor (`escape`), so the Hazards' push is eased off. */
   private escaping = false;
+  /** `mainFloor` for a Bunny POCKET_GROWTH × its size (rebuilt as it grows or the layout changes). */
+  private pocketTest: { layout: unknown; radius: number; test: ReturnType<typeof mainFloor> } | null = null;
+  /** Until this Run time the bot keeps only off a boss's body (BOSS_UNPIN_SECONDS after it got stuck). */
+  private unpinUntil = -1;
   /** The Pickup or Decoy being headed for, since when, and the ones given up on (until a Run time). */
   private detour: object | null = null;
   private detourSince = 0;
@@ -619,7 +636,12 @@ class Bot implements InputSource {
       // Real cm floors (30 cm) are divided by the Area's unit (10 m per unit in the Region). A boss
       // the Bunny is too small to hurt is given a wide berth while it feeds (a narrower one while it
       // grows the boss out: it feeds for the whole fight, and the wide one pinned it to the walls).
-      const danger = reach + Math.max(30 / this.run.unit, r * (feeding ? (this.policy === 'grow' ? GROW_BERTH_RADII : 8) : 3));
+      // While feeding, the bot only keeps off the body of a stunned boss (it does no contact damage;
+      // a wide berth round one stunned beside a corner pinned the bot there, stun after stun), and of
+      // any boss for a few seconds after it got stuck (BOSS_UNPIN_SECONDS), so it can slip away.
+      const calm = !!h.def.boss && (isStunned(h) || this.run.time < this.unpinUntil);
+      const berth = feeding ? (calm ? STUNNED_BERTH_RADII : this.policy === 'grow' ? GROW_BERTH_RADII : 8) : 3;
+      const danger = reach + Math.max(30 / this.run.unit, r * berth);
       if (d < danger) this.nearDanger.push({ x: -dx / d, z: -dz / d });
       if (d < danger) {
         const w = (danger - d) / (danger - reach * 0.9);
@@ -679,7 +701,7 @@ class Bot implements InputSource {
    * boss at a distance (hazardSteer) and would stall between the two.
    */
   private pastBoss(x: number, z: number, feeding: boolean): boolean {
-    if (!feeding) return false;
+    if (!feeding || this.run.time < this.unpinUntil) return false;
     const b = this.run.bunny;
     const boss = this.run.hazards.hazards.find((h) => h.def.boss && !h.dead && h.health && !isStunned(h));
     return !!boss && segmentGap(b.x, b.z, x, z, boss.x, boss.z) < bodyRadius(boss) + b.radius * BOSS_SHY_RADII;
@@ -699,6 +721,21 @@ class Bot implements InputSource {
     return h.def.boss ? isStunned(h) : dashes <= CHASE_MAX_DASHES;
   }
 
+  /**
+   * (x, z) is in a pocket: no floor that a Bunny POCKET_GROWTH × its size fits on and that joins the
+   * rest of the layout lies within `reach`. A bot that fed in a pocket (between a bed, a desk and the
+   * walls) grew too big for its way out and stayed there for minutes.
+   */
+  private inPocket(x: number, z: number, reach: number): boolean {
+    const r = this.run.bunny.radius;
+    const p = this.pocketTest;
+    if (!p || p.layout !== this.run.house || r > p.radius * 1.08 || r < p.radius * 0.92) {
+      this.pocketTest = { layout: this.run.house, radius: r, test: mainFloor(this.run.house, r * 1.05 * POCKET_GROWTH) };
+    }
+    const test = this.pocketTest!.test;
+    return !!test && !test(x, z, reach);
+  }
+
   private pickTarget(): void {
     const { bunny, debris, house } = this.run;
     const r = bunny.radius;
@@ -714,7 +751,7 @@ class Bot implements InputSource {
     const pastBoss = (x: number, z: number) => this.pastBoss(x, z, feed);
     // Growing it out with the boss closing in: get away along the floor first.
     this.escaping = false;
-    if (feed && this.policy === 'grow' && healthBoss && !isStunned(healthBoss) && this.escape(healthBoss)) return;
+    if (feed && this.policy === 'grow' && healthBoss && !isStunned(healthBoss) && this.run.time >= this.unpinUntil && this.escape(healthBoss)) return;
     const near = debris.query(bunny.x, bunny.z, viewRadiusFor(r, this.run.tier) * sight * (feed ? 1.5 : 1));
     // Against Sagittarius A*, leave star clusters for it to choke on (two quickly stun it).
     const sgr = this.run.hazards.hazards.find((h): h is SagittariusA => h instanceof SagittariusA && !h.dead && !canAbsorb(r, ratio, h.size));
@@ -722,6 +759,7 @@ class Bot implements InputSource {
     let bestScore = 0;
     for (const d of near) {
       if (!canAbsorbDebris(bunny, d) || (anySizeOnly && !d.anySize) || (sgr && sgr.sgr.clusters.meals[d.type.id] !== undefined) || (this.blacklist.get(d.id) ?? 0) > this.run.time || !reachableBy(house, d.x, d.z, d.size, r) || pastBoss(d.x, d.z)) continue;
+      if (this.inPocket(d.x, d.z, r + d.size)) continue;
       const crow = Math.hypot(d.x - bunny.x, d.z - bunny.z);
       const worth = (eatNear ? 1 : (d.size / r) ** 3 * d.type.mass) * (feed && d.anySize ? 3 : 1);
       const quick = worth / (crow + r);
@@ -987,6 +1025,7 @@ class Bot implements InputSource {
         if (this.target) this.blacklist.set(this.target.id, this.run.time + 10);
         this.target = null;
         this.replan = 0;
+        this.unpinUntil = this.run.time + BOSS_UNPIN_SECONDS;
       }
       this.lastPos = { x: bunny.x, z: bunny.z };
       this.stuckTimer = 0;
@@ -1036,7 +1075,9 @@ class Bot implements InputSource {
       }
     }
     const m = Math.hypot(mx, mz) || 1;
-    const dash = avoid.urgent && this.dashTimer <= 0;
+    // No dodge Dash that would land it in a pocket (one flung a Bunny through a gap it then grew too big to leave).
+    const pocketAhead = () => [1, 2, 3, 4, 5].some((k) => this.inPocket(bunny.x + (mx / m) * bunny.radius * k, bunny.z + (mz / m) * bunny.radius * k, bunny.radius * 0.5));
+    const dash = avoid.urgent && this.dashTimer <= 0 && !pocketAhead();
     if (dash) this.dashTimer = 1;
     return { moveX: mx / m, moveZ: mz / m, dash };
   }
@@ -1238,6 +1279,11 @@ for (const characterId of parityOnly ? [] : chars) {
     let bossWon = false;
     if (bossOnly) {
       events.on('bossDefeated', () => (bossWon = true));
+      // As in the parity check: a break-only bot's boss cannot be absorbed.
+      if (mainPolicy === 'break') events.on('bossSpawned', (e) => {
+        const h = run.hazards.hazards.find((x) => x.id === e.hazardId);
+        if (h?.health) (h.health.opts as { absorbable?: boolean }).absorbable = false;
+      });
       enterBossRoom(run);
     }
     const perkRng = new Rng(`${seed}:perks`);
