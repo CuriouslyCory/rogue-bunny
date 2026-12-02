@@ -214,7 +214,7 @@ export function setKeepsakeTracker(t: KeepsakeTracker | null): void {
   installed = t;
 }
 
-/** Narrator line for a boss's Keepsake drop (docs/design.md, deadpan). */
+/** Narrator line for a boss's Keepsake drop (docs/legacy/design.md, deadpan). */
 export function dropCaption(bossId: string, bossName: string): string {
   switch (bossId) {
     case 'robovac_9000':

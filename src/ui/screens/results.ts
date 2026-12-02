@@ -45,7 +45,7 @@ export interface ResultsSection {
 const sections = new Map<string, ResultsSection>();
 
 /**
- * Where the story stopped (docs/story.md): "Swept up in Chapter 3 · Title" after a death, the
+ * Where the story stopped (docs/legacy/story.md): "Swept up in Chapter 3 · Title" after a death, the
  * last Area's cleared line after a win. Null when the narrator is off.
  */
 export function storyResultLine(e: RunResult): { lead: string; text: string } | null {

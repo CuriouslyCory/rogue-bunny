@@ -1,5 +1,5 @@
 /**
- * The ending's sound (docs/story.md "Ending sequence"), played on `storyCue` (src/audio/index.ts).
+ * The ending's sound (docs/legacy/story.md "Ending sequence"), played on `storyCue` (src/audio/index.ts).
  * Everything goes through one bus that `stop` fades out when the ending is left, so skipping it
  * cuts the fire and the shimmer cleanly. Timings inside a shot follow `ENDING_BEATS`.
  */

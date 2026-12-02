@@ -227,7 +227,7 @@ export class Sfx {
     a.noise({ filter: 'highpass', freq: 5000, delay: 1.25, attack: 0.05, decay: 1.5, gain: 0.05 });
   }
 
-  /** Footsteps walking away on sand, `delay` s from now (docs/story.md: intro shot 3 and ending shot 6). */
+  /** Footsteps walking away on sand, `delay` s from now (docs/legacy/story.md: intro shot 3 and ending shot 6). */
   footstepsReceding(delay = 0, dest?: AudioNode): void {
     if (!this.a.ready) return;
     const a = this.a;

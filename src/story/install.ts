@@ -34,7 +34,7 @@ export function installStory(game: Game, opts: StoryOptions = {}): void {
     if (e.to === 'title') requestIntro(false);
   });
 
-  // One-off Debris (docs/story.md: Voyager 1, the Moon…): a line the first time per Run.
+  // One-off Debris (docs/legacy/story.md: Voyager 1, the Moon…): a line the first time per Run.
   const told = new Set<string>();
   game.events.on('runStarted', () => told.clear());
   game.events.on('debrisAbsorbed', (e) => {

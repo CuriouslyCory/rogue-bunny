@@ -1,5 +1,5 @@
 /**
- * The diegetic intro's script (docs/story.md "Intro sequence"), headless: where the camera stands
+ * The diegetic intro's script (docs/legacy/story.md "Intro sequence"), headless: where the camera stands
  * for each shot, where the four dropped things land and where the slippers walk, all worked out
  * from the House layout round the couch the Bunny spawns under. src/story/intro.ts plays it.
  *
