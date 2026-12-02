@@ -88,7 +88,7 @@ function keepIn(area: AreaTuning, zone: RoomType, rng: Rng): boolean {
 
 /**
  * Largest real radius (cm) a Bunny entering at `from` (real cm) reaches from the Debris now in the
- * Run, absorbing smallest first whatever its size and Tier allow, growing as `Run.absorbMass` does
+ * Run, absorbing smallest first whatever its size, Tier and reach (`reachableBy`) allow, growing as `Run.absorbMass` does
  * (the Bunny's absorb ratio and growth multiplier, the Area's growth). Debris topped up later and
  * Hazard scrap are extra. A Floor Room is stocked to a target of this (`RoomDebris.reach`).
  */
@@ -108,6 +108,8 @@ export function roomReach(run: Run, from: number): number {
     if (d.size > r * ratio) break;
     const lock = d.type.lockedUntilTier;
     if (lock !== undefined && tierForRadius(r * unit).index < lock) continue;
+    // Tucked under furniture the Bunny is now too big to roll under (it only gets bigger).
+    if (!reachableBy(run.house, d.x, d.z, d.size, r)) continue;
     r = growRadius(r, d.size, d.type.mass, mult, growthFactorAt(r * unit) * areaGrowth);
   }
   return r * unit;
@@ -218,7 +220,7 @@ export class DebrisSpawner implements System {
       const tier = tierForRadius(r).index;
       const t = rng.weighted(debris.types, (tt) => (tt.size <= cap && tt.size >= cap * 0.4 && !(tt.lockedUntilTier !== undefined && tier < tt.lockedUntilTier) ? roomWeight(tt, room.type) * tt.size ** 3 : 0));
       if (!t || len2(x - bunny.x, z - bunny.z) < bunny.radius + t.size * 2) continue;
-      if (!isFloorFree(house, x, z, t.size) || (tries < 2000 && !clutterFree(debris, x, z, t.size))) continue;
+      if (!isFloorFree(house, x, z, t.size) || !reachableBy(house, x, z, t.size, r / bunny.unit) || (tries < 2000 && !clutterFree(debris, x, z, t.size))) continue;
       if (debris.spawn(this.typeIndex(run, t), x, z, rng)) n++;
     }
   }

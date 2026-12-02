@@ -4,7 +4,7 @@ import { TUNING } from '../data/tuning';
 import { Run } from '../game/run';
 import { hazardFloorFree } from '../hazards/common';
 import { collisionSystem, wallRadiusAt } from './collision';
-import { clutterFree, clutterSpacing, reachableBy } from './spawner';
+import { clutterFree, clutterSpacing, reachableBy, roomReach } from './spawner';
 import { floorPointVisible, spawnView } from './camera';
 
 const makeRun = (seed = 'collision') => new Run(new EventBus(), { seed, characterId: 'lint' });
@@ -102,6 +102,23 @@ describe('spawner placement rules', () => {
     expect(reachableBy(run.house, cx, cz, 2, bed.clearance / 2 + 1)).toBe(false);
     // Poking out past the edge stays reachable.
     expect(reachableBy(run.house, bed.rect.minX + 1, cz, 2, 40)).toBe(true);
+  });
+
+  it('a Room\'s reach (its Debris budget) leaves out Debris under furniture the Bunny is too big to roll under', () => {
+    const run = makeRun();
+    const bed = run.house.obstacles.find((o) => o.kind === 'furniture' && o.clearance >= 20 && o.rect.maxX - o.rect.minX > 100)!;
+    const cx = (bed.rect.minX + bed.rect.maxX) / 2;
+    const cz = (bed.rect.minZ + bed.rect.maxZ) / 2;
+    const r = bed.clearance / 2 + 1; // just too big to pass under the bed
+    const entry = r * run.bunny.unit;
+    const i = run.debris.types.findIndex((t) => t.lockedUntilTier === undefined && t.size < r * 0.3);
+    const spot = openFloor(run);
+    run.debris.clear();
+    run.debris.spawn(i, cx, cz, run.rng, { size: r * 0.3 });
+    expect(roomReach(run, entry)).toBe(entry);
+    run.debris.clear();
+    run.debris.spawn(i, spot.x, spot.z, run.rng, { size: r * 0.3 });
+    expect(roomReach(run, entry)).toBeGreaterThan(entry);
   });
 
   it('keeps clutter far enough apart for a Bunny that can neither absorb nor push it', () => {

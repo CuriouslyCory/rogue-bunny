@@ -94,7 +94,7 @@ Map of the code for agents and humans. It documents the code as it stands: the i
 | 550 | `pickups` (`PickupManager`) | collect floor Pickups, expire timed effects |
 | 600 | `growth` | per Tier crossed: queues a Perk draft (`run.perkDraft.queue()`), then emits `tierUp`; records `run.tierTimes` |
 | 640 | `door` | on a Floor: opens a Feeding Room's Door once its goal is met and the Bunny is big enough (`doorOpens`) |
-| 650 | `exit` | once the area's exit is open, touching it moves the Run to the next area; on a Floor, `run.passDoor()` (next Room, or a victory through the front door) |
+| 650 | `exit` | once the area's exit is open, touching it moves the Run to the next area; on a Floor, a Feeding Room's doorway calls `run.reachDoor()` (opens the Floor map; headless callers call `run.passDoor()` themselves) and the Boss Room's front door calls `run.passDoor()` (a victory) |
 | 700 | `spawner` (`DebrisSpawner`) | every 0.25 s: cull far tiny Debris, top up meaningful absorbables on floor that is off screen (`floorPointVisible`), reachable (`reachableBy`) and not cluttered (`clutterFree`) |
 
 Add your own with `run.addSystem({ id, order, update(dt, run) })` (e.g. listen to `runStarted` and add it to `game.run`).

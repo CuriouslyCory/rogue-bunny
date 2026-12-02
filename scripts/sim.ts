@@ -18,7 +18,7 @@
  * through the front door, which wins the Run. It Dashes into Roombas' weak points (rear and sides)
  * once a Dash would hurt them. The summary prints one line per Character: Floors cleared, deaths,
  * timeouts, the map rows reached and the median time per row. The sim exits non-zero when any
- * Character fails to clear the Floor on any seed.
+ * Character fails to clear the Floor on any seed (not with --no-hazards, which has no boss to clear).
  *
  * When an area boss falls (Robo-Vac 9000, Street Sweeper, Garbage Truck, Incinerator, Ice Sheet, Orbital Sweeper, the Sun, Sagittarius A*) the bot does not walk to
  * the exit: the Run moves straight to the next area (logged), so outdoor, city, region, continent, globe, solar system, galaxy and universe pacing
@@ -1079,7 +1079,8 @@ for (const [id, s] of Object.entries(summary)) {
     const fl = s.floor;
     const reached = fl.reached.map((n, k) => `${k + 1}:${n}`).join(' ');
     const rooms = `${fl.roomTimes.map((xs, k) => `${k + 1} ${fmt(med(xs))}`).join('  ')}  Boss Room ${fmt(med(fl.bossTimes))}`;
-    const verdict = fl.cleared.length === fl.runs ? 'PASS' : 'FAIL';
+    // --no-hazards spawns no boss, so the Floor cannot be cleared: report it without a verdict.
+    const verdict = !withHazards ? 'n/a (no Hazards, no boss)' : fl.cleared.length === fl.runs ? 'PASS' : 'FAIL';
     if (verdict === 'FAIL') floorFailed = true;
     const shapes = [4, 5].map((n) => `${n} rows ×${fl.rows.filter((r) => r === n).length}`).join(', ');
     console.log(`          Floor ${verdict}: cleared ${fl.cleared.length}/${fl.runs} (median ${fmt(med(fl.cleared))}), died ${fl.died}, timed out ${fl.timeout} · ${shapes} · rows reached ${reached} · time per Feeding row, then the Boss Room (median) ${rooms}`);

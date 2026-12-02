@@ -10,6 +10,7 @@ import { CHARACTERS } from '../data/characters';
 import { HOUSE_FLOOR } from '../data/floor';
 import { floorPaths } from '../world/floorGraph';
 import { debrisLocked, growRadius, growthFactorAt } from '../systems/absorb';
+import { reachableBy } from '../systems/spawner';
 import { HAZARD_HEALTH, HIT } from '../data/massHealth';
 import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
 import { hazardFloorFree } from '../hazards/common';
@@ -70,7 +71,8 @@ function dashInto(run: Run): void {
 
 /**
  * Largest real radius (cm) a Bunny entering at `entry` reaches from the Room's Debris at entry
- * alone: absorbing smallest first whatever it can absorb (size and Tier locks), growing as the
+ * alone: absorbing smallest first whatever it can absorb and reach (size, Tier locks, not stranded
+ * under furniture it is too big to roll under), growing as the
  * Run does (`Run.absorbMass`). Debris topped up later and Hazard scrap are extra.
  */
 function debrisReach(run: Run, entry: number): number {
@@ -80,7 +82,7 @@ function debrisReach(run: Run, entry: number): number {
   list.sort((x, y) => x.size - y.size);
   b.setRadius(entry / b.unit);
   for (const d of list) {
-    if (d.size > b.radius * b.stats.get('absorbRatio') || debrisLocked(b, d)) continue;
+    if (d.size > b.radius * b.stats.get('absorbRatio') || debrisLocked(b, d) || !reachableBy(run.house, d.x, d.z, d.size, b.radius)) continue;
     b.setRadius(growRadius(b.radius, d.size, d.type.mass, b.stats.get('growthMultiplier'), growthFactorAt(b.realRadius) * AREAS.house.growth));
   }
   return b.realRadius;
