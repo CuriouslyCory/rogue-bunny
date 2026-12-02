@@ -483,8 +483,10 @@ describe('director in a headless Run', () => {
     events.on('bossSpawned', () => boss++);
     for (let i = 0; i < 60 * 40 && !run.ended; i++) run.update(1 / 60);
     expect(spawned.length).toBeGreaterThan(0);
-    // The start Room's own spawn table (Roombas only), not the House's Tier tables.
-    expect(new Set(spawned)).toEqual(new Set(Object.keys(run.floor!.room.hazards.types)));
+    // The start Room's own spawn table (its teaching Micro Roomba first, then Roombas), not the House's Tier tables.
+    const table = run.floor!.room.hazards;
+    expect(spawned[0]).toBe(table.first?.[0]);
+    expect(new Set(spawned)).toEqual(new Set([...(table.first ?? []), ...Object.keys(table.types)]));
     expect(boss).toBe(0);
 
     // Growing to the boss's Tier in a Feeding Room does not bring it; the Boss Room does.

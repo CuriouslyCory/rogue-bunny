@@ -8,13 +8,23 @@
  * fill ahead of it for the gravity still flowing in (`pending`), a tick at each notch and the
  * notch pips in its title (hud.css). The UI layer may restyle `.hud-widget-boss-health` and
  * `.hud-widget-boss-tug`.
+ *
+ * Hit pips (docs/design.md, "Reading it at a glance"): over each Hazard with health near the Bunny
+ * (`readoutRange`), a tag with one pip per Dash that breaks it from the Bunny's current mass,
+ * counting damage already done (`hazardDashes`), or the "too small" mark while a Dash would do
+ * nothing. A boss with a health pool shows the same pips on its card, over its health bar. The
+ * tags are a pool of DOM elements in one layer under the HUD cards, moved with a transform each
+ * frame and rebuilt only when their count changes.
  */
+import { Vector2, Vector3 } from 'three';
 import type { Game } from '../game/game';
 import { h } from '../ui/screens';
+import { HAZARD_HEALTH } from '../data/massHealth';
 import { AREAS } from '../data/areas';
 import { formatLength } from '../data/units';
 import { absorbRadiusFor } from './common';
 import type { Hazard } from './index';
+import { bodyRadius, hazardDashes, readoutRange } from './readout';
 import { RoboVac9000 } from './robovac';
 import { expansionNotch, TheExpansion } from './theExpansion';
 import './hud.css';
@@ -32,7 +42,112 @@ function renderPips(row: HTMLElement, left: number, max: number): void {
   row.setAttribute('aria-label', `${left} of ${max} hits left`);
 }
 
+/**
+ * Hit pips for one Hazard: `set(dashes)` shows that many pips, or the "too small" mark for null.
+ * Its children are rebuilt only when the value changes.
+ */
+class DashPips {
+  readonly el = h('div', { className: 'dash-pips', role: 'img' });
+  private shown: number | null | undefined;
+
+  constructor(private readonly tooSmallText: string) {}
+
+  set(dashes: number | null): void {
+    if (dashes === this.shown) return;
+    this.shown = dashes;
+    const small = dashes === null;
+    this.el.classList.toggle('too-small', small);
+    if (small) {
+      this.el.replaceChildren(h('span', { className: 'dash-too-small' }, this.tooSmallText));
+      this.el.setAttribute('aria-label', 'Too small: a Dash does nothing to it yet');
+      return;
+    }
+    const n = Math.min(dashes, HAZARD_HEALTH.maxHits);
+    if (this.el.children.length !== n || this.el.querySelector('.dash-too-small')) {
+      this.el.replaceChildren(...Array.from({ length: n }, () => h('span', { className: 'dash-pip' })));
+    }
+    this.el.setAttribute('aria-label', n === 1 ? 'One Dash breaks it' : `${n} Dashes break it`);
+  }
+}
+
+/** Most hit-pip tags shown at once (the nearest Hazards first, by distance from the Bunny). */
+const MAX_TAGS = 8;
+/** Scratch list of the Hazards in range, sorted nearest first each frame. */
+const near: { hz: Hazard; d: number }[] = [];
+/** A tag sits above its Hazard on screen, this many on-screen body radii up from its centre. */
+const TAG_LIFT = 1.25;
+
+const _p = new Vector3();
+const _q = new Vector3();
+const _size = new Vector2();
+
+/** The hit-pip tags over Hazards near the Bunny (see the file header). */
+function installHazardTags(game: Game): void {
+  const layer = h('div', { className: 'hazard-tags' });
+  layer.setAttribute('aria-hidden', 'true');
+  const pool: Array<{ el: HTMLElement; pips: DashPips; x: number; y: number; shown: boolean }> = [];
+  const tag = (i: number) => {
+    let t = pool[i];
+    if (!t) {
+      const pips = new DashPips('too small');
+      const el = h('div', { className: 'hazard-tag' }, pips.el);
+      el.hidden = true;
+      layer.append(el);
+      t = { el, pips, x: NaN, y: NaN, shown: false };
+      pool.push(t);
+    }
+    return t;
+  };
+  game.hud.addWidget({
+    id: 'hazard-tags',
+    el: layer,
+    update(g) {
+      const run = g.run;
+      let used = 0;
+      if (run && !run.ended) {
+        const b = run.bunny;
+        const range = readoutRange(run);
+        g.camera.updateMatrixWorld();
+        g.renderer.getSize(_size);
+        near.length = 0;
+        for (const hz of run.hazards.hazards) {
+          if (hz.dead || !hz.health || hz.intangible) continue;
+          const d = Math.hypot(hz.x - b.x, hz.z - b.z) - bodyRadius(hz);
+          if (d <= range) near.push({ hz, d });
+        }
+        near.sort((a, c) => a.d - c.d);
+        for (const { hz } of near) {
+          if (used >= MAX_TAGS) break;
+          const r = bodyRadius(hz);
+          _p.set(hz.x, 0, hz.z).project(g.camera);
+          if (_p.z > 1 || Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.05) continue;
+          // The body's radius on screen, from a point on its rim across the view.
+          _q.set(hz.x + r, 0, hz.z).project(g.camera);
+          const screenR = Math.hypot((_q.x - _p.x) * _size.x, (_q.y - _p.y) * _size.y) * 0.5;
+          const t = tag(used++);
+          t.pips.set(hazardDashes(run, hz));
+          const x = Math.round(((_p.x + 1) / 2) * _size.x);
+          const y = Math.round(((1 - _p.y) / 2) * _size.y - screenR * TAG_LIFT);
+          if (x !== t.x || y !== t.y) {
+            t.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
+            t.x = x;
+            t.y = y;
+          }
+          if (!t.shown) t.el.hidden = !(t.shown = true);
+        }
+      }
+      for (let i = used; i < pool.length; i++) {
+        const t = pool[i]!;
+        if (t.shown) t.el.hidden = !(t.shown = false);
+      }
+    },
+  });
+  // Under the HUD cards, over the whole view (not in a corner slot).
+  game.hud.el.prepend(layer);
+}
+
 export function installHazardHud(game: Game): void {
+  installHazardTags(game);
   // Fight news is stale a few seconds late: while a narrator caption holds the banner, it is a toast.
   const announce = (title: string, subtitle: string, duration: number) => {
     // Keyed by the whole text, so a new hit count doesn't merge into an older one.
@@ -84,10 +199,12 @@ export function installHazardHud(game: Game): void {
 
   const name = h('div', { className: 'boss-health-name' });
   const pips = h('div', { className: 'boss-pips', role: 'img' });
+  // A boss with a health pool: the same hit pips as over a Hazard, or the "too small" mark.
+  const dashes = new DashPips('Too small to hurt it');
   const barFill = h('div', { className: 'boss-health-fill' });
   const bar = h('div', { className: 'boss-health-bar', role: 'img' }, barFill);
   const absorb = h('div', { className: 'boss-health-absorb' });
-  const card = h('div', { className: 'boss-health' }, name, pips, bar, absorb);
+  const card = h('div', { className: 'boss-health' }, name, pips, dashes.el, bar, absorb);
   card.hidden = true;
   let shownLeft = -1;
   game.hud.addWidget({
@@ -105,8 +222,9 @@ export function installHazardHud(game: Game): void {
       if (name.textContent !== boss.def.name) name.textContent = boss.def.name;
       // Health pool (bar) or the inherited Hits (pips).
       pips.hidden = !health;
-      bar.hidden = !hp;
+      bar.hidden = dashes.el.hidden = !hp;
       if (hp) {
+        dashes.set(hazardDashes(run, boss));
         const pct = Math.ceil(hp.fraction * 100);
         barFill.style.width = `${pct}%`;
         bar.setAttribute('aria-label', `${pct}% health left`);

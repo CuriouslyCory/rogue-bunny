@@ -26,6 +26,7 @@ import { getTier, MAX_TIER, tierProgress } from '../data/tiers';
 import { AREAS, pastNextArrival } from '../data/areas';
 import { EVERYTHING_TIER, formatAmount, formatLength, lengthUnitFor } from '../data/units';
 import { hazardRegistry } from '../hazards';
+import { hitPreview } from '../hazards/readout';
 import type { Game } from '../game/game';
 import { perkRegistry } from '../perks';
 import { pickupRegistry } from '../pickups';
@@ -481,7 +482,8 @@ const CORE_RISE_SECONDS = 2.5;
  * The Floor card (mass is health, so no hearts): which Room of the Floor the Bunny is in, the mass
  * bar (docs/design.md, "Mass is health": the radius, the current Room's Core line, which moves up
  * with a short "Core rises" flash when a Room is entered, and the current Room's Door window, on a
- * scale from 0), the Room goal's progress or in the Boss Room what opens the front
+ * scale from 0; "Reading it at a glance": the hit preview, the part of the fill a hit from the
+ * nearest Hazard would take, red when it would take the Bunny below the Core), the Room goal's progress or in the Boss Room what opens the front
  * door, the Lint held and, in a Lint Trader's Room, a button back to the stall (B). Hidden for a
  * Run off the Floor (a later Area).
  */
@@ -490,7 +492,10 @@ function roomWidget(hud: Hud, game: Game): void {
   const massWindow = h('div', { className: 'mass-window' });
   const massFill = h('div', { className: 'mass-fill' });
   const massCore = h('div', { className: 'mass-core' });
-  const mass = h('div', { className: 'mass-bar' }, massWindow, massFill, massCore);
+  // The hit preview: the part of the fill a hit from the nearest Hazard would take (`hitPreview`).
+  const massPreview = h('div', { className: 'mass-preview' });
+  massPreview.hidden = true;
+  const mass = h('div', { className: 'mass-bar' }, massWindow, massFill, massPreview, massCore);
   mass.setAttribute('role', 'meter');
   mass.setAttribute('aria-valuemin', '0');
   const massRadius = h('span', { className: 'mass-radius' });
@@ -569,12 +574,22 @@ function roomWidget(hud: Hud, game: Game): void {
         massWindow.style.left = pct(doors.min);
         massWindow.style.width = `${(((Number.isFinite(doors.max) ? Math.min(doors.max, top) : top) - Math.min(doors.min, top)) / top) * 100}%`;
       }
+      // Where a hit from the nearest Hazard would leave the Bunny: red when it would end the Run.
+      const preview = hitPreview(run);
+      massPreview.hidden = !preview;
+      if (preview) {
+        const from = Math.max(0, Math.min(preview.realRadius, size));
+        massPreview.style.left = pct(from);
+        massPreview.style.width = `${(((Math.min(size, top) - Math.min(from, top)) / top) * 100).toFixed(1)}%`;
+      }
+      massPreview.classList.toggle('lethal', !!preview?.lethal);
       mass.classList.toggle('near-core', size < core * MASS_BAR_WARN);
       mass.classList.toggle('in-window', !!doors && size >= doors.min && size <= doors.max);
       mass.setAttribute('aria-valuemax', top.toFixed(2));
       mass.setAttribute('aria-valuenow', size.toFixed(2));
       const doorText = doors ? (Number.isFinite(doors.max) ? `Doors ${cm(doors.min)}–${cm(doors.max)}` : `Doors from ${cm(doors.min)}`) : '';
-      mass.setAttribute('aria-label', `Size ${cm(size)}, Core ${cm(core)}${doorText ? `, ${doorText}` : ''}`);
+      const hitText = preview ? (preview.lethal ? `, a hit from the ${preview.hazard.def.name} ends the Run` : `, a hit from the ${preview.hazard.def.name} leaves ${cm(preview.realRadius)}`) : '';
+      mass.setAttribute('aria-label', `Size ${cm(size)}, Core ${cm(core)}${doorText ? `, ${doorText}` : ''}${hitText}`);
       set(massRadius, cm(size));
       // Each Room's Core is set on entry: when it goes up, the line and its label flash.
       if (shownCore > 0 && core > shownCore * (1 + 1e-6)) {

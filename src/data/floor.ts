@@ -185,6 +185,8 @@ export interface FloorPlan {
     readonly startClusterRadius: { readonly first: number; readonly later: number };
     /** By how far along the Floor the Room's row is (the first at the start Room, the last at the row before the Boss Room). */
     readonly stages: readonly FeedingStage[];
+    /** The start Room's Hazard table, in place of its stage's (it brings the teaching Hazard first). */
+    readonly startHazards?: TierSpawnTable;
   };
   readonly ambush: {
     /** Seconds from entering to the first wave, and from a wave's end to the next. */
@@ -243,6 +245,9 @@ export const HOUSE_FLOOR: FloorPlan = {
       // Later the Bunny can break them (from about 55 % of a Roomba's size).
       { scatterPerM2: 16, hazards: { budget: [1, 2], interval: [10, 8], types: { roomba: { weight: 1, max: 2 } } }, graceSeconds: 8 },
     ],
+    // "Same size, one Dash" (docs/design.md, "Reading it at a glance"): a Micro Roomba the Bunny's
+    // size comes first, then the Roomba to keep away from.
+    startHazards: { first: ['micro_roomba'], budget: [2, 2], interval: [14, 12], types: { roomba: { weight: 1, max: 1 } } },
   },
   ambush: {
     firstWaveSeconds: 4,

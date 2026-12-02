@@ -78,6 +78,14 @@ export interface Hazard {
    * size (unless `absorbable`). Without it the inherited absorb rule applies.
    */
   readonly health?: HazardHealth;
+  /** Facing (radians about +Y; 0 faces +Z), for Hazards that have one (`BaseHazard`). */
+  readonly yaw?: number;
+  /**
+   * Its weak point as an arc of its body (src/data/massHealth.ts WEAK_POINTS): the Bunny's centre
+   * more than this many radians off its facing (`yaw`) is on it (`onWeakSide`). Undefined: none.
+   * `BaseHazard` builds `inWeakPoint` and the weak-point arc on its floor ring from it.
+   */
+  readonly weakAngle?: number;
   /** True if the Bunny centred at (x, z) touches this Hazard's weak point (while stunned the whole body is one). */
   inWeakPoint?(x: number, z: number): boolean;
   /** A Dash into the weak point took `damage` health (not called for the Dash that breaks it). */

@@ -15,6 +15,8 @@ export const DECAL_COLORS = {
   air: '#e6f6ff',
   wet: '#4aa3ff',
   absorbable: '#5cff8a',
+  /** A Hazard's weak-point arc on its floor ring (`BaseHazard`); used for nothing else. */
+  weakPoint: '#ff3ddc',
 } as const;
 
 function decalMaterial(color: string, opacity: number): MeshBasicMaterial {

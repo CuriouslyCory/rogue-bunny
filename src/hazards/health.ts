@@ -9,6 +9,9 @@
  *   coreRadius(realRadius, unit?)             a Core of CORE.share × a radius: a hit below it ends the Run
  *   roomCore(entryMin, arrival, unit?)        a Room's Core, set on entry (`Run.enterRoom`)
  *   dashReachRadius(size, toughness)          the smallest radius whose Dash hurts a Hazard
+ *   dashesToBreak(radius, size, toughness, damageTaken?, mult?)
+ *                                             Dashes left to break it (hit pips), or null ("too small")
+ *   onWeakSide(hx, hz, yaw, weakAngle, x, z)  is (x, z) on a Hazard's weak-point arc
  *
  * `HazardHealth` is a Hazard's health state (damage taken, the last Dash that landed). Hazards
  * that carry one are Broken, not outgrown: the HazardManager never absorbs them by size (bosses
@@ -48,6 +51,37 @@ export function dashHit(radius: number, size: number, toughness: number, multipl
   const max = hazardMaxHealth(size, toughness);
   if (damage <= 0 || max / damage > HAZARD_HEALTH.maxHits) return { damage: 0, tooSmall: true };
   return { damage, tooSmall: false };
+}
+
+/**
+ * Pure: how many Dashes into the weak point a Bunny of `radius` needs to break a Hazard of `size`
+ * and `toughness` that has already taken `damageTaken` (docs/design.md, "Reading it at a glance":
+ * the hit pips), or null while a Dash would do nothing (`dashHit` is too small: the "too small"
+ * mark). The HUD and the sim's bot both read it.
+ */
+export function dashesToBreak(radius: number, size: number, toughness: number, damageTaken = 0, multiplier = 1): number | null {
+  const hit = dashHit(radius, size, toughness, multiplier);
+  if (hit.tooSmall) return null;
+  const left = Math.max(0, hazardMaxHealth(size, toughness) - damageTaken);
+  if (left <= 0) return 0;
+  // The epsilon keeps "same size, one Dash" at 1 when the masses are equal up to rounding; a living
+  // Hazard (health left) always needs at least one more Dash.
+  return Math.max(1, Math.ceil(left / hit.damage - 1e-9));
+}
+
+/** `dashesToBreak` for a Hazard's health state: its size, toughness and the damage it has taken. */
+export function healthDashes(radius: number, hp: HazardHealth): number | null {
+  return dashesToBreak(radius, hp.size, hp.toughness, hp.damage);
+}
+
+/**
+ * Pure: true if the point (x, z) is on the weak-point arc of a Hazard at (hx, hz) facing `yaw`:
+ * more than `weakAngle` radians off its facing (0 = straight ahead; 0 makes the whole body weak).
+ */
+export function onWeakSide(hx: number, hz: number, yaw: number, weakAngle: number, x: number, z: number): boolean {
+  let a = Math.atan2(x - hx, z - hz) - yaw;
+  a = Math.atan2(Math.sin(a), Math.cos(a));
+  return Math.abs(a) > weakAngle;
 }
 
 /**
