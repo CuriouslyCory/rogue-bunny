@@ -98,6 +98,18 @@ describe('Dashes to break (hit pips)', () => {
   });
 });
 
+describe('a living Hazard always shows a Dash', () => {
+  it('rounds a tiny remaining health up to one Dash, never zero', () => {
+    const max = ROOMBA.size ** 3 * T1;
+    const big = ROOMBA.size * 3;
+    // A sliver of health left: the old rounding (ceil minus an epsilon) read this as 0 Dashes.
+    expect(dashesToBreak(big, ROOMBA.size, T1, max - 1e-12)).toBe(1);
+    expect(dashesToBreak(big, ROOMBA.size, T1, 0)).toBe(1);
+    // Broken (no health left): zero.
+    expect(dashesToBreak(big, ROOMBA.size, T1, max)).toBe(0);
+  });
+});
+
 describe('the weak-point arc', () => {
   it('lights up when the Dash would land on the weak point, not on the dangerous side or facing away', () => {
     const run = make();
@@ -166,6 +178,14 @@ describe('the hit preview', () => {
     run.bunny.coreRealRadius = run.bunny.realRadius * 0.97;
     expect(hitPreview(run)!.lethal).toBe(true);
     expect(hitPreview(run)!.realRadius).toBeLessThan(run.bunny.coreRealRadius);
+  });
+
+  it('does not preview a hit from a Roomba the Bunny is behind (its weak point is safe contact)', () => {
+    const run = make();
+    const h = setUp(run, 'roomba', ROOMBA.size * 0.8, 'rear', 0.95);
+    expect(h.inWeakPoint!(run.bunny.x, run.bunny.z)).toBe(true);
+    expect(nearestThreat(run)).toBeNull();
+    expect(hitPreview(run)).toBeNull();
   });
 
   it('skips Hazards that cannot hit now (stunned) and is empty with none near', () => {

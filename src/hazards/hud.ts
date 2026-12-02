@@ -70,8 +70,10 @@ class DashPips {
   }
 }
 
-/** Most hit-pip tags shown at once (the nearest Hazards first in the Hazard list order). */
+/** Most hit-pip tags shown at once (the nearest Hazards first, by distance from the Bunny). */
 const MAX_TAGS = 8;
+/** Scratch list of the Hazards in range, sorted nearest first each frame. */
+const near: { hz: Hazard; d: number }[] = [];
 /** A tag sits above its Hazard on screen, this many on-screen body radii up from its centre. */
 const TAG_LIFT = 1.25;
 
@@ -107,11 +109,16 @@ function installHazardTags(game: Game): void {
         const range = readoutRange(run);
         g.camera.updateMatrixWorld();
         g.renderer.getSize(_size);
+        near.length = 0;
         for (const hz of run.hazards.hazards) {
-          if (used >= MAX_TAGS) break;
           if (hz.dead || !hz.health || hz.intangible) continue;
+          const d = Math.hypot(hz.x - b.x, hz.z - b.z) - bodyRadius(hz);
+          if (d <= range) near.push({ hz, d });
+        }
+        near.sort((a, c) => a.d - c.d);
+        for (const { hz } of near) {
+          if (used >= MAX_TAGS) break;
           const r = bodyRadius(hz);
-          if (Math.hypot(hz.x - b.x, hz.z - b.z) - r > range) continue;
           _p.set(hz.x, 0, hz.z).project(g.camera);
           if (_p.z > 1 || Math.abs(_p.x) > 1.05 || Math.abs(_p.y) > 1.05) continue;
           // The body's radius on screen, from a point on its rim across the view.

@@ -63,8 +63,10 @@ export function dashesToBreak(radius: number, size: number, toughness: number, d
   const hit = dashHit(radius, size, toughness, multiplier);
   if (hit.tooSmall) return null;
   const left = Math.max(0, hazardMaxHealth(size, toughness) - damageTaken);
-  // The epsilon keeps "same size, one Dash" at 1 when the masses are equal up to rounding.
-  return Math.max(0, Math.ceil(left / hit.damage - 1e-9));
+  if (left <= 0) return 0;
+  // The epsilon keeps "same size, one Dash" at 1 when the masses are equal up to rounding; a living
+  // Hazard (health left) always needs at least one more Dash.
+  return Math.max(1, Math.ceil(left / hit.damage - 1e-9));
 }
 
 /** `dashesToBreak` for a Hazard's health state: its size, toughness and the damage it has taken. */

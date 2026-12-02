@@ -77,10 +77,15 @@ export function dashLinedUp(run: Run, h: Hazard): boolean {
   return stunned || onWeakSide(h.x, h.z, h.yaw!, h.weakAngle!, b.x + dx * t, b.z + dz * t);
 }
 
-/** True if `h` can hit the Bunny now: a body that is not ignoring it, not stunned and not one the Bunny would absorb on contact. */
+/**
+ * True if `h` can hit the Bunny now: a body that is not ignoring it, not stunned, not one the Bunny
+ * would absorb on contact, and not a melee Hazard the Bunny is behind (on its weak-point arc,
+ * where contact never hurts the Bunny; a ranged attack still reaches it there).
+ */
 export function threatens(run: Run, h: Hazard): boolean {
   const b = run.bunny;
   if (h.dead || h.intangible || ignoresBunny(h) || isStunned(h)) return false;
+  if (h.health && !h.ranged && h.inWeakPoint?.(b.x, b.z)) return false;
   return !((!h.health || h.health.opts.absorbable) && canAbsorb(b.radius, b.stats.get('absorbRatio'), h.size));
 }
 
