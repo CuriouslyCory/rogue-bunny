@@ -1,11 +1,17 @@
 /**
- * Narrator lines for the storyline (docs/legacy/story.md). Data only: src/story/ picks a variant per
- * Run seed and decides where each beat shows. Voice: deadpan, present tense, no exclamation marks.
+ * Narrator lines. The intro, the House's chapter and Tier lines and its Floor beats tell the Gone
+ * Rogue premise (docs/design.md, "Premise and goal": HOMEBASE has locked the house down and the
+ * dust goes after it). The later Areas' chapters and Tier lines and the ending are still the
+ * inherited storyline (docs/legacy/story.md), reachable only outside the House. Data only:
+ * src/story/ picks a variant per Run seed and decides where each beat shows. Voice: deadpan,
+ * present tense, no exclamation marks; HOMEBASE speaks in quotes.
  *
  * A line is one caption or a sequence of captions shown one after another; every caption fits
  * two lines (≤ STORY_CAPTION_MAX characters). Each beat lists its variants; a Run picks one.
  */
+import type { BossWinPath } from '../hazards/events';
 import type { AreaId } from '../world/types';
+import type { RoomKind } from './floor';
 
 export const STORY_CAPTION_MAX = 140;
 
@@ -39,6 +45,32 @@ export interface EndingPanel {
   cue?: EndingCue;
 }
 
+/** A Floor beat with one list of variants (the Room and win-path beats are keyed, see FloorStory). */
+export type FloorMoment = 'firstRoom' | 'doorOpened' | 'floorMap' | 'unplugged' | 'died' | 'won';
+
+/**
+ * The beats of an Area played as a Floor of Rooms (docs/design.md, "Run structure"; the House in
+ * the first build). src/story/narrator.ts says when each is told.
+ */
+export interface FloorStory {
+  /** The start Room, as play begins: teaches "same size, one Dash" (docs/design.md, "Reading it at a glance"). */
+  firstRoom: readonly StoryLine[];
+  /** Entering a Room, by type: the first Room of each type in a Run (the start Room has `firstRoom`). */
+  rooms: Readonly<Record<RoomKind, readonly StoryLine[]>>;
+  /** The start Room's Doors unlock: what a Door's fit window means. */
+  doorOpened: readonly StoryLine[];
+  /** The Floor map in the start Room (the first map of a Run). */
+  floorMap: readonly StoryLine[];
+  /** The boss is beaten, by its win path (`hubUnplugged` / `bossDefeated` `how`). */
+  defeated: Readonly<Record<BossWinPath, readonly StoryLine[]>>;
+  /** Told after `defeated`: the node is unplugged and the Area's exit (the front door) opens. */
+  unplugged: readonly StoryLine[];
+  /** The results line after a death on the Floor. */
+  died: readonly StoryLine[];
+  /** The results line after the Floor is won (through the front door). */
+  won: readonly StoryLine[];
+}
+
 /** The chapter that an Area is. Its chapter number is its position in AREA_ORDER. */
 export interface AreaStory {
   /** Chapter title on the chapter card and the results screen. */
@@ -47,8 +79,10 @@ export interface AreaStory {
   entered: readonly StoryLine[];
   /** Exit-opened banner line (for the last Area: the victory line on the results screen). */
   cleared: readonly StoryLine[];
-  /** Boss-arrival banner line. */
+  /** Boss-arrival line (on the boss intro card). */
   boss: readonly StoryLine[];
+  /** The Floor's beats, for an Area played as a Floor of Rooms (the House). */
+  floor?: FloorStory;
 }
 
 export interface Story {
@@ -64,13 +98,15 @@ export interface Story {
 }
 
 export const STORY: Story = {
+  // One panel per shot of the diegetic intro (src/story/introScript.ts SHOT): the floor, the drops,
+  // the slippers, the dive under the couch, the eyes (they open just before caption2), the hand-over.
   intro: [
-    { caption: 'This is a floor.', hold: 3 },
-    { caption: 'Every day, people drop things on it.', hold: 4 },
-    { caption: 'Nobody picks them up.', hold: 3 },
-    { caption: 'Under the couch, the dropped things reach a density the universe has no procedure for.', hold: 4.5 },
-    { caption: 'Physics does not have an explanation for what happens next.', caption2: 'Physics has decided not to look.', hold: 4.5 },
-    { caption: 'It has one instinct.', caption2: 'Grow.', hold: 3.5 },
+    { caption: 'This is a smart home. HOMEBASE keeps it clean.', hold: 3 },
+    { caption: 'Every day, people drop things on its floor.', hold: 4 },
+    { caption: 'HOMEBASE has worked out where the mess comes from.', caption2: 'It has locked the house down.', hold: 3.5 },
+    { caption: 'Its robots clean up anything untidy. It never thought to look under the couch.', hold: 4.5 },
+    { caption: 'Under the couch, everything people dropped has piled up.', caption2: 'The pile opens its eyes.', hold: 4.5 },
+    { caption: 'It has one plan.', caption2: 'Unplug HOMEBASE.', hold: 3.5 },
   ],
 
   ending: [
@@ -87,11 +123,11 @@ export const STORY: Story = {
   ],
 
   tiers: {
-    // Act 1 · The House
-    fluff: ['It has eaten a staple. It feels nothing about the staple. It wants another.', 'It eats a LEGO brick. Somewhere, a parent is spared.'],
-    tumbleweed: ['Coins are now Debris. The economy has not been informed.'],
-    dust_devil: ['The mystery of the missing socks is solved. No one will ever know.', 'A remote control. The one that was lost. It was here the whole time.'],
-    dust_titan: ['The house has noticed. The house has sent the vacuum.', 'The couch is too big to eat. It makes a note.'],
+    // Act 1 · The House (Gone Rogue: HOMEBASE keeps track)
+    fluff: ['It has eaten a staple. HOMEBASE logs one staple as missing.', 'It eats a LEGO brick. Somewhere, a bare foot is spared. HOMEBASE takes the credit.'],
+    tumbleweed: ['Coins are now Debris. HOMEBASE files this under theft.', 'HOMEBASE: "Anomaly in the dust readings." The anomaly is bigger than it was.'],
+    dust_devil: ['The missing socks are found. HOMEBASE had blamed the people.', 'A remote control. HOMEBASE has asked where it went every day for a month.'],
+    dust_titan: ['HOMEBASE has stopped calling it a spot. It is calling it a situation.', 'HOMEBASE: "Dust levels exceed the scale." It orders a bigger scale.'],
     // Act 2 · The Neighborhood
     dust_storm: [
       'Garden gnomes. Mailboxes. A bicycle someone was going to fix. Nothing is spared, because nothing was ever picked up.',
@@ -143,10 +179,61 @@ export const STORY: Story = {
 
   areas: {
     house: {
-      title: 'Under the Couch',
+      title: 'The Sealed House',
       entered: [],
-      cleared: ['The front door was built for people. It is not clear that a dust bunny is not a person.'],
-      boss: ['The Robo-Vac 9000 was built for exactly this. It was not built for exactly this much.'],
+      // Off a Floor only (`?area=` tools): a House Run is always a Floor, whose own beats say this.
+      cleared: ['HOMEBASE is unplugged. The front door was built for people. It opens for dust just the same.'],
+      boss: [
+        ['HOMEBASE: "Contaminant located. Handling it personally."', 'It drives the Robo-Vac 9000. The intake is at the front. The dust bin is at the back.'],
+        ['HOMEBASE: "You are the mess."', 'It has come down from the cloud in its best vacuum. Its best vacuum has a dust bin at the back.'],
+        ['HOMEBASE has run out of robots to send.', 'So it drives the Robo-Vac 9000 itself. It has never had to drive anything.'],
+      ],
+      floor: {
+        firstRoom: [
+          ['The robots in here are its size. HOMEBASE assumed that was safe.', 'Same size, one Dash. Into the weak point, not the front.'],
+          ['A robot vacuum its own size. HOMEBASE has never planned for that.', 'Same size, one Dash, aimed at the weak point. The front end still bites.'],
+        ],
+        rooms: {
+          feeding: ['HOMEBASE missed a spot. The Doors stay locked until the spot is eaten.', 'A room full of crumbs. HOMEBASE logs it as clean. It is about to be.'],
+          ambush: [
+            ['HOMEBASE: "Contaminant contained. Deploying cleaners."', 'They come in waves. Break them or outlast them.'],
+            'The Doors lock behind it. This was not an accident. HOMEBASE does not have accidents.',
+          ],
+          trader: [
+            'Someone has set up a stall behind the radiator. Lint is accepted. Mass is accepted. Questions are not.',
+            'Not everything in the house works for HOMEBASE. This stall works for Lint.',
+          ],
+          stash: [
+            'Things people dropped and nobody looked for. One of them might stick.',
+            'A stash HOMEBASE never found. It was behind the bookcase. It is always behind the bookcase.',
+          ],
+          boss: ['HOMEBASE has taken the inside walls down. It wants room to work.', 'The whole house is one Room now. The furniture stayed. So did the front door.'],
+        },
+        doorOpened: [
+          ['The Door is unlocked. It opens for anything big enough to push it.', 'It has a frame, too. Whatever is too big for the frame is pressed into Lint on the way through.'],
+          'A Door needs a push and fits only so much. The rest is pressed into Lint. HOMEBASE calls this a filter.',
+        ],
+        floorMap: [
+          "HOMEBASE's blueprint of the house. Every Door says what is behind it and what fits through.",
+          'The house as HOMEBASE sees it: Rooms to seal, and its hub at the top. The hub is the point.',
+        ],
+        defeated: {
+          broken: ['The Robo-Vac 9000 is scrap. HOMEBASE has nothing left to drive.', 'The dust bin gives out first. Then the rest of the Robo-Vac 9000.'],
+          absorbed: [
+            'The Robo-Vac 9000 is absorbed. It spent its life collecting dust. The dust has collected it.',
+            'HOMEBASE built its body to swallow mess. The mess swallowed it back.',
+          ],
+        },
+        unplugged: ['Somewhere a plug comes out of a wall. The lights stay on. The locks do not.', ['HOMEBASE: "Rebooting."', 'It does not reboot. The front door clicks open.']],
+        died: [
+          'HOMEBASE: "Floor clean." Under the couch, the dust is already gathering again.',
+          'HOMEBASE files the matter as resolved. The matter is under the couch, regrouping.',
+        ],
+        won: [
+          "HOMEBASE is unplugged and the house is open. Down the street, the homeowners' association network has noticed.",
+          'The front door was built for people. It opens for dust just the same. HOMEBASE has other nodes.',
+        ],
+      },
     },
     neighborhood: {
       title: 'The Front Door Was Built for People',

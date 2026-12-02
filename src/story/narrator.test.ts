@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STORY, type Story } from '../data/story';
-import { beatLines, CAPTION_FADE_OUT, captionHold, captions, chapterOf, panelTiming, pickLine, readingSeconds, wordCount } from './narrator';
+import { beatLines, CAPTION_FADE_OUT, captionHold, captions, chapterOf, panelTiming, pickLine, readingSeconds, roomEntryBeat, wordCount } from './narrator';
 
 const story: Story = {
   ...STORY,
@@ -37,6 +37,27 @@ describe('narrator', () => {
     expect(pickLine('x', { kind: 'debris', typeId: 'sock' }, story)).toEqual(['First caption.', 'Second caption.']);
   });
 
+  it('finds the Floor beats: moments, Room types and win paths', () => {
+    const f = STORY.areas.house.floor!;
+    expect(beatLines({ kind: 'floor', area: 'house', moment: 'firstRoom' })).toBe(f.firstRoom);
+    expect(beatLines({ kind: 'floor', area: 'house', moment: 'won' })).toBe(f.won);
+    expect(beatLines({ kind: 'room', area: 'house', room: 'ambush' })).toBe(f.rooms.ambush);
+    expect(beatLines({ kind: 'defeated', area: 'house', how: 'absorbed' })).toBe(f.defeated.absorbed);
+    // An Area without a Floor says nothing there.
+    expect(pickLine('x', { kind: 'floor', area: 'city', moment: 'died' })).toBeNull();
+    expect(pickLine('x', { kind: 'room', area: 'city', room: 'feeding' })).toBeNull();
+  });
+
+  it('tells the start Room its line and each later Room type once a Run', () => {
+    expect(roomEntryBeat('house', ['feeding'])).toEqual({ kind: 'floor', area: 'house', moment: 'firstRoom' });
+    // The start Room's own type still gets its line the first time after it.
+    expect(roomEntryBeat('house', ['feeding', 'feeding'])).toEqual({ kind: 'room', area: 'house', room: 'feeding' });
+    expect(roomEntryBeat('house', ['feeding', 'feeding', 'ambush'])).toEqual({ kind: 'room', area: 'house', room: 'ambush' });
+    expect(roomEntryBeat('house', ['feeding', 'feeding', 'ambush', 'feeding'])).toBeNull();
+    expect(roomEntryBeat('house', ['feeding', 'trader', 'boss'])).toEqual({ kind: 'room', area: 'house', room: 'boss' });
+    expect(roomEntryBeat('house', [])).toBeNull();
+  });
+
   it('splits lines into captions', () => {
     expect(captions('One.')).toEqual(['One.']);
     expect(captions(['One.', 'Two.'])).toEqual(['One.', 'Two.']);
@@ -66,7 +87,7 @@ describe('narrator', () => {
   });
 
   it('numbers chapters by Area order', () => {
-    expect(chapterOf('house')).toEqual({ number: 1, title: 'Under the Couch' });
+    expect(chapterOf('house')).toEqual({ number: 1, title: 'The Sealed House' });
     expect(chapterOf('city').number).toBe(3);
   });
 });
