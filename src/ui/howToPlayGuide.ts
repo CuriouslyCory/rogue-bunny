@@ -1,6 +1,7 @@
 /** Read-only reference, built from the same catalogues and descriptions as the game. */
 import { ABILITY_RULES, AMASS, DECOY, DISCHARGE, getAbility } from '../data/abilities';
 import { CHARACTERS, type CharacterDef } from '../data/characters';
+import { DIFFICULTIES } from '../data/difficulty';
 import { describeKeepsake, FELT_INPUT, keepsakeTypesFor, LOADOUT_SLOTS, RARITIES } from '../data/keepsakes';
 import { CHARACTER_PERKS, PERKS, type PerkData } from '../data/perks';
 import { PICKUPS, type PickupData } from '../data/pickups';
@@ -35,7 +36,7 @@ function characterCard(c: CharacterDef): HTMLElement {
     ability.icon,
     note(c.description),
     note(`Strengths: ${c.strengths.join(' · ')}. Weaknesses: ${c.weaknesses.join(' · ')}.`),
-    note(`Base stats (Casual, before Shop Upgrades): hit resistance ${Math.round(s.damageReduction * 100)}% · speed ×${s.speed} · acceleration ×${s.acceleration} · starting radius ${s.startRadius} cm · Dash cooldown ${s.dashCooldown} s · magnet reach ${s.magnetRadius} r · knockback resistance ${Math.round(s.knockbackResistance * 100)}% · suction ×${s.suctionMultiplier}.`),
+    note(`Base stats (Casual, before Perks, Trinkets and Keepsakes): hit resistance ${Math.round(s.damageReduction * 100)}% · speed ×${s.speed} · acceleration ×${s.acceleration} · starting radius ${s.startRadius} cm · Dash cooldown ${s.dashCooldown} s · magnet reach ${s.magnetRadius} r · knockback resistance ${Math.round(s.knockbackResistance * 100)}% · suction ×${s.suctionMultiplier}.`),
     note(`Permanent stat limits: speed ×${caps.speed?.max} · hit resistance ${Math.round((caps.damageReduction?.max ?? 0) * 100)}% · Dash cooldown at least ${caps.dashCooldown?.min} s · magnet ${caps.magnetRadius?.max} r · knockback resistance ${Math.round((caps.knockbackResistance?.max ?? 0) * 100)}% · suction at least ×${caps.suctionMultiplier?.min}.`),
     abilityCard(c.ability, []),
     note(`Use ${ability.trigger === 'hold' ? 'hold' : 'tap'} E, right mouse button, or the touch Ability button. ${extra}`),
@@ -44,7 +45,7 @@ function characterCard(c: CharacterDef): HTMLElement {
 
 function characters(): HTMLElement[] {
   return [
-    note('Abilities are available from your first Run. r means your current Bunny radius. These are base values without Keepsakes; Upgrades, Perks and Difficulty can change your stats. Timed effects apply after permanent stat limits.'),
+    note(`Abilities are available from your first Run. r means your current Bunny radius. These are base values without Keepsakes; Perks, Trinkets and Keepsakes can change your stats. Hit resistance is how much less of your mass a hit sheds (Thick Fur raises it up to the limit); on Hardcore every hit sheds ${Math.round((DIFFICULTIES.hardcore.hitShare - 1) * 100)}% more. Timed effects apply after permanent stat limits.`),
     ...CHARACTERS.map(characterCard),
     note(`An Ability can stun a boss at most once every ${ABILITY_RULES.bossStunInterval} s. Dash into the stunned boss to land a hit. Lint’s base clog lasts ${DECOY.clogStun} s.`),
   ];
@@ -52,7 +53,7 @@ function characters(): HTMLElement[] {
 
 function powerUps(): HTMLElement[] {
   return [
-    note('Power-ups are Pickups found on the floor: roll over one to collect it. Timed effects expire; collecting the same timed Pickup refreshes its timer. Hoarder extends timed effects. Bubble Wrap lasts until a hit uses it; Crumb Cake heals immediately.'),
+    note('Power-ups are Pickups found on the floor: roll over one to collect it. Timed effects expire; collecting the same timed Pickup refreshes its timer. Hoarder extends timed effects. Bubble Wrap lasts until a hit uses it; Crumb Cake restores mass immediately.'),
     ...Object.values<PickupData>(PICKUPS).map((p) => card(p.name, p.icon, note(p.description))),
   ];
 }
@@ -63,7 +64,7 @@ function perkCard(p: PerkData): HTMLElement {
 
 function perks(): HTMLElement[] {
   return [
-    note('Choose a Perk at each Tier-up. It lasts for the current Run. Shared Perks can appear for any Character; Character Perks appear only for that Bunny. Permanent stats still respect Character caps; drafts stop offering Perks whose stats are all at cap. r means your current radius. Slash-separated values show the effect at each stack.'),
+    note('Perks come from Room rewards and the Lint Trader, and last for the current Run. Shared Perks can appear for any Character; Character Perks appear only for that Bunny. Permanent stats still respect Character caps; drafts stop offering Perks whose stats are all at cap. With the Reroll Upgrade from the Shop you can reroll one Perk or Trinket choice per Run. r means your current radius. Slash-separated values show the effect at each stack.'),
     group('All Characters', ...Object.values<PerkData>(PERKS).map(perkCard)),
     ...CHARACTERS.map((c) => group(`${c.name} only`, ...Object.values<PerkData>(CHARACTER_PERKS).filter((p) => p.character === c.id).map(perkCard))),
   ];

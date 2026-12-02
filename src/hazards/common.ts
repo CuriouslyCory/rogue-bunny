@@ -224,10 +224,11 @@ export interface HitSpec {
 
 /**
  * Share of the Bunny's volume a hit from a Hazard of `size` sheds (mass is health): `hitShare`
- * scaled by the Bunny's hit resistance (its `damageReduction` stat, `hitResistance`).
+ * scaled by the Bunny's hit resistance (its `damageReduction` stat, `hitResistance`), then by its
+ * `hitShare` stat (Hardcore: × 1.25).
  */
 export function bunnyHitShare(b: Bunny, size: number, weight = 1): number {
-  return hitShare(size, b.radius, weight) * hitResistance(b.stats.get('damageReduction'));
+  return hitShare(size, b.radius, weight) * hitResistance(b.stats.get('damageReduction')) * b.stats.get('hitShare');
 }
 
 /** Damages the Bunny (sheds `bunnyHitShare` of its volume) and knocks it back from (fromX, fromZ). Returns true if damage landed. */

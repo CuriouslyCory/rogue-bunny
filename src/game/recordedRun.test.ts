@@ -2,7 +2,7 @@
  * A recorded Run: a deterministic Run driven through several Areas (cleared, skipped, rewound by the
  * cheats, the black-hole Form) whose snapshots, RunStats and CreditStats were saved as JSON before
  * Area progress became one value in `Run` (#67), and re-recorded for the House Floor and mass as
- * health (the House part is played in the Floor's Boss Room), then for the seeded Floor graph (the snapshot keeps the path), then for Room types (it keeps whether the Room's reward was given), then for Lint (it keeps the Lint held, earned and spent, and RunStats the Lint left), then for the per-Room Core (it keeps the Room's Core), then for Trinkets (it keeps the Trinkets taken and the Stash picks waiting). They must stay byte-identical, and the
+ * health (the House part is played in the Floor's Boss Room), then for the seeded Floor graph (the snapshot keeps the path), then for Room types (it keeps whether the Room's reward was given), then for Lint (it keeps the Lint held, earned and spent, and RunStats the Lint left), then for the per-Room Core (it keeps the Room's Core), then for Trinkets (it keeps the Trinkets taken and the Stash picks waiting), then for unlocks and the shared Reroll (it keeps the Run's unlocks and its rerolls spent). They must stay byte-identical, and the
  * stored snapshots must still resume.
  *
  * `RECORD=1 pnpm vitest run src/game/recordedRun.test.ts` rewrites the fixture; only do that for a

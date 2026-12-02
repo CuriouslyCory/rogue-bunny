@@ -42,8 +42,7 @@ describe('difficulty definitions', () => {
   it('keeps Casual as the original balance', () => {
     const c = DIFFICULTIES.casual;
     for (const k of ['hazardSpeed', 'hazardBudget', 'spawnInterval', 'graceSeconds', 'attackTiming', 'pickupRate', 'fluff'] as const) expect(c[k]).toBe(1);
-    expect(c.damageReduction).toBe(0);
-    expect(c.areaHeal).toBe(1);
+    expect(c.hitShare).toBe(1);
     expect(difficultyModifiers(c)).toEqual([]);
   });
 
@@ -58,9 +57,8 @@ describe('difficulty definitions', () => {
       expect(harder.spawnInterval).toBeLessThan(easier.spawnInterval);
       expect(harder.graceSeconds).toBeLessThan(easier.graceSeconds);
       expect(harder.attackTiming).toBeLessThan(easier.attackTiming);
-      expect(harder.damageReduction).toBeLessThanOrEqual(easier.damageReduction);
+      expect(harder.hitShare).toBeGreaterThanOrEqual(easier.hitShare);
       expect(harder.pickupRate).toBeLessThanOrEqual(easier.pickupRate);
-      expect(harder.areaHeal).toBeLessThanOrEqual(easier.areaHeal);
       expect(harder.fluff).toBeGreaterThan(easier.fluff);
     }
   });
@@ -79,29 +77,33 @@ describe('difficulty in a Run', () => {
     expect(makeRun('arcade').getStats().difficulty).toBe('arcade');
   });
 
-  it('Hardcore takes 25 % hit resistance, so hits shed more, and slows Pickups; Arcade keeps it', () => {
+  it('Hardcore makes hits shed 25 % more (× the Character\'s hit resistance) and slows Pickups; Arcade keeps it', () => {
     const casual = makeRun('casual');
-    expect(casual.bunny.stats.get('damageReduction')).toBe(0);
-    expect(makeRun('arcade').bunny.stats.get('damageReduction')).toBe(0);
+    const arcade = makeRun('arcade');
     const lint = makeRun('hardcore');
-    expect(lint.bunny.stats.get('damageReduction')).toBe(-0.25);
-    // Mass is health: the lost hit resistance makes the same hit shed 25 % more.
-    expect(bunnyHitShare(lint.bunny, lint.bunny.radius)).toBeGreaterThan(bunnyHitShare(casual.bunny, casual.bunny.radius));
+    // Hit resistance is the Character's own on every Difficulty.
+    for (const run of [casual, arcade, lint]) expect(run.bunny.stats.get('damageReduction')).toBe(0);
+    expect(arcade.bunny.stats.get('hitShare')).toBe(1);
+    const share = (run: ReturnType<typeof makeRun>) => bunnyHitShare(run.bunny, run.bunny.radius);
+    expect(share(lint) / share(casual)).toBeCloseTo(1.25);
     expect(lint.bunny.stats.get('pickupLuck')).toBeCloseTo(DIFFICULTIES.hardcore.pickupRate);
-    expect(makeRun('hardcore', 'zap').bunny.stats.get('damageReduction')).toBe(-0.5);
+    // Multiplicative: Tumble on Hardcore sheds 0.75 × 1.25 of Lint's Casual share (not 1.0, as an added −0.25 would give).
+    const tumbleCasual = makeRun('casual', 'tumble');
+    const tumbleHard = makeRun('hardcore', 'tumble');
+    expect(tumbleHard.bunny.stats.get('damageReduction')).toBe(0.25);
+    expect(share(tumbleHard) / share(tumbleCasual)).toBeCloseTo(1.25);
+    // (Each at equal size to its own Bunny, so only resistance and Difficulty differ.)
+    expect(share(tumbleHard) / share(casual)).toBeCloseTo(0.75 * 1.25);
   });
 
-  it('heals a heart (a share of the volume) on reaching a new area, except on Hardcore', () => {
-    for (const [difficulty, healed] of [
-      ['casual', 1],
-      ['hardcore', 0],
-    ] as const) {
+  it('heals a heart (a share of the volume) on reaching a new area, on every Difficulty', () => {
+    for (const difficulty of ['casual', 'hardcore'] as const) {
       const run = makeRun(difficulty, 'tumble');
       const b = run.bunny;
       b.maxRadius = b.radius * 2; // room to heal: it never heals past the largest size this Run
       const before = b.realRadius;
       run.enterArea('neighborhood');
-      expect(b.realRadius ** 3 / before ** 3).toBeCloseTo(1 + healed * HIT.heartShare);
+      expect(b.realRadius ** 3 / before ** 3).toBeCloseTo(1 + HIT.heartShare);
     }
   });
 

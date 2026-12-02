@@ -4,7 +4,6 @@
  * they apply after the Character's caps); re-collecting
  * refreshes them because PickupManager calls undo() (removeSource) before re-applying.
  */
-import { HIT } from '../data/massHealth';
 import { PICKUP_EFFECTS as FX, PICKUPS, type PickupData } from '../data/pickups';
 import { TIMED_PRIORITY, type StatKey } from '../entities/stats';
 import { pickupRegistry, type PickupDef } from './index';
@@ -37,8 +36,11 @@ export const PICKUP_DEFS: PickupDef[] = [
   def(PICKUPS.bubble_wrap, (run) => {
     run.bunny.shield = Math.min(FX.bubbleWrapMaxStacks, run.bunny.shield + 1);
   }),
+  // Crumb Cake: 10 % of the volume, up to the next Door's maximum on a Floor (none in the Boss
+  // Room); off a Floor, up to the largest size this Run.
   def(PICKUPS.crumb_cake, (run) => {
-    run.bunny.heal(FX.crumbCakeHeal * HIT.heartShare);
+    const b = run.bunny;
+    b.heal(FX.crumbCakeHeal, run.floor ? run.floor.window.max / b.unit : b.maxRadius);
   }),
   def(PICKUPS.dust_cloud, (run) => {
     run.bunny.hiddenFromHazards = true;

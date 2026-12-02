@@ -21,7 +21,7 @@ import type { HouseLayout, RoomType } from '../world/types';
 import { canonicalX } from '../world/wrap';
 import { floorPointVisible, spawnView, viewRadiusFor } from './camera';
 import { passesUnder } from './collision';
-import { growRadius, growthFactorAt } from './absorb';
+import { debrisAbsorbRatio, growRadius, growthFactorAt } from './absorb';
 
 /** True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid furniture. */
 export function isFloorFree(house: HouseLayout, x: number, z: number, size: number): RoomType | null {
@@ -95,8 +95,8 @@ function keepIn(area: AreaTuning, zone: RoomType, rng: Rng): boolean {
 export function roomReach(run: Run, from: number): number {
   const b = run.bunny;
   const unit = b.unit;
-  const ratio = b.stats.get('absorbRatio');
-  const mult = b.stats.get('growthMultiplier');
+  const ratio = debrisAbsorbRatio(b);
+  const mult = b.stats.get('growthMultiplier') * b.stats.get('debrisGrowth');
   const areaGrowth = AREAS[run.area].growth;
   const list: Debris[] = [];
   run.debris.forEach((d) => {

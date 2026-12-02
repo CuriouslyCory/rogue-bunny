@@ -8,6 +8,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "house",
    "areaCleared": true,
@@ -39,9 +40,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -112,6 +113,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "neighborhood",
    "areaCleared": false,
@@ -156,9 +158,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -228,6 +230,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "region",
    "areaCleared": false,
@@ -294,9 +297,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -386,6 +389,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "city",
    "areaCleared": false,
@@ -445,9 +449,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 4,
-    "rerollsUsed": 0
+    "pending": 4
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -531,6 +535,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "universe",
    "areaCleared": false,
@@ -615,9 +620,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -725,6 +730,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": false,
@@ -809,9 +815,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -919,6 +925,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": true,
@@ -1003,9 +1010,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -1267,6 +1274,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "house",
    "areaCleared": false,
@@ -1298,9 +1306,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -1370,6 +1378,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "neighborhood",
    "areaCleared": false,
@@ -1414,9 +1423,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -1486,6 +1495,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "region",
    "areaCleared": false,
@@ -1552,9 +1562,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -1644,6 +1654,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "city",
    "areaCleared": false,
@@ -1703,9 +1714,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 4,
-    "rerollsUsed": 0
+    "pending": 4
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -1789,6 +1800,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "universe",
    "areaCleared": false,
@@ -1873,9 +1885,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -1983,6 +1995,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": false,
@@ -2067,9 +2080,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0
@@ -2177,6 +2190,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": true,
@@ -2261,9 +2275,9 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
    },
+   "rerollsUsed": 0,
    "trinkets": [],
    "trinketPick": {
     "pending": 0

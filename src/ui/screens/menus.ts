@@ -157,7 +157,7 @@ export function registerMenuScreens(): void {
             { className: 'rules-list' },
             rule('🧶', 'Absorb Debris', 'Roll into anything smaller than you to stick it on and grow.'),
             rule('🪑', 'Bigger is blocked', 'Things too large are Obstacles. Grow and come back later.'),
-            rule('⭐', 'Tier up', 'Each Tier widens the view, opens new rooms and lets you pick a Perk.'),
+            rule('⭐', 'Tier up', 'Each Tier widens the view and opens new rooms. Perks come from Room rewards and the Lint Trader.'),
             rule('🤖', 'Dodge the cleaners', 'Roombas, brooms and mops hurt. Once you are big enough, absorb them too.'),
             rule('🚪', 'Head outside', 'Absorb the Robo-Vac 9000 at Dust Titan and the front door opens onto the neighborhood.'),
             rule('🏙️', 'Hit the city', 'Absorb the Street Sweeper at Dust Cyclone and the road barrier lifts: roll on downtown.'),

@@ -1,8 +1,9 @@
 /**
  * Trinkets (docs/design.md, "Trinkets (this Run only)"): special Debris that stays stuck in the fur
  * for the rest of the Run and changes a rule. Each has one or two tags; three Trinkets sharing a tag
- * give that tag's set bonus. Phase 1 has the House's eight Trinkets over four tags (Sharp, Magnetic,
- * Charged, Sticky; Bouncy, Heavy and Hot come later). Effects live in src/trinkets/; every number
+ * give that tag's set bonus. Phase 1 has the House's eight starting Trinkets over four tags (Sharp,
+ * Magnetic, Charged, Sticky; Bouncy, Heavy and Hot come later), three per tag, and four more that
+ * unlocks bought with Fluff add to the pool (src/data/unlocks.ts). Effects live in src/trinkets/; every number
  * here is a starting value to tune with `pnpm sim`. Ranges are in Bunny radii (r).
  */
 import type { RarityId } from './keepsakes';
@@ -34,6 +35,11 @@ export const TRINKETS = {
   balloon: { id: 'balloon', name: 'Balloon', icon: '🎈', description: 'Once per Room, a hit pops it instead: no damage, and Hazards within 2 r are stunned for 1 s', tags: ['charged', 'sticky'], rarity: 'rare' },
   burr: { id: 'burr', name: 'Burr', icon: '🌰', description: "Rolling into a Hazard's weak point without Dashing deals a quarter of a Dash (once a second per Hazard)", tags: ['sharp', 'sticky'], rarity: 'common' },
   copper_coil: { id: 'copper_coil', name: 'Copper Coil', icon: '🌀', description: 'Breaking a Hazard stuns every other Hazard within 3 r for 1 s', tags: ['magnetic', 'charged'], rarity: 'epic' },
+  // Unlocked with Fluff (src/data/unlocks.ts): not in a fresh save's pool.
+  safety_pin: { id: 'safety_pin', name: 'Safety Pin', icon: '🧷', description: "Hazards' weak points are 20° wider (adds to Thumbtack)", tags: ['sharp'], rarity: 'common' },
+  paper_clip: { id: 'paper_clip', name: 'Paper Clip', icon: '📎', description: 'Tufts and scrap within 3 r are pulled to you, magnet or not', tags: ['magnetic'], rarity: 'common' },
+  static_sock: { id: 'static_sock', name: 'Static Sock', icon: '🧦', description: 'Dash cooldown 20% shorter (within your Character’s cap)', tags: ['charged'], rarity: 'rare' },
+  duct_tape: { id: 'duct_tape', name: 'Duct Tape', icon: '🩹', description: 'Knockback resistance +0.2 (within your Character’s cap)', tags: ['sticky'], rarity: 'common' },
 } as const satisfies Record<string, TrinketData>;
 
 export type TrinketId = keyof typeof TRINKETS;
@@ -58,6 +64,14 @@ export const TRINKET_EFFECTS = {
   cactusSpineIframes: 0.5,
   /** Fridge Magnet: magnet radius added (r), below the Character's cap like a Perk's. */
   fridgeMagnetRadius: 0.5,
+  /** Safety Pin: added to each edge of every weak-point arc (degrees), on top of Thumbtack's. */
+  safetyPinWidenDeg: 10,
+  /** Paper Clip: reach (r beyond the Bunny's surface) of the pull on Tufts and scrap, whatever the magnet stat. */
+  paperClipReach: 3,
+  /** Static Sock: Dash cooldown multiplier (below the Character's cap). */
+  staticSockCooldown: 0.8,
+  /** Duct Tape: knockback resistance added (below the Character's cap). */
+  ductTapeKnockback: 0.2,
   /** Chewing Gum (and the Sticky set): the slowed Hazard's speed multiplier (its whole update runs this slow) and the seconds it lasts. */
   stickySlow: 0.5,
   stickySeconds: 3,

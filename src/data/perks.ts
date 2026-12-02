@@ -1,4 +1,4 @@
-/** Perk tuning (run-long upgrades drafted on Tier-up). Effects live in src/perks/perks.ts. */
+/** Perk tuning (run-long upgrades from Room rewards and the Lint Trader). Effects live in src/perks/perks.ts. */
 
 export interface PerkData {
   id: string;
@@ -16,17 +16,18 @@ export interface PerkData {
 }
 
 export const PERKS = {
-  thick_fur: { id: 'thick_fur', name: 'Thick Fur', icon: '🧶', description: '+1 toughness (hits shed less) and regrow 10% of your size', maxStacks: 3 },
+  thick_fur: { id: 'thick_fur', name: 'Thick Fur', icon: '🧶', description: "Hits shed 15% less (within your Character's hit-resistance cap)", maxStacks: 3 },
   aerodynamic: { id: 'aerodynamic', name: 'Aerodynamic', icon: '💨', description: '+10% speed', maxStacks: 5 },
-  sticky_fibers: { id: 'sticky_fibers', name: 'Sticky Fibers', icon: '🕸️', description: 'Absorb Debris 5% bigger (relative to your size)', maxStacks: 3 },
-  static_field: { id: 'static_field', name: 'Static Field', icon: '⚡', description: 'Small permanent magnet pull', maxStacks: 3 },
+  sticky_fibers: { id: 'sticky_fibers', name: 'Sticky Fibers', icon: '🕸️', description: 'Absorb Debris 5% bigger (relative to your size); never Hazards', maxStacks: 3 },
+  static_field: { id: 'static_field', name: 'Static Field', icon: '⚡', description: 'Small permanent magnet pull, which also pulls Tufts and scrap', maxStacks: 3 },
   second_wind: { id: 'second_wind', name: 'Second Wind', icon: '💞', description: 'Once, a hit that would take you below the Core leaves you at the Core', unique: true, weight: 0.7 },
   quick_dash: { id: 'quick_dash', name: 'Quick Dash', icon: '⏩', description: '−30% Dash cooldown', maxStacks: 3 },
   hoarder: { id: 'hoarder', name: 'Hoarder', icon: '🎒', description: '+40% Pickup duration', maxStacks: 3 },
   slippery: { id: 'slippery', name: 'Slippery', icon: '🧼', description: '25% chance to dodge damage', maxStacks: 3 },
-  glutton: { id: 'glutton', name: 'Glutton', icon: '😋', description: '+15% growth', maxStacks: 5 },
+  glutton: { id: 'glutton', name: 'Glutton', icon: '😋', description: "+15% growth from Debris and scrap (past a Door's maximum it becomes Lint)", maxStacks: 5 },
   lucky_find: { id: 'lucky_find', name: 'Lucky Find', icon: '🍀', description: 'Pickups appear 50% more often', maxStacks: 3 },
-  regrowth: { id: 'regrowth', name: 'Regrowth', icon: '🌱', description: 'Regrow 10% of your size every 45 s, up to your biggest (faster per stack)', maxStacks: 3 },
+  regrowth: { id: 'regrowth', name: 'Regrowth', icon: '🌱', description: 'After a hit, regrow all the mass it shed over 5 s (Tufts you pick up count toward it)', unique: true },
+  collector: { id: 'collector', name: 'Collector', icon: '🗃️', description: 'Set bonuses need 2 Trinkets sharing a tag instead of 3', unique: true, weight: 0.6 },
 } satisfies Record<string, PerkData>;
 
 /**
@@ -108,8 +109,12 @@ export function perStack<T>(values: readonly T[], stacks: number): T | undefined
 }
 
 export const PERK_EFFECTS = {
-  /** Thick Fur: damage reduction per stack (interim; slice 10 makes it "hits shed 15 % less per stack"). */
-  thickFurReduction: 0.1,
+  /**
+   * Thick Fur: hit resistance (`damageReduction`) added per stack, so each stack makes hits shed 15 %
+   * of the base share less, up to the Character's cap (Lint 0.3, Tumble 0.5, Zap 0; Well-Rounded
+   * raises Lint's).
+   */
+  thickFurReduction: 0.15,
   aerodynamicSpeed: 1.1,
   stickyFibersRatio: 0.05,
   staticFieldMagnet: 0.35,
@@ -118,6 +123,11 @@ export const PERK_EFFECTS = {
   slipperyDodge: 0.25,
   gluttonGrowth: 1.15,
   luckyFindLuck: 0.5,
-  /** Seconds between Regrowth heals at 1 stack (divided by stacks). */
-  regrowthInterval: 45,
+  /**
+   * Regrowth's regrowth time (s): after a hit, the shed mass comes back evenly over this long, Tufts
+   * re-absorbed meanwhile counting toward it. A new hit cancels the rest and starts its own.
+   */
+  regrowthSeconds: 5,
+  /** Collector: Trinkets sharing a tag that give its set bonus (instead of SET_BONUS_COUNT). */
+  collectorSetCount: 2,
 };

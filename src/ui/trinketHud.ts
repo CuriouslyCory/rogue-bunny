@@ -18,6 +18,8 @@ export function trinketWidget(hud: Hud): void {
   el.setAttribute('aria-label', 'Trinkets');
   let shownRun: Run | null = null;
   let shownCount = -1;
+  /** The set size shown (the Collector Perk lowers it mid-Run). */
+  let shownNeed = -1;
   hud.addWidget({
     id: 'trinkets',
     slot: 'top-right',
@@ -25,9 +27,11 @@ export function trinketWidget(hud: Hud): void {
     update(g) {
       const run = g.run;
       const count = run?.trinkets.length ?? 0;
-      if (run === shownRun && count === shownCount) return;
+      const need = run?.setBonusCount ?? -1;
+      if (run === shownRun && count === shownCount && need === shownNeed) return;
       shownRun = run;
       shownCount = count;
+      shownNeed = need;
       el.hidden = !run || count === 0;
       if (!run || count === 0) return;
       const m = trinketHudModel(run);

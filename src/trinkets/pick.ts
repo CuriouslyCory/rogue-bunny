@@ -3,8 +3,9 @@
  * doesn't have, drawn by rarity weight from the Run's seed. `Run.rewardRoom` queues a pick before
  * emitting roomRewarded; the browser opens src/ui/screens/trinketPick.ts, headless callers (the sim,
  * tests) choose from `offer`. Choosing takes the Trinket (source 'stash'), consumes one pending pick
- * and prepares the next offer; nothing left to offer drops the remaining picks. No rerolls (the
- * Reroll Upgrade's Trinket choice is slice 10's).
+ * and prepares the next offer; nothing left to offer drops the remaining picks. `reroll` spends one
+ * of the Run's rerolls (the Reroll Upgrade: one reroll of a Perk or Trinket choice per Run, shared
+ * with `run.perkDraft`) on a new offer that avoids the current one where the pool allows.
  */
 import type { Rng } from '../core/rng';
 import { TRINKET_PICK_CHOICES } from '../data/trinkets';
@@ -61,6 +62,22 @@ export class TrinketPick {
     return true;
   }
 
+  /** Rerolls this Run gets in total, shared with the Perk draft (the Reroll Upgrade). */
+  get rerolls(): number {
+    return this.run.rerolls;
+  }
+
+  get rerollsLeft(): number {
+    return this.run.rerollsLeft;
+  }
+
+  /** Spends a reroll (the Run's shared pool) on a new offer that avoids the current one. False when none are left. */
+  reroll(): boolean {
+    if (!this.active || !this.run.spendReroll()) return false;
+    this.prepare(this.current.trinkets.map((t) => t.id));
+    return true;
+  }
+
   /** A new offer if one on the current offer was taken elsewhere (Run.takeTrinket calls it). */
   revalidate(): void {
     if (this.pending <= 0 || this.current.trinkets.length === 0) return;
@@ -68,8 +85,11 @@ export class TrinketPick {
     this.prepare();
   }
 
-  private prepare(): void {
-    const trinkets = drawTrinkets(availableTrinkets(this.run), TRINKET_PICK_CHOICES, this.rng);
+  private prepare(exclude: readonly string[] = []): void {
+    const pool = availableTrinkets(this.run);
+    // A reroll avoids the current offer; if that leaves too few, it draws from the whole pool.
+    const fresh = pool.filter((t) => !exclude.includes(t.id));
+    const trinkets = drawTrinkets(fresh.length >= Math.min(TRINKET_PICK_CHOICES, pool.length) ? fresh : pool, TRINKET_PICK_CHOICES, this.rng);
     if (trinkets.length === 0) {
       this.pending = 0;
       this.current = NO_OFFER;

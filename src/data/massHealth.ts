@@ -19,8 +19,8 @@ export const HIT = {
   minShare: 0.04,
   maxShare: 0.4,
   /**
-   * Volume share one inherited "heart" of healing restores (Crumb Cake, Regrowth, the cheats'
-   * heal), never past the largest size reached this Run.
+   * Volume share one inherited "heart" of healing restores (arriving in a later Area off the Floor),
+   * never past the largest size reached this Run.
    */
   heartShare: 0.1,
 };

@@ -1,7 +1,8 @@
 /**
  * What the HUD's Trinket card shows (src/ui/trinketHud.ts), read from the Run: the Run's Trinkets in
  * the order taken (icon, name, tag names) and, for each tag at least one of them carries, how many
- * of the SET_BONUS_COUNT needed for its set bonus the Run has. Pure, so it is tested without a DOM.
+ * of the `setBonusCount` needed for its set bonus the Run has (SET_BONUS_COUNT, 2 with the Collector
+ * Perk). Pure, so it is tested without a DOM.
  */
 import { SET_BONUS_COUNT, SET_BONUSES, TRINKET_TAGS, type TrinketTag } from '../data/trinkets';
 import { trinketRegistry } from '../trinkets';
@@ -10,6 +11,8 @@ import { trinketRegistry } from '../trinkets';
 export interface TrinketHudInput {
   readonly trinkets: readonly string[];
   tagCount(tag: TrinketTag): number;
+  /** Trinkets sharing a tag that give its set bonus (missing: SET_BONUS_COUNT). */
+  readonly setBonusCount?: number;
 }
 
 export interface TrinketHudRow {
@@ -58,8 +61,9 @@ export function trinketHudModel(run: TrinketHudInput): TrinketHudModel {
     const count = run.tagCount(tag);
     if (count <= 0) continue;
     const set = SET_BONUSES[tag];
-    const progress = `${Math.min(count, SET_BONUS_COUNT)}/${SET_BONUS_COUNT}`;
-    sets.push({ tag, icon: set.icon, name: set.name, count, need: SET_BONUS_COUNT, active: count >= SET_BONUS_COUNT, progress, label: `${set.name} ${progress}`, description: set.description });
+    const need = run.setBonusCount ?? SET_BONUS_COUNT;
+    const progress = `${Math.min(count, need)}/${need}`;
+    sets.push({ tag, icon: set.icon, name: set.name, count, need, active: count >= need, progress, label: `${set.name} ${progress}`, description: set.description });
   }
   return { rows, sets };
 }

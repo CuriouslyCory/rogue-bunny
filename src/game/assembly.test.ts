@@ -198,14 +198,16 @@ describe('Run assembly', () => {
     const base = createRun(new EventBus(), config({ characterId: 'zap' }));
     const run = createRun(
       new EventBus(),
-      config({ characterId: 'zap', difficulty: 'hardcore', modifiers: upgradeModifiers({ fast_feet: 2 }), perks: ['aerodynamic'], area: 'neighborhood' }),
+      config({ characterId: 'zap', difficulty: 'hardcore', modifiers: upgradeModifiers({ wide_choice: 1 }), perks: ['aerodynamic'], area: 'neighborhood' }),
     );
     expect(run.bunny.stats.get('suctionMultiplier')).toBe(1.5); // Zap
     expect(run.bunny.stats.get('speed')).toBeGreaterThan(base.bunny.stats.get('speed'));
-    expect(run.bunny.stats.modifiers().some((m) => m.source === 'upgrade:fast_feet')).toBe(true);
+    expect(run.bunny.stats.modifiers().some((m) => m.source === 'upgrade:wide_choice')).toBe(true);
+    expect(run.bunny.stats.get('perkChoices')).toBe(4);
     expect(run.perkStacks('aerodynamic')).toBe(1);
     expect(run.difficulty).toBe(getDifficulty('hardcore'));
-    expect(run.bunny.stats.get('damageReduction')).toBeCloseTo(base.bunny.stats.get('damageReduction') + DIFFICULTIES.hardcore.damageReduction);
+    expect(run.bunny.stats.get('damageReduction')).toBeCloseTo(base.bunny.stats.get('damageReduction'));
+    expect(run.bunny.stats.get('hitShare')).toBeCloseTo(DIFFICULTIES.hardcore.hitShare);
     expect(run.area).toBe('neighborhood');
 
     const spawned: string[] = [];

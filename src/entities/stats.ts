@@ -26,10 +26,19 @@ export interface BunnyStatValues {
    * 25 % less), Zap −0.25 (25 % more). Each Character caps it (`max`); Well-Rounded raises Lint's cap.
    */
   damageReduction: number;
-  /** Largest absorbable Debris size as a fraction of radius. */
+  /**
+   * Multiplies the share of volume each hit sheds, after hit resistance (Hardcore: 1.25, hits shed
+   * 25 % more). Not capped by the Character.
+   */
+  hitShare: number;
+  /** Largest absorbable size as a fraction of radius (Debris and, past the House, Hazards without health). */
   absorbRatio: number;
+  /** Added to `absorbRatio` for Debris only (Sticky Fibers): it never makes a Hazard absorbable. */
+  debrisAbsorb: number;
   /** Multiplies growth from absorbing. */
   growthMultiplier: number;
+  /** Multiplies growth from Debris and scrap only (Glutton), on top of `growthMultiplier`. */
+  debrisGrowth: number;
   /** Magnet range beyond the Bunny surface, in Bunny radii (0 = none). */
   magnetRadius: number;
   /** Seconds between dashes. */
@@ -50,8 +59,8 @@ export interface BunnyStatValues {
   dodgeChance: number;
   /** Perk options offered per draft (Wide Choice Upgrade: 4). */
   perkChoices: number;
-  /** Perk draft rerolls available per Run (Reroll Upgrade). */
-  perkRerolls: number;
+  /** Rerolls of a Perk or Trinket choice available per Run (Reroll Upgrade). */
+  rerolls: number;
 }
 
 export type StatKey = keyof BunnyStatValues;
@@ -60,8 +69,11 @@ export const BASE_BUNNY_STATS: Readonly<BunnyStatValues> = Object.freeze({
   speed: 1,
   acceleration: 1,
   damageReduction: 0,
+  hitShare: 1,
   absorbRatio: 0.7,
+  debrisAbsorb: 0,
   growthMultiplier: 1,
+  debrisGrowth: 1,
   magnetRadius: 0,
   dashCooldown: 3,
   dashSpeed: 2.6,
@@ -72,7 +84,7 @@ export const BASE_BUNNY_STATS: Readonly<BunnyStatValues> = Object.freeze({
   pickupLuck: 1,
   dodgeChance: 0,
   perkChoices: 3,
-  perkRerolls: 0,
+  rerolls: 0,
 });
 
 /** Clamp ranges applied after modifiers. */
@@ -80,8 +92,11 @@ export const STAT_LIMITS: Partial<Record<StatKey, [number, number]>> = {
   speed: [0.1, 10],
   acceleration: [0.1, 10],
   damageReduction: [-1, 0.9],
+  hitShare: [0.1, 10],
   absorbRatio: [0.05, 0.95],
+  debrisAbsorb: [0, 0.5],
   growthMultiplier: [0, 100],
+  debrisGrowth: [0, 100],
   magnetRadius: [0, 20],
   dashCooldown: [0.2, 60],
   dashSpeed: [1, 10],
@@ -92,7 +107,7 @@ export const STAT_LIMITS: Partial<Record<StatKey, [number, number]>> = {
   pickupLuck: [0, 20],
   dodgeChance: [0, 0.75],
   perkChoices: [1, 6],
-  perkRerolls: [0, 9],
+  rerolls: [0, 9],
 };
 
 /** A per-stat cap: `max` for stats where more is better, `min` (a floor) for the others. */

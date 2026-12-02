@@ -179,7 +179,8 @@ describe('stat caps and envelope', () => {
     expect(envelope('tumble', two('unmoved')).knockbackResistance).toBeCloseTo(0.9);
     expect(envelope('tumble', two('unmoved')).suctionMultiplier).toBeCloseTo(0.6);
     expect(envelope('zap', two('grounding')).suctionMultiplier).toBeCloseTo(1.2);
-    expect(envelope('zap', two('static_cling')).magnetRadius).toBeCloseTo(2.05);
+    // Zap's base 0.45 + 2 × 0.6 (Magnetism left the Shop; it returns as a Keepsake).
+    expect(envelope('zap', two('static_cling')).magnetRadius).toBeCloseTo(1.65);
   });
 
   it('keeps every cap at or beyond base + maxed Shop, so no bought Upgrade loses value', () => {
@@ -199,7 +200,8 @@ describe('stat caps and envelope', () => {
     const zap = getCharacter('zap');
     expect(tumble.caps.speed!.max!).toBeLessThan(zap.stats.speed!);
     expect(tumble.caps.dashCooldown!.min!).toBeGreaterThan(zap.stats.dashCooldown!);
-    expect(tumble.caps.magnetRadius!.max!).toBeLessThan(envelope('zap', []).magnetRadius);
+    expect(tumble.caps.magnetRadius!.max!).toBeLessThan(zap.caps.magnetRadius!.max!);
+    expect(tumble.stats.magnetRadius ?? 0).toBeLessThan(zap.stats.magnetRadius!);
     expect(zap.caps.damageReduction!.max!).toBeLessThan(tumble.stats.damageReduction!);
     expect(zap.caps.suctionMultiplier!.min!).toBeGreaterThan(lint.stats.suctionMultiplier ?? BASE_BUNNY_STATS.suctionMultiplier);
   });

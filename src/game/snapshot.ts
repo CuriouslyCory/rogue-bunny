@@ -58,6 +58,8 @@ export interface RunSnapshot {
   difficulty?: DifficultyId;
   /** The Run's start modifiers (Upgrades owned when it started; Upgrades bought later don't apply). */
   modifiers: StatModifier[];
+  /** Unlocks in force for the Run (`RunConfig.unlocks`: the Trinket pool it draws from). */
+  unlocks: string[];
   /** Keepsakes tucked in for the Run. */
   loadout: KeepsakeRef[];
   area: AreaId;
@@ -90,7 +92,9 @@ export interface RunSnapshot {
   };
   /** Perk id → stacks. */
   perks: Record<string, number>;
-  perkDraft: { pending: number; rerollsUsed: number };
+  perkDraft: { pending: number };
+  /** Rerolls spent this Run (shared by the Perk draft and the Trinket pick). */
+  rerollsUsed: number;
   /** Trinket ids in the order taken, and the Stash picks still to make (the offer is drawn again on resume). */
   trinkets: string[];
   trinketPick: { pending: number };
@@ -193,6 +197,7 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   if (s.runKey !== undefined && !(isStr(s.runKey) && s.runKey.length > 0)) return null;
   if (s.difficulty !== undefined && !isDifficultyId(s.difficulty)) return null;
   if (!Array.isArray(s.modifiers) || !s.modifiers.every((m) => isObj(m) && isStr(m.stat) && (m.op === 'add' || m.op === 'mul') && isNum(m.value) && isStr(m.source))) return null;
+  if (!Array.isArray(s.unlocks) || !s.unlocks.every(isStr)) return null;
   if (!Array.isArray(s.loadout) || !s.loadout.every(isRef)) return null;
   if (!isArea(s.area) || typeof s.areaCleared !== 'boolean') return null;
   if (!isNum(s.time) || s.time < 0 || !isNum(s.tier) || s.tier < 1 || !isNumRecord(s.tierTimes) || !isNum(s.debrisAbsorbed) || !isNum(s.hazardsAbsorbed)) return null;
@@ -205,7 +210,7 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   if (!((b.realRadius as number) > 0)) return null;
   if (!isNumRecord(s.perks)) return null;
   const d = s.perkDraft;
-  if (!isObj(d) || !isNum(d.pending) || !isNum(d.rerollsUsed)) return null;
+  if (!isObj(d) || !isNum(d.pending) || !isNum(s.rerollsUsed)) return null;
   if (!Array.isArray(s.trinkets) || s.trinkets.length > 64 || !s.trinkets.every(isStr)) return null;
   const tp = s.trinketPick;
   if (!isObj(tp) || !isNum(tp.pending)) return null;
