@@ -76,12 +76,12 @@ describe('Run (headless)', () => {
     const { run: house } = makeRun('skip');
     expect(house.canLeaveArea).toBe(false);
     expect(house.leaveArea()).toBe(false);
-    house.openDoor(); // Room A's goal and window are met; the Bunny is nowhere near the Door
+    house.openDoor(); // the start Room's goal and window are met; the Bunny is nowhere near the doorway
     expect(house.canLeaveArea).toBe(true);
     expect(house.leaveArea()).toBe(true);
     expect(house.area).toBe('house');
-    expect(house.floor!.roomIndex).toBe(1);
-    expect(house.canLeaveArea).toBe(false); // Room B's Door is still shut
+    expect(house.floor!.row).toBe(1);
+    expect(house.canLeaveArea).toBe(false); // the next Room's doorway is still shut
 
     // Off the Floor (an Area start), the inherited Areas follow one another.
     const events = new EventBus();

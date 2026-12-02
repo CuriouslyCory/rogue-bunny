@@ -143,7 +143,7 @@ export const HOUSE_FLOOR: FloorPlan = {
   middleRows: [2, 3],
   roomsPerRow: [2, 3],
   doorsPerRoom: [2, 3],
-  // The Boss Room's Doors open from 22 cm, big enough to hurt the boss (from about 80 % of its size at the Door's 1.6×).
+  // The Boss Room's Doors open from 22 cm and have no maximum; the Room before it is stocked to about 35 cm (1.6×), big enough to hurt the boss (from about 80 % of its size).
   growth: { firstMin: 3, bossMin: 22 },
   windowWidth: 1.6,
   templates: [
