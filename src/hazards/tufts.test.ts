@@ -16,12 +16,23 @@ import type { Debris } from '../entities/debris';
 import { createRun } from '../game/assembly';
 import type { Run, RunConfig } from '../game/run';
 import { canAbsorbDebris } from '../systems/absorb';
-import { roomReach } from '../systems/spawner';
+import { isFloorFree, roomReach } from '../systems/spawner';
 import { floorPaths } from '../world/floorGraph';
 import { coreRadius, dashHit, dashReachRadius, roomCore } from './health';
 
 const DT = 1 / 60;
 const make = (over: Partial<RunConfig> = {}): Run => createRun(new EventBus(), { seed: 'tufts', characterId: 'lint', ...over }, { hazards: false, pickups: false, abilities: false });
+
+/** A spot in the current Room with `size` of clear floor round it. */
+function openSpot(run: Run, size: number): [number, number] {
+  for (const room of run.house.rooms) {
+    const { minX, maxX, minZ, maxZ } = room.rect;
+    for (let x = minX + size; x <= maxX - size; x += 10) {
+      for (let z = minZ + size; z <= maxZ - size; z += 10) if (isFloorFree(run.house, x, z, size)) return [x, z];
+    }
+  }
+  throw new Error('no open floor');
+}
 
 /** Lands a hit shedding `share` of the volume and returns the volume it took off. */
 function hit(run: Run, share: number): number {
@@ -82,6 +93,8 @@ describe('Tufts', () => {
     const run = make();
     run.bunny.setRadius(5);
     run.debris.clear();
+    // Out from under the start Room's couch: open floor wide enough for the ring the Tufts land in.
+    run.bunny.teleport(...openSpot(run, run.bunny.radius * TUFTS.ringOuter * 2.2));
     hit(run, 0.12);
     const tufts = [...run.tufts.live];
     expect(tufts.length).toBeGreaterThan(0);

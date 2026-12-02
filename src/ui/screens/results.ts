@@ -46,12 +46,21 @@ export interface ResultsSection {
 const sections = new Map<string, ResultsSection>();
 
 /**
- * Where the story stopped (docs/legacy/story.md): "Swept up in Chapter 3 · Title" after a death, the
- * last Area's cleared line after a win. Null when the narrator is off.
+ * Where the story stopped. On a Floor (the House): "Room 4 of 8 · " and the Floor's died line after a
+ * death, its won line after the win, "Stopped in Room 4 of 8 · title" after a quit. Off a Floor
+ * (docs/legacy/story.md): "Swept up in Chapter 3 · Title" after a death, the last Area's cleared
+ * line after a win. Null when the narrator is off.
  */
 export function storyResultLine(e: RunResult): { lead: string; text: string } | null {
   if (!storyOn()) return null;
   const s = e.stats;
+  if (s.floor) {
+    const room = `Room ${s.floor.row + 1} of ${s.floor.rows}`;
+    if (e.reason === 'quit') return { lead: `Stopped in ${room} · `, text: chapterOf(s.area).title };
+    const line = pickLine(s.seed, { kind: 'floor', area: s.area, moment: e.reason === 'victory' ? 'won' : 'died' });
+    if (!line) return null;
+    return { lead: e.reason === 'died' ? `${room} · ` : '', text: captions(line).join(' ') };
+  }
   if (e.reason === 'victory') {
     const line = pickLine(s.seed, { kind: 'cleared', area: s.area });
     return line ? { lead: '', text: captions(line).join(' ') } : null;
@@ -125,9 +134,12 @@ function clearedRows(s: RunResult['stats']): Array<[string, string, string]> {
 
 const VARIANTS = {
   victory: { title: 'Victory!', sub: 'The Expansion collapsed. Everything that was ever dropped is yours.', badge: '👑' },
-  died: { title: 'Swept up!', sub: 'The cleaning crew got you this time.', badge: '🧹' },
+  died: { title: 'Swept up!', sub: "HOMEBASE's robots got you this time.", badge: '🧹' },
   quit: { title: 'Run over', sub: 'Every dust bunny needs a nap.', badge: '💤' },
 } as const;
+
+/** The victory subtitle for a Floor won through its exit (the House: HOMEBASE unplugged). */
+const FLOOR_VICTORY_SUB = 'HOMEBASE is unplugged. You rolled out the front door.';
 
 /**
  * Built-in sections: Fluff earned and the leaderboard panel. The Fluff section never waits: it
@@ -243,7 +255,7 @@ export function registerResultsScreen(): void {
           card.dataset.variant = e.reason;
           badge.textContent = v.badge;
           title.textContent = v.title;
-          sub.textContent = e.reason !== 'died' ? v.sub : (diedLine(s) ?? v.sub);
+          sub.textContent = e.reason === 'died' ? (diedLine(s) ?? v.sub) : e.reason === 'victory' && s.floor ? FLOOR_VICTORY_SUB : v.sub;
           const told = storyResultLine(e);
           story.hidden = !told;
           storyLead.textContent = told?.lead ?? '';

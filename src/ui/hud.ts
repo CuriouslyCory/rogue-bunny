@@ -710,7 +710,9 @@ function tierWidget(hud: Hud, game: Game): void {
     const boss = AREA_BOSSES[area];
     const cleared = game.run?.isAreaCleared(area) ?? false;
     const b = game.run?.bunny;
-    const bossDue = !!b && b.radius >= bossArrivalRadius(area, b.stats.get('absorbRatio')) && !cleared;
+    // On a Floor the boss waits in the Boss Room rather than coming at a size.
+    const floor = game.run?.floor;
+    const bossDue = !!b && b.radius >= bossArrivalRadius(area, b.stats.get('absorbRatio')) && !cleared && (!floor || floor.isBossRoom);
     const hunt = bossDue ? ` · hunt the ${hazardRegistry.get(boss.id)?.name ?? 'boss'}` : '';
     // The narrator's Tier beat goes in the Perk draft header; with no draft waiting, here.
     const line = game.run && !game.run.perkDraft.active ? narrate(game.run, { kind: 'tier', tier: e.tier }) : null;

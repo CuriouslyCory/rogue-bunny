@@ -1,15 +1,17 @@
 /**
- * The storyline in the browser (docs/legacy/story.md). The lines are data (src/data/story.ts) and the
- * choice of variant is headless (./narrator.ts); this module says whether the narrator speaks
- * at all and hands a Run's line to the UI that hosts it:
+ * The storyline in the browser (the House: docs/design.md; past it: docs/legacy/story.md). The
+ * lines are data (src/data/story.ts) and the choice of variant is headless (./narrator.ts); this
+ * module says whether the narrator speaks at all and hands a Run's line to the UI that hosts it:
  *
  *   narrate(run, { kind: 'boss', area })  → the line, or null (captions off, ?autostart, nothing to say)
  *   storyCaption(line)                    → `caption` for hud.banner (captions shown in turn)
  *
  * Hosts: Tier beats in the Perk draft header or the Tier-up banner (ui/hud.ts,
- * ui/screens/perkDraft.ts), boss beats in the boss banner (ui/hud.ts), cleared beats in the
- * exit-opened banner and the chapter card on areaEntered (ui/areaHud.ts), the chapter line on
- * results (ui/screens/results.ts). installStory (./install.ts) adds the intro and chapter screens.
+ * ui/screens/perkDraft.ts), boss beats on the boss intro card (ui/screens/bossIntro.ts), cleared
+ * beats in the exit-opened banner and the chapter card on areaEntered, and the Floor's Room, Door
+ * and unplug beats on their banners (ui/areaHud.ts), the Floor map line (ui/screens/floorMap.ts),
+ * the result line on results (ui/screens/results.ts). installStory (./install.ts) adds the intro
+ * and chapter screens. See Story in docs/architecture.md.
  */
 import type { StoryLine } from '../data/story';
 import type { Run } from '../game/run';
@@ -17,7 +19,7 @@ import { settings } from '../ui/settings';
 import { captionHold, captions, pickLine, type StoryBeat } from './narrator';
 import './story.css';
 
-export { captionHold, captions, chapterOf, type StoryBeat } from './narrator';
+export { captionHold, captions, chapterOf, roomEntryBeat, type StoryBeat } from './narrator';
 
 let available = true;
 

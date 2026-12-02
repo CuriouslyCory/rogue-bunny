@@ -17,10 +17,11 @@ import { wrapDeltaX } from '../world/wrap';
 import type { Game } from '../game/game';
 import { hazardRegistry } from '../hazards';
 import { trinketRegistry } from '../trinkets';
-import { captionDuration, narrate, storyCaption } from '../story';
+import { captionDuration, narrate, roomEntryBeat, storyCaption, type StoryBeat } from '../story';
 import { showChapterCard } from '../story/install';
 import type { AreaId } from '../world/types';
 import { button } from './components';
+import type { BannerOptions } from './hud';
 import { h } from './screens';
 import { openFloorMap } from './screens/floorMap';
 import { openTrader } from './screens/trader';
@@ -54,6 +55,24 @@ const ROOM_INTRO: Record<RoomKind, string> = {
 /** The House's front door on a Floor: going through wins the Run. */
 // Either win path unplugs HOMEBASE's hub (`hubUnplugged`): the beat the front door opens on.
 const FRONT_DOOR_WIN = { ...EXITS.house!, skip: 'Go outside', cleared: 'HOMEBASE unplugged!', sub: 'The front door is open · roll outside to win' };
+
+/**
+ * A banner carrying the narrator's line for `beats` (their lines told in turn) under its title, held
+ * at least `opts.duration` and until the line has been read; without a line (story off, nothing to
+ * say), the plain banner.
+ */
+function narratedBanner(game: Game, beats: ReadonlyArray<StoryBeat | null>, title: string, opts: BannerOptions & { duration: number }): void {
+  const parts = beats.flatMap((beat) => {
+    const line = beat && narrate(game.run, beat);
+    return line ? storyCaption(line).parts : [];
+  });
+  const caption = parts.length ? storyCaption(parts) : undefined;
+  game.hud.banner(title, caption ? { ...opts, caption, duration: Math.max(opts.duration, captionDuration(caption)) } : opts);
+  // Shown while another in-Run screen is up (a Stash's pick opens as its Room's banner shows): held
+  // until play resumes, as the screenChanged hold below does for a banner already up.
+  const run = game.run;
+  if (run && !run.ended && game.screens.current?.id !== 'playing') game.hud.holdBanner();
+}
 
 /** What the compass shows for the Run's open exit: a Room's Door, the front door, or the Area's exit. */
 function exitInfo(run: NonNullable<Game['run']>): (typeof EXITS)[AreaId] {
@@ -139,11 +158,33 @@ export function installAreaHud(game: Game): void {
   });
 
   game.events.on('doorOpened', () => {
-    game.hud.banner(ROOM_DOOR.cleared, { subtitle: ROOM_DOOR.sub, variant: 'good', duration: 2.6 });
+    // The start Room's Doors are the first of the Run: the narrator says what a fit window is.
+    const run = game.run;
+    const beat: StoryBeat | null = run?.floor?.path.length === 1 ? { kind: 'floor', area: run.area, moment: 'doorOpened' } : null;
+    narratedBanner(game, [beat], ROOM_DOOR.cleared, { subtitle: ROOM_DOOR.sub, variant: 'good', duration: 2.6 });
     game.hud.flash('door-compass');
   });
 
+  // HOMEBASE's hub is unplugged (the House boss beaten either way): the front door opens on this
+  // banner, with the defeat line for how it fell and then the unplug line.
+  let unplugged: NonNullable<Game['run']> | null = null;
+  game.events.on('hubUnplugged', (e) => {
+    const run = game.run;
+    if (!run?.floor) return;
+    unplugged = run;
+    const beats: StoryBeat[] = [
+      { kind: 'defeated', area: run.area, how: e.how },
+      { kind: 'floor', area: run.area, moment: 'unplugged' },
+    ];
+    narratedBanner(game, beats, FRONT_DOOR_WIN.cleared, { subtitle: FRONT_DOOR_WIN.sub, variant: 'good', duration: 3.6 });
+  });
+
   game.events.on('exitOpened', (e) => {
+    // On a Floor the unplug banner above already announced the front door.
+    if (game.run?.floor && unplugged === game.run) {
+      game.hud.flash('door-compass');
+      return;
+    }
     const info = game.run?.floor ? FRONT_DOOR_WIN : EXITS[e.area];
     if (!info) return;
     const line = narrate(game.run, { kind: 'cleared', area: e.area });
@@ -196,25 +237,62 @@ export function installAreaHud(game: Game): void {
     arrive(450);
   });
 
-  // A new Room of the Floor: a fade and a banner with what opens its Door.
-  game.events.on('roomEntered', () => {
-    const run = game.run;
-    const f = run?.floor;
+  /**
+   * The banner for the Room the Run is in: its row, type and what opens its Door, with the
+   * narrator's line for the start Room ("same size, one Dash") or the first Room of each type.
+   */
+  const roomBanner = (run: NonNullable<Game['run']>): void => {
+    const f = run.floor;
     if (!f) return;
-    playFade(false);
     const room = f.room;
-    const index = f.roomIndex;
     const title = `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(room)}`;
     const doors = `Doors open from ${formatLength(f.window.min)}`;
     const sub = f.isBossRoom ? 'HOMEBASE is here · break it or outgrow it' : `${ROOM_INTRO[room.kind]} · ${doors}`;
+    const beat = roomEntryBeat(
+      run.area,
+      f.path.map((i) => f.graph.nodes[i]!.room.kind),
+    );
+    narratedBanner(game, [beat], title, { subtitle: sub, variant: 'tier', duration: 3.2 });
+  };
+
+  // A new Room of the Floor: a fade, and the last Room's news is dropped for this one's banner.
+  game.events.on('roomEntered', () => {
+    const run = game.run;
+    const f = run?.floor;
+    if (!run || !f) return;
+    playFade(false);
+    game.hud.clearBanner();
+    const index = f.roomIndex;
     // Skipped if another Room (or Run) was entered in the meantime: that one shows its own banner.
     setTimeout(() => {
-      if (game.run === run && game.run.floor?.roomIndex === index) game.hud.banner(title, { subtitle: sub, variant: 'tier', duration: 3.2 });
+      if (game.run === run && run.floor?.roomIndex === index && !run.ended) roomBanner(run);
     }, 450);
   });
 
-  // An Ambush's waves: a banner as each begins.
+  // The start Room has no roomEntered: its banner shows once play first begins (after the intro,
+  // if one plays). A resumed Run does not repeat it.
+  let startRoomDue: NonNullable<Game['run']> | null = null;
+  game.events.on('runStarted', (e) => {
+    unplugged = null;
+    startRoomDue = e.resumed ? null : game.run;
+  });
+  game.events.on('screenChanged', (e) => {
+    const run = game.run;
+    // In-Run screens over play (Perk draft, Floor map, Lint Trader, boss card, pause…) hold the
+    // banner, caption and all, and it picks up where it was when play resumes.
+    if (run && !run.ended && e.to !== 'playing') game.hud.holdBanner();
+    if (e.to !== 'playing') return;
+    game.hud.releaseBanner();
+    if (!run || run !== startRoomDue) return;
+    startRoomDue = null;
+    if (run.floor?.path.length === 1) setTimeout(() => game.run === run && run.floor?.path.length === 1 && !run.ended && roomBanner(run), 450);
+  });
+
+  // An Ambush's waves: a banner as each begins (a toast while a narrator caption holds the banner).
   game.events.on('ambushWave', (e) => {
-    game.hud.banner(`Wave ${e.wave + 1} of ${e.waves}`, { subtitle: `Survive ${Math.round(e.seconds)} s or break them all`, variant: 'boss', duration: 2.2 });
+    const title = `Wave ${e.wave + 1} of ${e.waves}`;
+    const sub = `Survive ${Math.round(e.seconds)} s or break them all`;
+    if (game.hud.bannerBusy) game.hud.toast(`${title} · ${sub}`, { key: `wave:${e.room}:${e.wave}`, tone: 'hazard', short: title });
+    else game.hud.banner(title, { subtitle: sub, variant: 'boss', duration: 2.2 });
   });
 }

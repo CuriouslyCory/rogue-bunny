@@ -110,6 +110,10 @@ describe('the Floor graph', () => {
     expect(used.size).toBe(HOUSE_FLOOR.templates.length);
   });
 
+  it('always starts in the Living room, where the Bunny wakes up under the couch', () => {
+    for (const seed of SEEDS) expect(generateFloorGraph(seed).nodes[0]!.room.template).toBe(HOUSE_FLOOR.startTemplate.template);
+  });
+
   it('lists every start-to-Boss path and keeps the valid start of a saved path', () => {
     const g = generateFloorGraph('alpha');
     const paths = floorPaths(g);

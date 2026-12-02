@@ -173,8 +173,9 @@ export function generateFloorGraph(seed: string | number, plan: FloorPlan = HOUS
     const along = row / (bossRow - 1);
     const stage = stageAt(f.stages, along);
     for (let col = 0; col < n; col++) {
-      const t = pool[col % pool.length]!;
       const first = row === 0;
+      // The start Room is always the Living room: the Bunny wakes up under its couch (the intro's stage).
+      const t = first ? plan.startTemplate : pool[col % pool.length]!;
       const kind = kinds[row]![col] as MiddleKind;
       rooms.push({
         id: `r${row}_${col}`,
