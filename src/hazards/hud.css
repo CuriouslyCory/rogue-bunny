@@ -187,6 +187,23 @@
   opacity: 1;
 }
 
+/* A boss with a health pool (Gone Rogue): one bar instead of hit pips. */
+.boss-health-bar {
+  width: min(240px, 60vw);
+  height: 10px;
+  margin: 5px auto 0;
+  border-radius: 999px;
+  background: rgba(20, 10, 5, 0.45);
+  overflow: hidden;
+}
+
+.boss-health-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #ff5a4a, #ffb03a);
+  transition: width 0.25s ease-out;
+}
+
 .boss-pips {
   display: flex;
   justify-content: center;

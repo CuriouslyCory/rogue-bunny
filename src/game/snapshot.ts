@@ -4,10 +4,11 @@
  *
  * It holds the Run's identity and progression, not its moment-to-moment world: the seed,
  * Character, Difficulty, Upgrades and Keepsake Loadout it started with, the Area and whether its
- * boss has fallen, the Bunny (real size, position, health, shield and revive charges, form), Perks
+ * boss has fallen, the Floor position (the Room, its goal's progress, its Door), the Bunny (real
+ * size, position, shield and revive charges, form; mass is its health), Perks
  * with stacks, active timed Pickups, pending Perk drafts, the clock, counters, per-Area stats and
- * the fixed Debris placements already absorbed in the Area. On resume the Area is rebuilt from the
- * seed and repopulated around the Bunny; live Hazards (a boss mid-fight included) are not kept, so
+ * the fixed Debris placements already absorbed in the Area or Room. On resume the Area (or the
+ * Room) is rebuilt from the seed and repopulated around the Bunny; live Hazards (a boss mid-fight included) are not kept, so
  * the director starts the Area over with its grace period (a boss that was already absorbed stays
  * gone and the exit stays open).
  *
@@ -41,6 +42,8 @@ import type { DifficultyId } from '../shared/difficulty';
 import { migrateRunSnapshot, SNAPSHOT_VERSION } from '../shared/savedRun';
 import { AREA_ORDER, type AreaId } from '../world/types';
 import type { AreaStats, RunStats } from './runStats';
+import type { FloorSnapshot } from './floor';
+import { TRACER_FLOOR } from '../data/floor';
 
 export { isNewerSnapshot, SNAPSHOT_VERSION } from '../shared/savedRun';
 
@@ -80,7 +83,6 @@ export interface RunSnapshot {
     realRadius: number;
     /** Largest real radius (cm) this Run. */
     maxRealRadius: number;
-    health: number;
     shield: number;
     revives: number;
     form: BunnyForm;
@@ -91,8 +93,10 @@ export interface RunSnapshot {
   perkDraft: { pending: number; rerollsUsed: number };
   /** Active timed Pickups. */
   pickups: { id: string; remaining: number }[];
-  /** Indexes into the Area's `debrisPlacements` that are gone (absorbed): not placed again. */
+  /** Indexes into the Area's (or Room's) `debrisPlacements` that are gone (absorbed): not placed again. */
   placementsGone: number[];
+  /** On a Floor (a House Run): the Room it was left in, the Room goal's progress and whether its Door is open (src/game/floor.ts). */
+  floor?: FloorSnapshot;
   /** The Run's stats when it was saved (the title's summary; Fluff when it is abandoned). */
   stats: RunStats;
   /** The Keepsake tracker's per-Run state (browser). */
@@ -192,13 +196,15 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   const st = s.areaStart;
   if (st !== null && !(isObj(st) && isArea(st.area) && isNum(st.startSec) && isNum(st.radiusIn) && isNum(st.maxRadiusIn) && isNum(st.debris))) return null;
   const b = s.bunny;
-  if (!isObj(b) || ![b.x, b.z, b.realRadius, b.maxRealRadius, b.health, b.shield, b.revives, b.heading].every(isNum) || (b.form !== 'dust' && b.form !== 'black_hole')) return null;
+  if (!isObj(b) || ![b.x, b.z, b.realRadius, b.maxRealRadius, b.shield, b.revives, b.heading].every(isNum) || (b.form !== 'dust' && b.form !== 'black_hole')) return null;
   if (!((b.realRadius as number) > 0)) return null;
   if (!isNumRecord(s.perks)) return null;
   const d = s.perkDraft;
   if (!isObj(d) || !isNum(d.pending) || !isNum(d.rerollsUsed)) return null;
   if (!Array.isArray(s.pickups) || !s.pickups.every((p) => isObj(p) && isStr(p.id) && isNum(p.remaining))) return null;
   if (!Array.isArray(s.placementsGone) || !s.placementsGone.every((i) => Number.isInteger(i) && (i as number) >= 0)) return null;
+  const fl = s.floor;
+  if (fl !== undefined && !(isObj(fl) && Number.isInteger(fl.room) && (fl.room as number) >= 0 && (fl.room as number) < TRACER_FLOOR.rooms.length && isNum(fl.goalProgress) && isNum(fl.goalTarget) && typeof fl.doorOpen === 'boolean')) return null;
   if (!isObj(s.stats) || !isStr(s.stats.seed) || !isNum(s.stats.timeSec) || !isNum(s.stats.maxRadius) || !isNum(s.stats.tierReached) || !isArea(s.stats.area)) return null;
   if (s.keepsakes !== undefined && !(isObj(s.keepsakes) && isStr(s.keepsakes.salt) && Array.isArray(s.keepsakes.drops))) return null;
   if (s.leaderboardRunId !== undefined && !isStr(s.leaderboardRunId)) return null;

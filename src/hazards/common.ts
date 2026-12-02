@@ -9,6 +9,7 @@ import type { Bunny } from '../entities/bunny';
 import type { Run } from '../game/run';
 import type { Hazard } from './index';
 import { canAbsorb } from '../systems/absorb';
+import { hitResistance, hitShare } from './health';
 import { passesUnder } from '../systems/collision';
 import { maxSpeedFor } from '../systems/movement';
 import { roomAt } from '../world/house';
@@ -191,7 +192,10 @@ export function separateFromBunny(run: Run, h: { x: number; z: number }, radius:
 }
 
 export interface HitSpec {
+  /** Weight of the hit (the inherited heart damage: 1 for most attacks): multiplies the hit share. */
   damage: number;
+  /** Size (absorb-rule radius, world units) of the Hazard landing it: the share grows with it (`hitShare`). */
+  size: number;
   source: string;
   knockbackCm: number;
   knockbackRadii: number;
@@ -200,10 +204,18 @@ export interface HitSpec {
   dirZ?: number;
 }
 
-/** Damages the Bunny and knocks it back from (fromX, fromZ). Returns true if damage landed. */
+/**
+ * Share of the Bunny's volume a hit from a Hazard of `size` sheds (mass is health): `hitShare`
+ * scaled by the Bunny's hit resistance (the inherited `maxHealth` stat, see HIT.baseHearts).
+ */
+export function bunnyHitShare(b: Bunny, size: number, weight = 1): number {
+  return hitShare(size, b.radius, weight) * hitResistance(b.stats.get('maxHealth'));
+}
+
+/** Damages the Bunny (sheds `bunnyHitShare` of its volume) and knocks it back from (fromX, fromZ). Returns true if damage landed. */
 export function hitBunny(run: Run, fromX: number, fromZ: number, hit: HitSpec): boolean {
   const b = run.bunny;
-  if (!b.damage(hit.damage, hit.source)) return false;
+  if (!b.damage(bunnyHitShare(b, hit.size, hit.damage), hit.source)) return false;
   const dx = hit.dirX ?? b.x - fromX;
   const dz = hit.dirZ ?? b.z - fromZ;
   knockbackCm(b, dx, dz, knockbackDistance(b.radius, hit.knockbackCm, hit.knockbackRadii));

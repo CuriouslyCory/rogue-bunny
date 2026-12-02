@@ -134,7 +134,7 @@ export class SprayBottle extends BaseHazard {
     const c = this.cfg;
     const b = run.bunny;
     this.volley.update(dt, run, this, { radius: c.dropletRadius, height: c.nozzleHeight, blockHeight: c.nozzleHeight, arc: c.dropletArc }, (d) => {
-      const hit = hitBunny(run, d.x, d.z, { damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii, dirX: d.vx, dirZ: d.vz });
+      const hit = hitBunny(run, d.x, d.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii, dirX: d.vx, dirZ: d.vz });
       if (hit && c.wetSeconds > 0 && b.alive) {
         b.stats.removeSource(WET_SOURCE);
         b.stats.add({ stat: 'speed', op: 'mul', value: c.wetMultiplier, source: WET_SOURCE, priority: TIMED_PRIORITY, duration: c.wetSeconds });

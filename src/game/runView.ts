@@ -47,6 +47,7 @@ export class RunView {
     if (this.sunbeams) this.root.add(this.sunbeams.root);
     scene.add(this.root);
     this.disposables.add(run.events.on('areaEntered', () => this.rebuildWorld()));
+    this.disposables.add(run.events.on('roomEntered', () => this.rebuildWorld()));
 
     const fur = new Color(this.bunny.look.color);
     this.disposables.add(
@@ -76,7 +77,7 @@ export class RunView {
     );
   }
 
-  /** The Run swapped areas: rebuild the static world for the new layout. */
+  /** The Run swapped areas (or Floor Rooms): rebuild the static world for the new layout. */
   private rebuildWorld(): void {
     this.house.dispose();
     this.sunbeams?.dispose();

@@ -50,7 +50,7 @@ import { BaseHazard } from './base';
 import { ringDecal } from './decals';
 import { playAbsorbFx } from './fx';
 import { hazardRegistry, type HazardDef } from './index';
-import { pickShedType, shedMass } from './shed';
+import { pickShedType } from './shed';
 
 export type ExpansionState = 'intro' | 'expanding' | 'collapse';
 
@@ -331,9 +331,10 @@ export class TheExpansion extends BaseHazard {
   /** The bar bottomed out: the Big Rip. */
   private rip(run: Run): void {
     const c = this.cfg;
-    const damaged = run.bunny.damage(c.rip.damage, this.def.id);
-    // Like every Hazard hit, only a hit that lands sheds (i-frames, Bubble Wrap, a revive).
-    const volume = damaged && run.bunny.alive ? shedMass(run, this.rng, c.rip.shedFraction, this.def.id).volume : 0;
+    // Mass is health: the Big Rip sheds its share as the hit (only a hit that lands: i-frames, Bubble Wrap, a revive).
+    const before = run.bunny.radius ** 3;
+    const damaged = run.bunny.damage(c.rip.shedFraction * c.rip.damage, this.def.id);
+    const volume = damaged && run.bunny.alive ? before - run.bunny.radius ** 3 : 0;
     this.gravity = this.ripFloor + c.gravity.ripReset;
     this.ripGrace = c.gravity.ripGrace;
     this.ripFlash = 1;

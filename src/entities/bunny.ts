@@ -1,12 +1,14 @@
 /** The Bunny: simulation state only (rendering lives in BunnyView). */
 import { Quaternion, Vector3 } from 'three';
 import type { EventBus } from '../core/events';
+import { HIT } from '../data/massHealth';
 import { TUNING } from '../data/tuning';
 import type { StatBlock } from './stats';
 
 /**
- * Damage filters run before damage is applied (Bubble Wrap, Slippery...).
- * Return the (possibly reduced) amount; 0 cancels the hit.
+ * Damage filters run before damage is applied (Bubble Wrap, Slippery...). The amount is the share
+ * of the Bunny's volume the hit would shed (mass is health). Return the (possibly reduced) share;
+ * 0 cancels the hit.
  */
 export type DamageFilter = (amount: number, source: string) => number;
 
@@ -40,7 +42,15 @@ export class Bunny {
   squeeze = 1;
   /** Largest radius this Run, in world units of the current Area (re-based with the radius). */
   maxRadius: number;
-  health: number;
+  /**
+   * Mass is health: below this real radius (cm) a hit ends the Run (`HIT.lethalRadius`, a fixed
+   * placeholder for the Floor's Core).
+   */
+  lethalRealRadius: number = HIT.lethalRadius;
+  /** Set by a lethal hit (`damage`); the Run ends on `bunnyDied`. */
+  dead = false;
+  /** Dashes started this Run (movement); a Hazard takes one hit per Dash (src/hazards/health.ts). */
+  dashCount = 0;
   /** Seconds of remaining invulnerability. */
   invulnerable = 0;
   /** Seconds the Bunny cannot move (Lint Roller stick). */
@@ -66,7 +76,7 @@ export class Bunny {
    * contact of a Hazard that ignores the Bunny (Unnoticed), so its body still pushes the Bunny out.
    */
   harmless = false;
-  /** Second Wind charges; a lethal hit restores full health instead (combat damage filter). */
+  /** Second Wind charges; a lethal hit is blocked instead (combat damage filter). */
   revives = 0;
   /** Spiky Dash: while `dashing`, Hazard contact stuns the Hazard instead of hurting the Bunny. */
   spikyDash = false;
@@ -96,7 +106,6 @@ export class Bunny {
     this.x = this.prevX = x;
     this.z = this.prevZ = z;
     this.radius = this.prevRadius = this.maxRadius = stats.get('startRadius');
-    this.health = stats.get('maxHealth');
   }
 
   /** Moves the Bunny without interpolation and stops it (area change). */
@@ -149,12 +158,13 @@ export class Bunny {
     this.events.emit('bunnyLeapt', { radius, previousRadius });
   }
 
-  get maxHealth(): number {
-    return Math.round(this.stats.get('maxHealth'));
+  get alive(): boolean {
+    return !this.dead;
   }
 
-  get alive(): boolean {
-    return this.health > 0;
+  /** True if a hit shedding `share` of the volume would leave the Bunny below `lethalRealRadius`. */
+  wouldDie(share: number): boolean {
+    return Math.cbrt(Math.max(0, 1 - share)) * this.realRadius < this.lethalRealRadius;
   }
 
   get speed(): number {
@@ -185,27 +195,44 @@ export class Bunny {
     this.setRadius(Math.cbrt(Math.max(TUNING.minRadius ** 3, this.radius ** 3 + dv)));
   }
 
-  /** Returns true if damage was applied. Grants TUNING.invulnerability seconds of i-frames. */
-  damage(amount: number, source: string): boolean {
-    if (!this.alive || this.harmless || this.invulnerable > 0 || amount <= 0) return false;
+  /**
+   * A hit that sheds `share` (0..1) of the Bunny's volume (mass is health; src/hazards/health.ts
+   * `hitShare` works it out). Filters run first and may reduce or cancel it. A hit that would leave
+   * the Bunny below `lethalRealRadius` kills it (`bunnyDied`) instead of shedding. Returns true if
+   * the hit landed. Grants TUNING.invulnerability seconds of i-frames.
+   */
+  damage(share: number, source: string): boolean {
+    if (!this.alive || this.harmless || this.invulnerable > 0 || share <= 0) return false;
     for (const f of this.damageFilters) {
-      amount = f(amount, source);
-      if (amount <= 0) return false;
+      share = f(share, source);
+      if (share <= 0) return false;
     }
-    this.health = Math.max(0, this.health - amount);
+    share = Math.min(1, share);
     this.invulnerable = TUNING.invulnerability;
-    this.events.emit('bunnyDamaged', { amount, source, health: this.health, maxHealth: this.maxHealth });
-    if (this.health <= 0) this.events.emit('bunnyDied', { source });
+    const previousRadius = this.radius;
+    if (this.wouldDie(share)) {
+      this.dead = true;
+      this.events.emit('bunnyDamaged', { amount: share, source, volume: 0, radius: previousRadius, previousRadius, lethal: true });
+      this.events.emit('bunnyDied', { source });
+      return true;
+    }
+    const volume = share * previousRadius ** 3;
+    this.setRadius(Math.cbrt(previousRadius ** 3 - volume));
+    this.events.emit('bunnyDamaged', { amount: share, source, volume, radius: this.radius, previousRadius, lethal: false });
     return true;
   }
 
-  heal(amount: number): void {
-    if (!this.alive) return;
-    const before = this.health;
-    this.health = Math.min(this.maxHealth, this.health + amount);
-    if (this.health > before) {
-      this.events.emit('bunnyHealed', { amount: this.health - before, health: this.health, maxHealth: this.maxHealth });
-    }
+  /**
+   * Restores `share` of the current volume, never past the largest size reached this Run
+   * (`maxRadius`). Emits bunnyHealed if it restored anything.
+   */
+  heal(share: number): void {
+    if (!this.alive || share <= 0) return;
+    const before = this.radius;
+    const next = Math.min(this.maxRadius, Math.cbrt(before ** 3 * (1 + share)));
+    if (next <= before) return;
+    this.setRadius(next);
+    this.events.emit('bunnyHealed', { amount: (next ** 3 - before ** 3) / before ** 3, radius: next });
   }
 
   /** Knockback away from a point/direction; `strength` is in Bunny radii per second. */

@@ -34,6 +34,18 @@ const EXITS: Partial<Record<AreaId, { icon: string; label: string; go: string; s
   // The Universe is the last Area: the Expansion's collapse wins the Run.
 };
 
+/** A Floor Room's Door (src/game/floor.ts): the compass and skip button while it is open. */
+const ROOM_DOOR = { icon: '🚪', label: 'Door', go: 'roll through!', skip: 'Next room', cleared: 'Door unlocked!', sub: 'Roll through to the next room' };
+
+/** The House's front door on a Floor: going through wins the Run. */
+const FRONT_DOOR_WIN = { ...EXITS.house!, skip: 'Go outside', sub: 'The front door is open · roll outside to win' };
+
+/** What the compass shows for the Run's open exit: a Room's Door, the front door, or the Area's exit. */
+function exitInfo(run: NonNullable<Game['run']>): (typeof EXITS)[AreaId] {
+  if (run.floor) return run.floor.isBossRoom ? FRONT_DOOR_WIN : ROOM_DOOR;
+  return EXITS[run.area];
+}
+
 /** "37 m", "1.2 km", "240 km", "0.31 Earths", "0.012 AU": a compass distance (real cm) without the readout's decimals. */
 function formatDistance(cm: number): string {
   if (cm < 1e5) return `${(cm / 100).toFixed(0)} m`;
@@ -70,7 +82,7 @@ export function installAreaHud(game: Game): void {
     update(g) {
       const run = g.run;
       const exit = run?.house.exit;
-      const info = run && EXITS[run.area];
+      const info = run && exitInfo(run);
       el.hidden = !exit?.open || !info;
       if (!run || !exit?.open || !info) return;
       if (icon.textContent !== info.icon) icon.textContent = info.icon;
@@ -88,8 +100,13 @@ export function installAreaHud(game: Game): void {
     },
   });
 
+  game.events.on('doorOpened', () => {
+    game.hud.banner(ROOM_DOOR.cleared, { subtitle: ROOM_DOOR.sub, variant: 'good', duration: 2.6 });
+    game.hud.flash('door-compass');
+  });
+
   game.events.on('exitOpened', (e) => {
-    const info = EXITS[e.area];
+    const info = game.run?.floor ? FRONT_DOOR_WIN : EXITS[e.area];
     if (!info) return;
     const line = narrate(game.run, { kind: 'cleared', area: e.area });
     if (line) {
@@ -139,5 +156,15 @@ export function installAreaHud(game: Game): void {
     if (card) return;
     playFade(false);
     arrive(450);
+  });
+
+  // A new Room of the Floor: a fade and a banner with what opens its Door.
+  game.events.on('roomEntered', () => {
+    const f = game.run?.floor;
+    if (!f) return;
+    playFade(false);
+    const room = f.room;
+    const sub = f.isBossRoom ? 'HOMEBASE is here · break it or outgrow it' : `Eat up · the Door opens from ${formatLength(room.door.min)}, fits up to ${formatLength(room.door.max)}`;
+    setTimeout(() => game.hud.banner(`Room ${f.roomIndex + 1}/${f.roomCount} · ${room.name}`, { subtitle: sub, variant: 'tier', duration: 3.2 }), 450);
   });
 }

@@ -3,6 +3,7 @@
  * stack (source `perk:<id>`); Second Wind, Regrowth and Spiky Dash use the combat hooks in
  * ./combat.ts (bunny.revives, run.perkStacks('regrowth'), bunny.spikyDash).
  */
+import { HIT } from '../data/massHealth';
 import { PERK_EFFECTS as FX, PERKS, type PerkData } from '../data/perks';
 import type { StatKey } from '../entities/stats';
 import type { Run } from '../game/run';
@@ -26,7 +27,7 @@ export const PERK_DEFS: PerkDef[] = [
   // Thick Fur also heals, so it stays on offer at the heart cap.
   def(PERKS.thick_fur, (run) => {
     stat('thick_fur', 'maxHealth', 'add', FX.thickFurHealth)(run);
-    run.bunny.heal(FX.thickFurHealth);
+    run.bunny.heal(FX.thickFurHealth * HIT.heartShare);
   }),
   statPerk(PERKS.aerodynamic, 'speed', 'mul', FX.aerodynamicSpeed),
   statPerk(PERKS.sticky_fibers, 'absorbRatio', 'add', FX.stickyFibersRatio),

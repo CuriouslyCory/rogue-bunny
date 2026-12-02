@@ -8,16 +8,20 @@
  *    Blocked hits grant i-frames so continuous contact does not burn every charge at once.
  * 2. The `combat` System (order 290, before Hazards): Regrowth heals, Spiky Dash stuns
  *    (run.hazards.status.stun with cause 'spiky', emits hazardStunned).
+ * 3. Mass is health: the volume a landed hit sheds scatters on the floor as re-absorbable Debris
+ *    (`scatterShedVolume` on `bunnyDamaged`, emits bunnyShed).
  *
  * Hazards must respect: damage only via bunny.damage(); skip targeting/suction while
  * bunny.hiddenFromHazards; skip movement/attacks while stunned (src/hazards/status.ts).
  */
 import type { Rng } from '../core/rng';
+import { HIT } from '../data/massHealth';
 import { PERK_EFFECTS as FX } from '../data/perks';
 import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
 import type { System } from '../game/system';
 import { HazardManager } from '../hazards';
+import { scatterShedVolume } from '../hazards/shed';
 import { isStunned } from '../hazards/status';
 
 declare module '../core/events' {
@@ -26,8 +30,8 @@ declare module '../core/events' {
     shieldBlocked: { source: string };
     /** Slippery dodged a hit. */
     damageDodged: { source: string };
-    /** Second Wind prevented death and restored health. */
-    bunnyRevived: { source: string; health: number };
+    /** Second Wind blocked a hit that would have ended the Run. */
+    bunnyRevived: { source: string };
     /** Spiky Dash stunned a Hazard. */
     hazardStunned: { hazardId: number; defId: string; seconds: number };
   }
@@ -52,8 +56,16 @@ export class CombatSystem implements System {
   readonly guards: CombatGuard[] = [];
   private readonly dodgeRng: Rng;
 
+  private readonly shedRng: Rng;
+
   constructor(private readonly run: Run) {
     this.dodgeRng = run.rng.fork('dodge');
+    this.shedRng = run.rng.fork('hit-shed');
+    run.disposables.add(
+      run.events.on('bunnyDamaged', (e) => {
+        if (!e.lethal && e.volume > 0 && !run.ended) scatterShedVolume(run, this.shedRng, e.volume, run.bunny.x, run.bunny.z, e.source);
+      }),
+    );
   }
 
   update(dt: number, run: Run): void {
@@ -64,7 +76,7 @@ export class CombatSystem implements System {
       const interval = FX.regrowthInterval / regrowth;
       if (this.regrowthTimer >= interval) {
         this.regrowthTimer -= interval;
-        b.heal(1);
+        b.heal(HIT.heartShare);
       }
     }
 
@@ -101,11 +113,10 @@ export class CombatSystem implements System {
       run.events.emit('damageDodged', { source });
       return 0;
     }
-    if (amount >= b.health && b.revives > 0) {
+    if (b.revives > 0 && b.wouldDie(amount)) {
       b.revives--;
-      b.health = b.maxHealth;
       b.invulnerable = REVIVE_IFRAMES;
-      run.events.emit('bunnyRevived', { source, health: b.health });
+      run.events.emit('bunnyRevived', { source });
       return 0;
     }
     return amount;

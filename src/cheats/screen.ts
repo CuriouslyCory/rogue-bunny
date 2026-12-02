@@ -314,8 +314,9 @@ export function registerCheatsScreen(): void {
         button('Kiss it Better', () => {
           const r = run();
           if (!r) return;
-          r.bunny.heal(r.bunny.maxHealth);
-          say('Mwah! All hearts restored.');
+          // Mass is health: back to the biggest it has been this Run.
+          r.bunny.heal(Infinity);
+          say('Mwah! All your fluff is back.');
         }, { size: 'sm', icon: '❤️' }),
         button('Ask the Narrator', () => say(pick(NARRATOR)), { size: 'sm', icon: '📢' }),
       );

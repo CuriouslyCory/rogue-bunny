@@ -20,6 +20,8 @@ export interface Debris {
   /** Dense per-type instance index; may change when another Debris is removed. */
   slot: number;
   alive: boolean;
+  /** Absorbable at any Bunny size (a Broken Hazard's scrap); otherwise the absorb rule applies. */
+  anySize?: boolean;
 }
 
 /** Current per-type state, borrowed until the next field mutation. */
@@ -78,7 +80,7 @@ export class DebrisField {
     return this.maxSizeCache;
   }
 
-  spawn(typeIndex: number, x: number, z: number, rng: Rng, opts: { size?: number; rotY?: number } = {}): Debris | null {
+  spawn(typeIndex: number, x: number, z: number, rng: Rng, opts: { size?: number; rotY?: number; anySize?: boolean } = {}): Debris | null {
     if (this.full) return null;
     const type = this.types[typeIndex]!;
     const j = TUNING.debris.sizeJitter;
@@ -95,6 +97,7 @@ export class DebrisField {
       colorIndex: rng.int(0, type.colors.length - 1),
       slot: bucket.length,
       alive: true,
+      ...(opts.anySize ? { anySize: true } : {}),
     };
     bucket.push(d);
     this.hash.insert(d);

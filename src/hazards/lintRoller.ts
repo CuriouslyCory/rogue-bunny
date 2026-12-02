@@ -29,10 +29,9 @@ import { onScreen } from '../systems/camera';
 import type { HouseLayout, RoomType } from '../world/types';
 import { nearestImageX, wrapWidth } from '../world/wrap';
 import { BaseHazard } from './base';
-import { bunnySheltered, freeDistance, hitBunny, knockbackCm, knockbackDistance, pushBunnyOut, yawOf } from './common';
+import { bunnyHitShare, bunnySheltered, freeDistance, hitBunny, knockbackCm, knockbackDistance, pushBunnyOut, yawOf } from './common';
 import { DECAL_COLORS, laneDecal } from './decals';
 import { hazardRegistry, tuningFootprint, type HazardDef } from './index';
-import { shedMass } from './shed';
 
 export interface Lane {
   ax: number;
@@ -432,7 +431,7 @@ export class LintRoller extends BaseHazard {
       return;
     }
     const b = run.bunny;
-    if (this.stunned || !b.damage(c.damage, this.def.id)) {
+    if (this.stunned || !b.damage(bunnyHitShare(b, this.size, c.damage), this.def.id)) {
       pushBunnyOut(run, this.x, this.z, this.size);
       return;
     }
@@ -440,7 +439,6 @@ export class LintRoller extends BaseHazard {
     this.stuck = c.stickSeconds;
     b.rooted = c.stickSeconds;
     b.invulnerable = Math.max(b.invulnerable, c.stickSeconds + 0.05);
-    shedMass(run, this.rng, c.shedFraction, this.def.id);
     // Stick to the drum surface.
     const dx = b.x - this.x;
     const dz = b.z - this.z;
@@ -455,11 +453,8 @@ export class LintRoller extends BaseHazard {
     const c = this.cfg;
     const b = run.bunny;
     const side = this.sideOf(b.x - this.x, b.z - this.z);
-    const hit = !this.stunned && hitBunny(run, this.x, this.z, { damage: c.damage, source: this.def.id, knockbackCm: c.releaseCm, knockbackRadii: c.releaseRadii, dirX: side.x, dirZ: side.z });
-    if (hit) {
-      this.pause = Math.max(this.pause, c.hitPause);
-      if (b.alive && c.shedFraction > 0) shedMass(run, this.rng, c.shedFraction, this.def.id);
-    }
+    const hit = !this.stunned && hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.releaseCm, knockbackRadii: c.releaseRadii, dirX: side.x, dirZ: side.z });
+    if (hit) this.pause = Math.max(this.pause, c.hitPause);
     pushBunnyOut(run, this.x, this.z, this.size);
   }
 }

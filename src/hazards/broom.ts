@@ -131,6 +131,7 @@ export class Broom extends BaseHazard {
       const rz = b.z - this.pivotZ;
       const rn = Math.hypot(rx, rz) || 1;
       hitBunny(run, this.x, this.z, {
+        size: this.size,
         damage: BROOM.damage,
         source: this.def.id,
         knockbackCm: BROOM.knockbackCm,

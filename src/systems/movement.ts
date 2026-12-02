@@ -34,6 +34,7 @@ export function stepBunnyMovement(bunny: Bunny, input: InputState, dt: number, o
       bunny.dashDirZ = Math.cos(bunny.heading);
     }
     bunny.dashTime = TUNING.dashDuration;
+    bunny.dashCount++;
     bunny.dashCooldownLeft = stats.dashCooldown;
     onDash?.(stats.dashCooldown);
   }

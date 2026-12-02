@@ -16,9 +16,9 @@ export function debrisLocked(bunny: Bunny, d: Debris): boolean {
   return lock !== undefined && tierForRadius(bunny.realRadius).index < lock;
 }
 
-/** The Bunny can absorb `d` now: small enough (`canAbsorb`) and not locked (`debrisLocked`). */
+/** The Bunny can absorb `d` now: scrap (`anySize`) always, otherwise small enough (`canAbsorb`) and not locked (`debrisLocked`). */
 export function canAbsorbDebris(bunny: Bunny, d: Debris): boolean {
-  return canAbsorb(bunny.radius, bunny.stats.get('absorbRatio'), d.size) && !debrisLocked(bunny, d);
+  return !!d.anySize || (canAbsorb(bunny.radius, bunny.stats.get('absorbRatio'), d.size) && !debrisLocked(bunny, d));
 }
 
 /** Effective growth factor at a real radius (cm): TUNING.growthFactor × the Tier's `growth` pacing multiplier. */
@@ -42,15 +42,14 @@ export const magnetSystem: System = {
     if (m <= 0) return;
     const r = bunny.radius;
     const reach = r * (1 + m);
-    const ratio = bunny.stats.get('absorbRatio');
     // How far the Bunny moved this tick (movement and hazards run first): Dash, Sugar Rush, knockback, Hazard pushes.
     const moved = Math.hypot(bunny.x - bunny.prevX, bunny.z - bunny.prevZ);
     scratch.length = 0;
-    debris.query(bunny.x, bunny.z, reach + r * ratio + moved, scratch);
+    debris.query(bunny.x, bunny.z, reach + r * bunny.stats.get('absorbRatio') + moved, scratch);
     // Outpace the Bunny's own movement so Debris in the field always closes in and can't be outrun.
     const step = TUNING.magnetPullSpeed * r * dt + TUNING.magnetChase * moved;
     for (const d of scratch) {
-      if (!canAbsorb(r, ratio, d.size) || debrisLocked(bunny, d)) continue;
+      if (!canAbsorbDebris(bunny, d)) continue;
       const dx = bunny.x - d.x;
       const dz = bunny.z - d.z;
       const dist = Math.hypot(dx, dz);

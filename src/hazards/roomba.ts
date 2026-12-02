@@ -29,10 +29,13 @@ import { activeLure, applySuction, bunnySheltered, hitBunny, moveCircle, pullLur
 import { isFloorFree } from '../systems/spawner';
 import { DECAL_COLORS, ringDecal, type Decal } from './decals';
 import { hazardRegistry, tuningFootprint, type HazardDef } from './index';
+import { HazardHealth } from './health';
 
 const _debris: Debris[] = [];
 
 export class Roomba extends BaseHazard {
+  /** Gone Rogue health (`cfg.health`: the House's Roomba and the boss's minis); none: the inherited absorb rule. */
+  readonly health?: HazardHealth;
   private turnTimer: number;
   private readonly suctionRing;
   /** Inward-flowing rings over the Debris pull (the Black Hole). */
@@ -53,6 +56,7 @@ export class Roomba extends BaseHazard {
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     this.yaw = rng.range(-Math.PI, Math.PI);
     this.turnTimer = randomIn(rng, cfg.turnInterval);
+    if (cfg.health) this.health = new HazardHealth(cfg.size, { toughness: cfg.health.toughness, scrapPieces: cfg.health.scrapPieces });
     this.suctionRing = this.addDecal(ringDecal(0.97, 1, cfg.ringColor ?? DECAL_COLORS.suction, 0.35, 64));
     if (cfg.debrisPull) for (let i = 0; i < 2; i++) this.flowRings.push(this.addDecal(ringDecal(0.94, 1, '#d9c8ff', 0.3, 64)));
   }
@@ -156,9 +160,19 @@ export class Roomba extends BaseHazard {
     }
   }
 
+  /** The rear and sides (`cfg.health.weakAngle` off its facing); the bumper and side brushes hurt. */
+  inWeakPoint(x: number, z: number): boolean {
+    const weak = this.cfg.health?.weakAngle;
+    return weak !== undefined && Math.abs(wrapAngle(yawOf(x - this.x, z - this.z) - this.yaw)) > weak;
+  }
+
+  separate(run: Run): void {
+    separateFromBunny(run, this, this.size, this.cfg.height);
+  }
+
   onContact(run: Run): void {
     if (bunnySheltered(run, this.cfg.height)) return;
-    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { damage: this.cfg.damage, source: this.def.id, knockbackCm: this.cfg.knockbackCm, knockbackRadii: this.cfg.knockbackRadii })) {
+    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { size: this.size, damage: this.cfg.damage, source: this.def.id, knockbackCm: this.cfg.knockbackCm, knockbackRadii: this.cfg.knockbackRadii })) {
       // Pause, then drive off the other way instead of pinning the Bunny.
       this.recoilFor = HAZARD_RECOIL;
       this.yaw = yawOf(this.x - run.bunny.x, this.z - run.bunny.z);

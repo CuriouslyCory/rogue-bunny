@@ -36,7 +36,6 @@ import { activeLure, aimTarget, applyPush, applySuction, bunnySheltered, hitBunn
 import { DECAL_COLORS, sectorDecal } from './decals';
 import { hazardRegistry, tuningFootprint, type HazardDef } from './index';
 import { WET_SOURCE } from './mop';
-import { shedMass } from './shed';
 
 type VacuumState = 'off' | 'warmup' | 'on';
 
@@ -180,14 +179,13 @@ export class UprightVacuum extends BaseHazard {
   onContact(run: Run): void {
     const c = this.cfg;
     if (bunnySheltered(run, c.height)) return;
-    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii })) {
+    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii })) {
       // It chokes on the Bunny and cuts out, so the air can't drag (or shove) it straight back
       // for a second hit as soon as the i-frames end.
       this.state = 'off';
       this.timer = c.off;
       this.cone.visible = false;
       this.recoilFor = HAZARD_RECOIL;
-      if (run.bunny.alive && c.shedFraction > 0) shedMass(run, this.rng, c.shedFraction, this.def.id);
     }
     separateFromBunny(run, this, this.size, c.height);
   }
