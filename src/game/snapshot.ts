@@ -6,7 +6,7 @@
  * Character, Difficulty, Upgrades and Keepsake Loadout it started with, the Area and whether its
  * boss has fallen, the Floor position (the Room, its goal's progress, its Door), the Bunny (real
  * size, position, shield and revive charges, form; mass is its health), Perks
- * with stacks, active timed Pickups, pending Perk drafts, the Lint held (with the Run's totals
+ * with stacks, Trinkets, active timed Pickups, pending Perk drafts and Trinket picks, the Lint held (with the Run's totals
  * earned and spent) and a Lint Trader's stall, the clock, counters, per-Area stats and
  * the fixed Debris placements already absorbed in the Area or Room. On resume the Area (or the
  * Room) is rebuilt from the seed and repopulated around the Bunny; live Hazards (a boss mid-fight included) are not kept, so
@@ -91,6 +91,9 @@ export interface RunSnapshot {
   /** Perk id → stacks. */
   perks: Record<string, number>;
   perkDraft: { pending: number; rerollsUsed: number };
+  /** Trinket ids in the order taken, and the Stash picks still to make (the offer is drawn again on resume). */
+  trinkets: string[];
+  trinketPick: { pending: number };
   /** Lint held, and the Run's totals earned and spent (`run.currency`, src/data/currency.ts). */
   currency: { held: number; earned: number; spent: number };
   /** Active timed Pickups. */
@@ -203,6 +206,9 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   if (!isNumRecord(s.perks)) return null;
   const d = s.perkDraft;
   if (!isObj(d) || !isNum(d.pending) || !isNum(d.rerollsUsed)) return null;
+  if (!Array.isArray(s.trinkets) || s.trinkets.length > 64 || !s.trinkets.every(isStr)) return null;
+  const tp = s.trinketPick;
+  if (!isObj(tp) || !isNum(tp.pending)) return null;
   const c = s.currency;
   if (!isObj(c) || ![c.held, c.earned, c.spent].every((v) => isNum(v) && v >= 0)) return null;
   if (!Array.isArray(s.pickups) || !s.pickups.every((p) => isObj(p) && isStr(p.id) && isNum(p.remaining))) return null;

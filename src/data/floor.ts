@@ -44,7 +44,7 @@ export interface RoomDebris {
 export type RoomKind = 'feeding' | 'ambush' | 'trader' | 'stash' | 'boss';
 
 /** What a Room gives for meeting its goal (on entry for a Room without one), as the map shows it. */
-export type RewardId = 'perk' | 'perkLint' | 'shop' | 'floorCleared';
+export type RewardId = 'perk' | 'trinketLint' | 'trinketPick' | 'shop' | 'floorCleared';
 
 export interface RoomKindDef {
   readonly name: string;
@@ -73,16 +73,22 @@ export interface RewardDef {
   readonly drafts: number;
   /** Lint it pays (`run.currency`, src/data/currency.ts) once the Room's goal is met. */
   readonly currency: number;
+  /** Trinkets it gives, each drawn at random from those the Run doesn't have (src/trinkets). */
+  readonly trinkets: number;
+  /** Trinket picks it queues (`run.trinketPick`: pick 1 of TRINKET_PICK_CHOICES). */
+  readonly trinketPicks: number;
 }
 
 export const ROOM_REWARDS: Record<RewardId, RewardDef> = {
-  // Feeding (besides its Debris) and the Stash: one Perk draft (the Stash's becomes a Trinket pick in slice 9).
-  perk: { name: 'Perk', icon: '✦', drafts: 1, currency: 0 },
-  // Ambush: the design's Trinket and Lint; a Perk draft stands in for the Trinket until slice 9.
-  perkLint: { name: 'Perk + 25 Lint', icon: '✦🧶', drafts: 1, currency: 25 },
+  // Feeding (besides its Debris): one Perk draft.
+  perk: { name: 'Perk', icon: '✦', drafts: 1, currency: 0, trinkets: 0, trinketPicks: 0 },
+  // Ambush: a Trinket (drawn at random) and Lint.
+  trinketLint: { name: 'Trinket + 25 Lint', icon: '📌🧶', drafts: 0, currency: 25, trinkets: 1, trinketPicks: 0 },
+  // The Stash: pick 1 of 3 Trinkets (src/ui/screens/trinketPick.ts opens on entry).
+  trinketPick: { name: 'Pick a Trinket', icon: '📌', drafts: 0, currency: 0, trinkets: 0, trinketPicks: 1 },
   // The Lint Trader: its stall (src/ui/screens/trader.ts) opens on entry.
-  shop: { name: 'Shop', icon: '🛒', drafts: 0, currency: 0 },
-  floorCleared: { name: 'Floor cleared', icon: '★', drafts: 0, currency: 0 },
+  shop: { name: 'Shop', icon: '🛒', drafts: 0, currency: 0, trinkets: 0, trinketPicks: 0 },
+  floorCleared: { name: 'Floor cleared', icon: '★', drafts: 0, currency: 0, trinkets: 0, trinketPicks: 0 },
 };
 
 /** How a middle-row Room's type is drawn (the start Room is always Feeding, the last the Boss Room). */
@@ -231,9 +237,9 @@ export const HOUSE_FLOOR: FloorPlan = {
   kinds: {
     feeding: { weight: 4, reward: 'perk' },
     // From the second middle row on, when the Bunny is big enough to survive (and soon break) Roombas.
-    ambush: { weight: 2, reward: 'perkLint', minRow: 2, maxPerRow: 1 },
+    ambush: { weight: 2, reward: 'trinketLint', minRow: 2, maxPerRow: 1 },
     trader: { weight: 1, reward: 'shop', maxPerRow: 1, apartRows: true, atLeast: 1 },
-    stash: { weight: 1, reward: 'perk', maxPerRow: 1, atLeast: 1 },
+    stash: { weight: 1, reward: 'trinketPick', maxPerRow: 1, atLeast: 1 },
   },
   feeding: {
     goalShare: 0.25,

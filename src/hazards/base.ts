@@ -21,7 +21,7 @@ import type { Run } from '../game/run';
 import { createModel } from '../world/models';
 import { bunnyCanAbsorb, moveCircle } from './common';
 import { DECAL_COLORS, ringDecal, sectorDecal, type Decal } from './decals';
-import { dangerArcs, HazardHealth, healthDashes, onWeakPoint } from './health';
+import { dangerArcs, HazardHealth, healthDashes, onWeakPoint, widenArcs } from './health';
 import { playAbsorbFx } from './fx';
 import type { Hazard, HazardDef, HazardShape } from './index';
 import { HAZARD_MODEL_SIZES, type HazardModelId } from './models';
@@ -53,6 +53,8 @@ export abstract class BaseHazard implements Hazard {
   readonly cloggedFor: number = 0;
   readonly groundedFor: number = 0;
   readonly ignoresBunnyFor: number = 0;
+  readonly slowedFor: number = 0;
+  readonly slowFactor: number = 1;
 
   /** Seconds the Hazard backs off after landing a hit, so it can't pin the Bunny against a wall. */
   recoilFor = 0;
@@ -78,8 +80,9 @@ export abstract class BaseHazard implements Hazard {
 
   protected readonly decals: Decal[] = [];
   private readonly absorbMarker: Decal;
-  /** Built on the first sync once the subclass has set its health and weak point (null: none). */
+  /** Built on the first sync once the subclass has set its health and weak point (null: none); rebuilt when the Bunny's `weakPointWiden` changes. */
   private weakRing: WeakRing | null | undefined;
+  private weakRingWiden = 0;
 
   /** Gone Rogue health (`initHealth`); none: the inherited absorb rule. */
   health?: HazardHealth;
@@ -158,9 +161,9 @@ export abstract class BaseHazard implements Hazard {
   }
 
   /** True if the Bunny centred at (x, z) is on its weak point (`weakArcs` off its facing); the HazardManager also treats a stunned Hazard's whole body as one. */
-  inWeakPoint(x: number, z: number): boolean {
+  inWeakPoint(x: number, z: number, widen = 0): boolean {
     const arcs = this.weakArcs;
-    return arcs !== undefined && onWeakPoint(this.x, this.z, this.yaw, arcs, x, z);
+    return arcs !== undefined && onWeakPoint(this.x, this.z, this.yaw, arcs, x, z, widen);
   }
 
   /** Called after tick: syncs the model transform and the absorbable marker. */
@@ -187,9 +190,18 @@ export abstract class BaseHazard implements Hazard {
 
   /** The weak-point ring (see the file header): built once, placed and lit every sync. */
   private syncWeakRing(run: Run): void {
+    const widen = run.bunny.weakPointWiden;
+    if (this.weakRing && widen !== this.weakRingWiden) {
+      // Thumbtack taken: the arcs on the ring widen with the rule.
+      const old = [...this.weakRing.weak, ...this.weakRing.danger, this.weakRing.full];
+      for (const d of old) d.dispose();
+      this.decals.splice(0, this.decals.length, ...this.decals.filter((d) => !old.includes(d)));
+      this.weakRing = undefined;
+    }
     if (this.weakRing === undefined) {
       const arcs = this.weakArcs;
-      this.weakRing = arcs === undefined ? null : this.buildWeakRing(arcs);
+      this.weakRingWiden = widen;
+      this.weakRing = arcs === undefined ? null : this.buildWeakRing(widenArcs(arcs, widen));
     }
     const ring = this.weakRing;
     if (!ring) return;

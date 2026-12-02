@@ -12,6 +12,7 @@ import { formatLength } from '../../data/units';
 import { formatWindow } from '../../game/floor';
 import type { Game } from '../../game/game';
 import { describeItem, type TraderPayment, type TraderRefusal } from '../../game/trader';
+import { trinketTagLine } from '../../trinkets';
 import { button, scrollArea } from '../components';
 import { h, registerScreen } from '../screens';
 import '../roguelike.css';
@@ -129,7 +130,7 @@ export function registerTraderScreen(): void {
             'div',
             { className: `shop-item trader-item${o.sold ? ' sold' : ''}${i === cursor ? ' hot' : ''}` },
             h('span', { className: 'shop-icon' }, h('span', { className: 'trader-key', textContent: String(i + 1) }), d.icon),
-            h('div', { className: 'shop-text' }, h('strong', { textContent: d.name }), h('span', { textContent: d.description }), h('span', { className: 'trader-tag', textContent: KIND_TAGS[o.item.kind] })),
+            h('div', { className: 'shop-text' }, h('strong', { textContent: d.name }), h('span', { textContent: d.description }), h('span', { className: 'trader-tag', textContent: o.item.kind === 'trinket' ? `Trinket · ${trinketTagLine(o.item.id)}` : KIND_TAGS[o.item.kind] })),
             h('div', { className: 'trader-buttons' }, lint, mass),
           );
           row.onpointerenter = () => moveTo(i);

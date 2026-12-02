@@ -11,7 +11,9 @@
  *   dashReachRadius(size, toughness)          the smallest radius whose Dash hurts a Hazard
  *   dashesToBreak(radius, size, toughness, damageTaken?, mult?)
  *                                             Dashes left to break it (hit pips), or null ("too small")
- *   onWeakPoint(hx, hz, yaw, arcs, x, z)      is (x, z) on a Hazard's weak point (its arcs)
+ *   onWeakPoint(hx, hz, yaw, arcs, x, z, widen?)
+ *                                             is (x, z) on a Hazard's weak point (its arcs, widened by Thumbtack)
+ *   widenArcs(arcs, widen)                    the arcs `widen` radians wider at each edge (none stays none)
  *   dangerArcs(arcs)                          the rest of its body (the dangerous side)
  *
  * `HazardHealth` is a Hazard's health state (damage taken, the last Dash that landed). Hazards
@@ -94,8 +96,17 @@ export function onWeakArc(arcs: readonly WeakArc[], a: number): boolean {
  * Pure: true if the point (x, z) is on the weak point (`arcs`, src/data/massHealth.ts WEAK_POINTS)
  * of a Hazard at (hx, hz) facing `yaw`.
  */
-export function onWeakPoint(hx: number, hz: number, yaw: number, arcs: readonly WeakArc[], x: number, z: number): boolean {
-  return onWeakArc(arcs, angleOffFacing(hx, hz, yaw, x, z));
+export function onWeakPoint(hx: number, hz: number, yaw: number, arcs: readonly WeakArc[], x: number, z: number, widen = 0): boolean {
+  return onWeakArc(widenArcs(arcs, widen), angleOffFacing(hx, hz, yaw, x, z));
+}
+
+/**
+ * Pure: `arcs` with `widen` radians added at each edge (the Thumbtack Trinket: `bunny.weakPointWiden`),
+ * up to the whole body. An arc of no width stays none; `widen` ≤ 0 returns `arcs` itself.
+ */
+export function widenArcs(arcs: readonly WeakArc[], widen: number): readonly WeakArc[] {
+  if (!(widen > 0)) return arcs;
+  return arcs.map((a) => (a.half > 0 ? { centre: a.centre, half: Math.min(Math.PI, a.half + widen) } : a));
 }
 
 /**

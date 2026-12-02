@@ -78,8 +78,11 @@ export class Bunny {
   harmless = false;
   /** Second Wind charges; a lethal hit is blocked instead (combat damage filter). */
   revives = 0;
-  /** Spiky Dash: while `dashing`, Hazard contact stuns the Hazard instead of hurting the Bunny. */
-  spikyDash = false;
+  /**
+   * Thumbtack (a Trinket, src/trinkets): radians added to each edge of every Hazard's weak-point
+   * arcs (`widenArcs`, src/hazards/health.ts), for contact, the readout and the weak-point ring.
+   */
+  weakPointWiden = 0;
 
   // Ability hooks (set by src/abilities; see docs/architecture.md "Hooks").
   /**

@@ -7,6 +7,8 @@
  *   - `cloggedFor`        Clog: the Decoy's or a Lint Trail streak's (`clog`; Lint's Perks read it).
  *   - `groundedFor`       Grounded: a boss a Discharge stunned can't be Discharged again (`ground`).
  *   - `ignoresBunnyFor`   Unnoticed: the Hazard ignores the Bunny (`ignoreBunny`; see ignoresBunny).
+ *   - `slowedFor`         Slowed (`slow`; Chewing Gum, the Sticky set): the HazardManager runs its
+ *                         update at `slowFactor` × dt (movement, attacks and its own timers alike).
  * A new effect on a running one never shortens it. The manager calls `tick` once per frame, before
  * any Hazard updates, so every timer counts down in any Run built with createRun, whichever
  * gameplay Systems are installed. A clog that runs out on a live Hazard emits `hazardUnclogged`.
@@ -15,7 +17,7 @@
  *   - every accepted stun arms one Hit; `landHit` uses it up (`hittable` until then);
  *   - a landed Hit cuts the stun to HIT_STUN seconds (plus the Hit's `hold`);
  *   - Ability stuns ('decoy', 'amass', 'discharge') land at most once per
- *     ABILITY_RULES.bossStunInterval seconds per boss (`canStun`); crashes, indigestion, Spiky Dash
+ *     ABILITY_RULES.bossStunInterval seconds per boss (`canStun`); crashes, indigestion, Cactus Spine
  *     and Perk stuns don't count and aren't limited;
  *   - every accepted boss stun emits `bossStunned` with its cause and seconds.
  * A Hazard reacts to a stun through its `onStunned(cause, seconds)` hook (a boss hides its charge
@@ -27,11 +29,12 @@ import type { Hazard } from './index';
 import './events';
 
 /**
- * What stunned a Hazard: a boss's wall crash, Sagittarius A*'s indigestion, Spiky Dash, an Ability
- * (Decoy clog, Amass, Discharge, Emergency Discharge), or a Character Perk (Heavy Landing,
- * Thunderstruck, a Lint Trail clog).
+ * What stunned a Hazard: a boss's wall crash, Sagittarius A*'s indigestion, the Cactus Spine
+ * Trinket's Dash ('spiky', the inherited Spiky Dash), an Ability (Decoy clog, Amass, Discharge,
+ * Emergency Discharge), a Character Perk (Heavy Landing, Thunderstruck, a Lint Trail clog), or
+ * another Trinket or set bonus ('trinket': Balloon, Copper Coil, the Sharp set).
  */
-export type StunCause = 'wall' | 'indigestion' | 'spiky' | 'decoy' | 'amass' | 'discharge' | 'perk';
+export type StunCause = 'wall' | 'indigestion' | 'spiky' | 'decoy' | 'amass' | 'discharge' | 'perk' | 'trinket';
 
 /** Stuns an Ability deals: limited on bosses to one per ABILITY_RULES.bossStunInterval seconds. */
 export type AbilityStunCause = 'decoy' | 'amass' | 'discharge';
@@ -49,6 +52,8 @@ interface Timers {
   cloggedFor?: number;
   groundedFor?: number;
   ignoresBunnyFor?: number;
+  slowedFor?: number;
+  slowFactor?: number;
 }
 
 interface BossLedger {
@@ -75,6 +80,11 @@ function ledger(h: Hazard): BossLedger {
 /** True while the Hazard is stunned. */
 export function isStunned(h: Hazard): boolean {
   return (h.stunnedFor ?? 0) > 0;
+}
+
+/** The pace multiplier of a slowed Hazard (1 when not slowed): the HazardManager scales its update's dt by it. */
+export function slowFactor(h: Hazard): number {
+  return (h.slowedFor ?? 0) > 0 ? (h.slowFactor ?? 1) : 1;
 }
 
 /** True while the Hazard is clogged. */
@@ -151,6 +161,16 @@ export class HazardStatus {
   }
 
   /**
+   * Slows a Hazard to `factor` × its pace for at least `seconds` (the stronger factor of two running
+   * slows wins; a running slow is never shortened).
+   */
+  slow(h: Hazard, seconds: number, factor: number): void {
+    const t = timers(h);
+    t.slowFactor = (t.slowedFor ?? 0) > 0 ? Math.min(t.slowFactor ?? 1, factor) : factor;
+    t.slowedFor = Math.max(t.slowedFor ?? 0, seconds);
+  }
+
+  /**
    * The Bunny rammed a boss: true if a Hit lands (it was hittable). The Hit is used up and the stun
    * cut to HIT_STUN + `hold` seconds (never lengthened).
    */
@@ -169,6 +189,7 @@ export class HazardStatus {
     if (t.cloggedFor) t.cloggedFor = 0;
     if (t.groundedFor) t.groundedFor = 0;
     if (t.ignoresBunnyFor) t.ignoresBunnyFor = 0;
+    if (t.slowedFor) t.slowedFor = 0;
   }
 
   /** Counts every timer down (the HazardManager, once per frame before Hazards update). */
@@ -179,6 +200,7 @@ export class HazardStatus {
       if (t.stunnedFor) t.stunnedFor = Math.max(0, t.stunnedFor - dt);
       if (t.groundedFor) t.groundedFor = Math.max(0, t.groundedFor - dt);
       if (t.ignoresBunnyFor) t.ignoresBunnyFor = Math.max(0, t.ignoresBunnyFor - dt);
+      if (t.slowedFor) t.slowedFor = Math.max(0, t.slowedFor - dt);
       if (t.cloggedFor) {
         t.cloggedFor = Math.max(0, t.cloggedFor - dt);
         if (t.cloggedFor === 0) this.run.events.emit('hazardUnclogged', { hazardId: h.id, defId: h.def.id });

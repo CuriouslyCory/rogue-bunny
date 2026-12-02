@@ -12,6 +12,7 @@ import type { AreaStats, RunEndReason, RunStats } from '../game/runStats';
 import type { RunSnapshot } from '../game/snapshot';
 import type { KeepsakeRef } from '../data/keepsakes';
 import type { RewardId, RoomKind } from '../data/floor';
+import type { TrinketTag } from '../data/trinkets';
 import type { DifficultyId } from '../shared/difficulty';
 import type { AreaId } from '../world/types';
 
@@ -96,8 +97,16 @@ export interface GameEvents {
   doorPassed: { room: number; roomId: string; door: number; to: number; surplus: number; currency: number };
   /** The Run moved into Room (node) `room` of its Floor, on map row `row`; the Run has swapped `run.house` and repopulated Debris. */
   roomEntered: { room: number; roomId: string; kind: RoomKind; row: number; timeSec: number };
-  /** Room `room`'s goal was met (on entry for a Room without one) and its reward given: `drafts` Perk drafts queued on `run.perkDraft` (the browser opens the draft). */
-  roomRewarded: { room: number; roomId: string; kind: RoomKind; reward: RewardId; drafts: number; currency: number };
+  /**
+   * Room `room`'s goal was met (on entry for a Room without one) and its reward given: `drafts` Perk
+   * drafts queued on `run.perkDraft` and `trinketPicks` picks on `run.trinketPick` (the browser opens
+   * them), `currency` Lint paid, and `trinkets` the Trinkets given outright (an Ambush's; emitted after their trinketTaken).
+   */
+  roomRewarded: { room: number; roomId: string; kind: RoomKind; reward: RewardId; drafts: number; currency: number; trinkets: string[]; trinketPicks: number };
+  /** The Run took Trinket `trinketId` (src/trinkets) from `source` (not emitted for a resumed Run's). */
+  trinketTaken: { trinketId: string; source: 'stash' | 'ambush' | 'trader' | 'config' };
+  /** The Run's Trinkets with tag `tag` reached SET_BONUS_COUNT: its set bonus is on for the rest of the Run. */
+  setBonusGained: { tag: TrinketTag };
   /** The Run's Lint (`run.currency`, src/data/currency.ts) changed by `amount` (negative: spent) to `total`: a Door's surplus, a Room reward or a Lint Trader purchase. */
   currencyChanged: { amount: number; total: number; source: 'surplus' | 'reward' | 'purchase' };
   /**
