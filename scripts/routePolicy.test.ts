@@ -108,6 +108,21 @@ describe('route policy: the Lint Trader', () => {
     expect(nextPurchase(run, true)).toBeNull();
   });
 
+  it('skips a Perk the Trader would refuse (its stat capped) and an already-held Trinket', () => {
+    const run = inTrader();
+    const f = run.floor!;
+    // Fridge Magnet bought earlier took the magnet radius to Lint's cap: Static Field is no longer for sale.
+    run.bunny.stats.add({ stat: 'magnetRadius', op: 'add', value: 5, source: 'test' });
+    expect(run.bunny.stats.atCap('magnetRadius')).toBe(true);
+    f.trader = [offerFor({ kind: 'perk', id: 'static_field' }), offerFor({ kind: 'trinket', id: 'burr' })];
+    run.bunny.setRadius(f.window.max / run.bunny.unit);
+    run.currency = 1000;
+    expect(nextPurchase(run, true)).toEqual({ index: 1, pay: 'currency' });
+    expect(run.buy(1, 'currency').ok).toBe(true);
+    f.trader.push(offerFor({ kind: 'trinket', id: 'burr' }));
+    expect(nextPurchase(run, true)).toBeNull();
+  });
+
   it('leaves a Trader’s Room near the top of its window when no other Trader lies ahead', () => {
     const run = inTrader();
     const policy = new RoutePolicy(run);

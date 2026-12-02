@@ -36,7 +36,7 @@ import { TRADER } from '../src/data/trader';
 import { TRINKET_TAGS, type TrinketTag } from '../src/data/trinkets';
 import type { Run } from '../src/game/run';
 import type { TraderOffer } from '../src/game/trader';
-import { perkCapped } from '../src/perks/draft';
+import { draftablePerks, perkCapped } from '../src/perks/draft';
 import { perkRegistry } from '../src/perks';
 import { availableTrinkets, trinketRegistry } from '../src/trinkets';
 
@@ -191,7 +191,12 @@ export function nextPurchase(run: Run, withMass: boolean): { index: number; pay:
   const stall = f?.trader;
   if (!f || !stall) return null;
   const spendAll = !traderAhead(run);
-  const open = stall.map((o, index) => ({ o, index, v: offerScore(run, o, spendAll) })).filter(({ o, v }) => !o.sold && v >= MIN_BUY);
+  // `Run.buy` refuses a Perk that is no longer draftable (e.g. a Trinket bought here capped its stat)
+  // and a Trinket already held; skip those so a refused item cannot block the rest of the stall.
+  const draftable = new Set(draftablePerks(run).map((p) => p.id));
+  const buyable = (o: TraderOffer) =>
+    !o.sold && (o.item.kind === 'perk' ? draftable.has(o.item.id) : o.item.kind === 'trinket' ? !run.hasTrinket(o.item.id) : true);
+  const open = stall.map((o, index) => ({ o, index, v: offerScore(run, o, spendAll) })).filter(({ o, v }) => buyable(o) && v >= MIN_BUY);
   open.sort((a, b) => b.v - a.v || a.index - b.index);
   const lint = open.find(({ o }) => o.price <= run.currency);
   if (lint) return { index: lint.index, pay: 'currency' };
