@@ -1,6 +1,7 @@
 /**
  * Cloud save: keeps a signed-in player's Fluff, Upgrades, Keepsake Hoards (per Character, with the
- * bosses it has beaten), remembered Loadouts (per Character) and lifetime stats on the server
+ * bosses it has beaten), the shared Keepsake Hoard and the recipe book, remembered Loadouts (per
+ * Character) and lifetime stats on the server
  * (api/progress.ts), so they follow the account between devices. Settings, last Character and
  * Difficulty stay on the device.
  *
@@ -16,13 +17,14 @@
  *   server, so a stale device can't undo another device's purchases (or its Loadout).
  * - `universes` only goes up: adopting a server copy keeps the larger count, and so does the server
  *   when it stores an upload (except when loading another account's save, which replaces it).
- * - An adopted Loadout is repaired against the adopted Hoard. A server copy without `loadouts`
- *   (stored before Loadouts synced) keeps the device's, which then upload.
+ * - An adopted Loadout is repaired against the adopted Hoards. A server copy without `loadouts`
+ *   (stored before Loadouts synced) keeps the device's, which then upload; so does one without
+ *   `sharedHoard` or `recipes`.
  * - `creditedRuns` (the Run credits a copy's Fluff accounts for, docs/adr/0003) travels with the
  *   Fluff: adopted in the same write, so whichever copy wins carries the right set, and the credit
  *   ledger's sweep (src/meta/runCredits.ts) can re-apply any credit the losing copy held alone.
  */
-import type { KeepsakeRef } from '../data/keepsakes';
+import { copyRef, type KeepsakeRef } from '../data/keepsakes';
 import type { AccountClient, AccountState } from '../net/account';
 import { compareProgress, isEmptyProgress, mergeUniverses, sameProgress, validateProgress, type Progress } from '../shared/progress';
 import { CREDITED_RUNS_MAX } from '../shared/runCredit';
@@ -58,12 +60,14 @@ export function progressOf(d: SaveData, creditedRunsKnown = true): Progress {
   const characters: Progress['characters'] = {};
   for (const [id, c] of Object.entries(d.characters)) characters[id] = { hoard: { ...c.hoard }, bossesBeaten: [...c.bossesBeaten] };
   const loadouts: Record<string, KeepsakeRef[]> = {};
-  for (const [id, l] of Object.entries(d.lastLoadout)) if (l.length) loadouts[id] = l.map((k) => ({ type: k.type, rarity: k.rarity }));
+  for (const [id, l] of Object.entries(d.lastLoadout)) if (l.length) loadouts[id] = l.map(copyRef);
   return {
     fluff: d.fluff,
     upgrades: { ...d.upgrades },
     unlocks: [...d.unlocks],
     characters,
+    sharedHoard: { ...d.sharedHoard },
+    recipes: [...d.recipes],
     loadouts,
     stats: { runs, wins, bestRadius, bestTier, totalFluffEarned, keepsakesEarned },
     universes: d.universes,
@@ -194,10 +198,13 @@ export function createCloudSave(meta: MetaProgress, account: AccountClient, opts
       d.stats = { ...d.stats, ...p.stats };
       d.characters = {};
       for (const [id, c] of Object.entries(p.characters)) d.characters[id] = { hoard: { ...c.hoard }, bossesBeaten: [...c.bossesBeaten] };
+      // Unknown on a copy from before shared Keepsakes: the device's stay (another account's save starts empty).
+      d.sharedHoard = p.sharedHoard ? { ...p.sharedHoard } : replace ? {} : d.sharedHoard;
+      d.recipes = p.recipes ? [...p.recipes] : replace ? [] : d.recipes;
       const loadouts: Record<string, readonly unknown[]> = p.loadouts ?? (replace ? {} : d.lastLoadout);
       d.lastLoadout = {};
       for (const [id, l] of Object.entries(loadouts)) {
-        const repaired = repairLoadout(id, l, d.characters[id]);
+        const repaired = repairLoadout(id, l, d.characters[id], d.sharedHoard);
         if (repaired.length) d.lastLoadout[id] = repaired;
       }
       return true;

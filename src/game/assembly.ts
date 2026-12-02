@@ -14,8 +14,10 @@
  *   4. The Character's Ability: the `ability` System (order 90, src/abilities).
  *   5. The Character Perks' effects (src/perks/character.ts).
  *   6. The Trinket rules: the `trinkets` System (order 295), its combat guards and contact override (src/trinkets/system.ts).
+ *   7. The shared Keepsakes' effects: the `sharedKeepsakes` System (order 296, src/abilities/sharedKeepsakeEffects.ts).
  */
 import { installAbilities } from '../abilities';
+import { installSharedKeepsakeEffects } from '../abilities/sharedKeepsakeEffects';
 import type { EventBus } from '../core/events';
 import { Rng } from '../core/rng';
 import { HazardDirector } from '../hazards/director';
@@ -76,6 +78,7 @@ export function installGameplay(run: Run, rules: GameplayRules = {}): void {
   if (rules.abilities !== false) installAbilities(run);
   installCharacterPerks(run);
   installTrinkets(run);
+  installSharedKeepsakeEffects(run);
 }
 
 /** The Run's Hazard director, if Hazard spawning is installed. */

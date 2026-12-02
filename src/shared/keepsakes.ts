@@ -4,12 +4,37 @@
  * mirror matches. Pure and dependency-free (see the note in `./score.ts`).
  */
 
-/** Keepsake type ids per Character, mirrored from KEEPSAKE_TYPES (test-synced). */
+/** Ability Keepsake type ids per Character, mirrored from KEEPSAKE_TYPES (test-synced). */
 export const SHARED_KEEPSAKE_TYPES: Readonly<Record<string, readonly string[]>> = {
   lint: ['long_strand', 'quick_shed', 'thick_clog', 'dinner_bell', 'reclaim'],
   tumble: ['dense_core', 'lingering_mass', 'collapse', 'feast', 'unmoved'],
   zap: ['live_wire', 'long_reach', 'arc', 'static_cling', 'grounding'],
 };
+
+/**
+ * Shared Keepsake type ids (from Fusing and Stitching, usable by any Character), mirrored from
+ * SHARED_KEEPSAKES in src/data/sharedKeepsakes.ts (test-synced): the written results, then the
+ * fallback Patches.
+ */
+export const SHARED_KEEPSAKE_IDS: readonly string[] = [
+  'whetstone', 'magnetism', 'spark_plug', 'gum_wad', 'fast_feet', 'pin_cushion', 'lightning_rod', 'bramble', 'dynamo', 'lint_roller', 'static_balloon',
+  'patch_sharp_bouncy', 'patch_sharp_heavy', 'patch_sharp_hot', 'patch_magnetic_bouncy', 'patch_magnetic_heavy', 'patch_magnetic_hot',
+  'patch_charged_bouncy', 'patch_charged_heavy', 'patch_charged_hot', 'patch_sticky_bouncy', 'patch_sticky_heavy', 'patch_sticky_hot',
+  'patch_bouncy_heavy', 'patch_bouncy_hot', 'patch_heavy', 'patch_heavy_hot', 'patch_hot',
+];
+
+/** Keepsake tags (mirrors KEEPSAKE_TAGS, test-synced): a stitched Ability Keepsake carries one. */
+export const KEEPSAKE_TAG_IDS: readonly string[] = ['sharp', 'magnetic', 'charged', 'sticky', 'bouncy', 'heavy', 'hot'];
+
+/** True for a shared Keepsake type id. */
+export function isSharedKeepsakeId(type: unknown): type is string {
+  return typeof type === 'string' && SHARED_KEEPSAKE_IDS.includes(type);
+}
+
+/** True for a Keepsake tag id. */
+export function isKeepsakeTagId(tag: unknown): tag is string {
+  return typeof tag === 'string' && KEEPSAKE_TAG_IDS.includes(tag);
+}
 
 /**
  * Tumble's type ids from before Amass replaced Hunker, mapped to their replacements (mirrors
@@ -41,6 +66,8 @@ export const KEEPSAKE_LOADOUT_SLOTS = 2;
 export interface SharedKeepsakeRef {
   type: string;
   rarity: number;
+  /** A stitched Ability Keepsake's tag (never on a shared type). */
+  tag?: string;
 }
 
 /** The Character's mirrored type ids (undefined for an unknown Character). */
@@ -68,9 +95,10 @@ export function rarityFromGrade(grade: unknown): number | null {
 }
 
 /**
- * Validates an untrusted Loadout for a Character: an array of 0–2 `{ type, rarity }` with the
- * Character's own types (duplicates allowed) and rarities 1–5. A slot from an older client,
- * `{ type, grade }` (1–10) or a legacy Tumble type, is converted. Returns a clean copy or null.
+ * Validates an untrusted Loadout for a Character: an array of 0–2 `{ type, rarity, tag? }` with the
+ * Character's own Ability types (optionally with a tag) or shared types (no tag), duplicates allowed,
+ * and rarities 1–5. A slot from an older client, `{ type, grade }` (1–10) or a legacy Tumble type, is
+ * converted. Returns a clean copy or null.
  */
 export function parseLoadout(characterId: string, raw: unknown): SharedKeepsakeRef[] | null {
   if (!Array.isArray(raw) || raw.length > KEEPSAKE_LOADOUT_SLOTS) return null;
@@ -78,17 +106,28 @@ export function parseLoadout(characterId: string, raw: unknown): SharedKeepsakeR
   for (const k of raw) {
     if (!isObj(k)) return null;
     const type = currentKeepsakeTypeId(k.type);
-    if (!isKeepsakeTypeFor(characterId, type)) return null;
+    const shared = isSharedKeepsakeId(type);
+    if (!shared && !isKeepsakeTypeFor(characterId, type)) return null;
+    if (k.tag !== undefined && (shared || !isKeepsakeTagId(k.tag))) return null;
     const rarity = k.rarity !== undefined ? (isKeepsakeRarity(k.rarity) ? k.rarity : null) : rarityFromGrade(k.grade);
     if (rarity === null) return null;
-    out.push({ type, rarity });
+    out.push(k.tag !== undefined ? { type: type as string, rarity, tag: k.tag as string } : { type: type as string, rarity });
   }
   return out;
 }
 
-/** Hoard key for a type and rarity ("thick_clog:epic"). */
+/** Hoard key for a type, tag and rarity ("thick_clog:epic", "thick_clog+charged:epic"). */
 export function sharedHoardKey(ref: SharedKeepsakeRef): string {
-  return `${ref.type}:${KEEPSAKE_RARITY_IDS[ref.rarity - 1]}`;
+  return `${ref.type}${ref.tag ? `+${ref.tag}` : ''}:${KEEPSAKE_RARITY_IDS[ref.rarity - 1]}`;
+}
+
+/** Parses a key of the shared Keepsake Hoard ("pin_cushion:rare"), or null. */
+export function parseSharedKeepsakeKey(key: string): SharedKeepsakeRef | null {
+  const i = key.lastIndexOf(':');
+  if (i <= 0) return null;
+  const type = key.slice(0, i);
+  const id = KEEPSAKE_RARITY_IDS.indexOf(key.slice(i + 1));
+  return isSharedKeepsakeId(type) && id >= 0 ? { type, rarity: id + 1 } : null;
 }
 
 /**
@@ -99,12 +138,15 @@ export function sharedHoardKey(ref: SharedKeepsakeRef): string {
 export function parseSharedHoardKey(characterId: string, key: string): SharedKeepsakeRef | null {
   const i = key.lastIndexOf(':');
   if (i <= 0) return null;
-  const type = currentKeepsakeTypeId(key.slice(0, i));
+  const [stored, tag, extra] = key.slice(0, i).split('+');
+  const type = currentKeepsakeTypeId(stored);
   const r = key.slice(i + 1);
-  if (!isKeepsakeTypeFor(characterId, type)) return null;
+  if (!isKeepsakeTypeFor(characterId, type) || extra !== undefined) return null;
+  if (tag !== undefined && !isKeepsakeTagId(tag)) return null;
+  const withTag = (rarity: number): SharedKeepsakeRef => (tag ? { type, rarity, tag } : { type, rarity });
   const id = KEEPSAKE_RARITY_IDS.indexOf(r);
-  if (id >= 0) return { type, rarity: id + 1 };
+  if (id >= 0) return withTag(id + 1);
   const grade = Number(r);
-  const rarity = /^\d+$/.test(r) && String(grade) === r ? rarityFromGrade(grade) : null;
-  return rarity === null ? null : { type, rarity };
+  const rarity = /^\d+$/.test(r) && String(grade) === r && !tag ? rarityFromGrade(grade) : null;
+  return rarity === null ? null : withTag(rarity);
 }

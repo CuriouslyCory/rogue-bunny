@@ -104,14 +104,14 @@ describe('pickerModel', () => {
 
 describe('pickerRow', () => {
   it('tags the slot being filled and copies held by the other slot', () => {
-    expect(pickerRow(e('arc', 5, 4), SLOTS, 0)).toMatchObject({ selected: true, disabled: false, left: 4, tag: 'In this slot' });
+    expect(pickerRow(e('arc', 5, 4), SLOTS, 0)).toMatchObject({ selected: true, disabled: false, left: 4, slotNote: 'In this slot' });
     // The only Live Wire · Mythic is in slot 2.
-    expect(pickerRow(e('live_wire', 5, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: true, left: 0, tag: 'In slot 2' });
+    expect(pickerRow(e('live_wire', 5, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: true, left: 0, slotNote: 'In slot 2' });
     // Two copies, one in slot 2: one left.
-    expect(pickerRow(e('live_wire', 5, 2), SLOTS, 0)).toMatchObject({ disabled: false, left: 1, tag: '1 in slot 2' });
-    expect(pickerRow(e('grounding', 1, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: false, left: 1, tag: '' });
+    expect(pickerRow(e('live_wire', 5, 2), SLOTS, 0)).toMatchObject({ disabled: false, left: 1, slotNote: '1 in slot 2' });
+    expect(pickerRow(e('grounding', 1, 1), SLOTS, 0)).toMatchObject({ selected: false, disabled: false, left: 1, slotNote: '' });
     // Filling slot 2: Arc · Mythic is in slot 1.
-    expect(pickerRow(e('arc', 5, 4), SLOTS, 1)).toMatchObject({ selected: false, left: 3, tag: '1 in slot 1' });
+    expect(pickerRow(e('arc', 5, 4), SLOTS, 1)).toMatchObject({ selected: false, left: 3, slotNote: '1 in slot 1' });
   });
 });
 

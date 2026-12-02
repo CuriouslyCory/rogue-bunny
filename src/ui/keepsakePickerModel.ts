@@ -8,8 +8,9 @@ import {
   getKeepsakeType,
   getRarity,
   keepsakeLabel,
-  keepsakeTypesFor,
+  loadoutTypesFor,
   MAX_RARITY,
+  sameKeepsake,
   type KeepsakeRef,
   type KeepsakeTypeId,
 } from '../data/keepsakes';
@@ -25,7 +26,7 @@ export interface PickerFilter {
 
 export interface PickerInput {
   characterId: string;
-  /** The Character's Hoard cells (`hoardEntries`). */
+  /** The Character's Hoard cells (`hoardEntries`) and the shared Keepsakes (`sharedHoardEntries`). */
   entries: ReadonlyArray<KeepsakeRef & { count: number }>;
   /** Every Loadout slot (null for an empty one). */
   slots: ReadonlyArray<KeepsakeRef | null>;
@@ -47,7 +48,7 @@ export interface PickerRow extends KeepsakeRef {
   /** Every copy is in another slot. */
   disabled: boolean;
   /** "In this slot", "In slot 2", "1 in slot 2" or "". */
-  tag: string;
+  slotNote: string;
 }
 
 export interface PickerGroup {
@@ -97,19 +98,20 @@ export function rarityList(rarities: readonly number[]): string {
   return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-const sameRef = (a: KeepsakeRef | null | undefined, b: KeepsakeRef): boolean => !!a && a.type === b.type && a.rarity === b.rarity;
-
 export function pickerRow(e: KeepsakeRef & { count: number }, slots: ReadonlyArray<KeepsakeRef | null>, slot: number): PickerRow {
-  const others = slots.map((k, i) => (i !== slot && sameRef(k, e) ? i : -1)).filter((i) => i >= 0);
+  const others = slots.map((k, i) => (i !== slot && sameKeepsake(k, e) ? i : -1)).filter((i) => i >= 0);
   const left = e.count - others.length;
-  const selected = sameRef(slots[slot], e);
-  const tag = selected ? 'In this slot' : others.length ? (left < 1 ? `In slot ${others[0]! + 1}` : `${others.length} in slot ${others[0]! + 1}`) : '';
-  return { type: e.type, rarity: e.rarity, count: e.count, left, selected, disabled: !selected && left < 1, tag };
+  const selected = sameKeepsake(slots[slot], e);
+  const slotNote = selected ? 'In this slot' : others.length ? (left < 1 ? `In slot ${others[0]! + 1}` : `${others.length} in slot ${others[0]! + 1}`) : '';
+  return { type: e.type, rarity: e.rarity, ...(e.tag ? { tag: e.tag } : {}), count: e.count, left, selected, disabled: !selected && left < 1, slotNote };
 }
 
 export function pickerModel(input: PickerInput): PickerModel {
   const { entries, filter } = input;
-  const order = keepsakeTypesFor(input.characterId).map((t) => t.id);
+  // The Character's Ability Keepsakes, then the shared Keepsakes the player holds.
+  const order = loadoutTypesFor(input.characterId)
+    .filter((t) => t.characterId !== null || entries.some((e) => e.type === t.id))
+    .map((t) => t.id);
   const typeIndex = (t: KeepsakeTypeId) => order.indexOf(t);
   const ofType = entries.filter((e) => filter.type === null || e.type === filter.type);
   const shown = ofType.filter((e) => filter.rarities.length === 0 || filter.rarities.includes(e.rarity));

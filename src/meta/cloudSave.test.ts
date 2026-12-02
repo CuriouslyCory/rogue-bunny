@@ -16,6 +16,8 @@ const prog = (fluff: number, totalFluffEarned: number, runs: number, upgrades: R
   upgrades,
   unlocks: [],
   characters: {},
+  sharedHoard: {},
+  recipes: [],
   loadouts: {},
   universes,
   stats: { runs, wins: 0, bestRadius: 5, bestTier: 2, totalFluffEarned, keepsakesEarned: 0 },
@@ -45,8 +47,15 @@ function fakeServer() {
       rows.set(user, { ...stored, universes });
       return Response.json({ accepted: false, progress: rows.get(user) });
     }
-    // A body without Loadouts or creditedRuns (an older bundle) keeps the stored ones.
-    rows.set(user, { ...v.value, loadouts: v.value.loadouts ?? stored?.loadouts, creditedRuns: v.value.creditedRuns ?? stored?.creditedRuns, universes });
+    // A body without Loadouts, creditedRuns or shared Keepsakes (an older bundle) keeps the stored ones.
+    rows.set(user, {
+      ...v.value,
+      loadouts: v.value.loadouts ?? stored?.loadouts,
+      creditedRuns: v.value.creditedRuns ?? stored?.creditedRuns,
+      sharedHoard: v.value.sharedHoard ?? stored?.sharedHoard ?? {},
+      recipes: v.value.recipes ?? stored?.recipes ?? [],
+      universes,
+    });
     return Response.json({ accepted: true, progress: rows.get(user) });
   });
   return {
@@ -293,6 +302,42 @@ describe('cloud save', () => {
     expect(row.characters.lint!.hoard).toEqual({ 'reclaim:rare': 1 });
     expect(row.fluff).toBe(1000 - 120 + 40);
     expect(row.stats.totalFluffEarned).toBe(1000);
+  });
+
+  it('syncs shared Keepsakes, stitched ones, the recipe book and a Loadout naming them, so another device adopts them', async () => {
+    const pin = { type: 'pin_cushion', rarity: 2 } as const;
+    const charged = { type: 'long_strand', rarity: 3, tag: 'charged' } as const;
+    const pc = setup(prog(500, 500, 3));
+    await pc.signIn('u1');
+    pc.meta.store.update((d) => void (d.characters.lint = { hoard: { 'long_strand+charged:epic': 1 }, bossesBeaten: [] }));
+    pc.meta.creditFused([{ ref: pin, key: 'sharp+magnetic', from: ['thumbtack', 'fridge_magnet'] }]);
+    pc.meta.setLastLoadout('lint', [pin, charged]);
+    pc.meta.store.update((d) => {
+      d.stats.runs += 1;
+      d.stats.totalFluffEarned += 20;
+    });
+    await vi.advanceTimersByTimeAsync(150);
+    const row = pc.server.rows.get('u1')!;
+    expect(row.sharedHoard).toEqual({ 'pin_cushion:rare': 1 });
+    expect(row.recipes).toEqual(['sharp+magnetic']);
+    expect(row.characters.lint!.hoard).toEqual({ 'long_strand+charged:epic': 1 });
+    expect(row.loadouts).toEqual({ lint: [pin, charged] });
+
+    const phone = setup(prog(100, 100, 1), { [CLOUD_USER_KEY]: 'u1' });
+    phone.server.rows.set('u1', row);
+    await phone.signIn('u1');
+    expect(phone.meta.sharedHoard).toEqual({ 'pin_cushion:rare': 1 });
+    expect(phone.meta.recipes).toEqual(['sharp+magnetic']);
+    expect(phone.meta.lastLoadout('lint')).toEqual([pin, charged]);
+
+    // A server copy from before shared Keepsakes keeps the device's.
+    const old = setup(prog(100, 100, 1), { [CLOUD_USER_KEY]: 'u1' });
+    old.meta.creditFused([{ ref: pin, key: 'sharp+magnetic', from: ['thumbtack', 'fridge_magnet'] }]);
+    const { sharedHoard: _s, recipes: _r, ...before } = prog(900, 900, 9);
+    old.server.rows.set('u1', before);
+    await old.signIn('u1');
+    expect(old.meta.fluff).toBe(900);
+    expect(old.meta.sharedHoard).toEqual({ 'pin_cushion:rare': 1 });
   });
 
   it("syncs the remembered Loadouts, so another device's next Run starts with the same Keepsakes tucked in", async () => {

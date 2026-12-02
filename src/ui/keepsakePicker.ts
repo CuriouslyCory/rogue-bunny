@@ -231,9 +231,9 @@ export function createKeepsakePicker(): KeepsakePicker {
     b.style.setProperty('--rarity', g.color);
     b.disabled = r.disabled;
     b.setAttribute('aria-pressed', String(r.selected));
-    b.setAttribute('aria-label', `${keepsakeLabel(r)}, ${r.count} owned${r.tag ? `, ${r.tag.toLowerCase()}` : ''}. ${desc}`);
+    b.setAttribute('aria-label', `${keepsakeLabel(r)}, ${r.count} owned${r.slotNote ? `, ${r.slotNote.toLowerCase()}` : ''}. ${desc}`);
     const badge = h('span', { className: 'ks-pk-badge', textContent: g.name });
-    const meta = h('span', { className: 'ks-pk-meta' }, h('span', { className: 'ks-pk-cnt', textContent: `×${r.count}` }), h('span', { className: 'ks-pk-tag', textContent: r.tag }));
+    const meta = h('span', { className: 'ks-pk-meta' }, h('span', { className: 'ks-pk-cnt', textContent: `×${r.count}` }), h('span', { className: 'ks-pk-tag', textContent: r.slotNote }));
     if (byType) b.append(badge, h('span', { className: 'ks-pk-ds', textContent: desc }), meta);
     else
       b.append(
