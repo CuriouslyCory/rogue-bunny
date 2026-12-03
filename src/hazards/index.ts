@@ -33,7 +33,7 @@ import type { Run } from '../game/run';
 import { SYSTEM_ORDER, type System } from '../game/system';
 import { canAbsorb } from '../systems/absorb';
 import { ignoresBunny, knockbackCm, pushBunnyOut } from './common';
-import { dashHit, dropScrap, type DashHit, type HazardHealth } from './health';
+import { dropScrap, healthDashHit, type DashHit, type HazardHealth } from './health';
 import type { Debris } from '../entities/debris';
 import { HAZARD_HEALTH, type WeakArc } from '../data/massHealth';
 import { HazardStatus, isStunned, slowFactor, type StunCause } from './status';
@@ -314,7 +314,7 @@ export class HazardManager implements System {
     const run = this.run;
     const b = run.bunny;
     const hp = h.health!;
-    const hit = dashHit(b.radius, hp.size, hp.toughness);
+    const hit = healthDashHit(b.radius, hp);
     hp.damage += hit.damage;
     // Emitted while the Bunny is still dashing: Cactus Spine stuns on it (src/trinkets/system.ts).
     run.events.emit('hazardDamaged', { hazardId: h.id, defId: h.def.id, damage: hit.damage, tooSmall: hit.tooSmall, health: hp.left, maxHealth: hp.max, boss: !!h.def.boss, cause });
@@ -337,7 +337,7 @@ export class HazardManager implements System {
     const run = this.run;
     const hp = h.health;
     if (!hp || h.dead || dashes <= 0) return { damage: 0, tooSmall: false, broken: false, scrap: [] };
-    const one = dashHit(run.bunny.radius, hp.size, hp.toughness);
+    const one = healthDashHit(run.bunny.radius, hp);
     const damage = one.damage * dashes;
     hp.damage += damage;
     run.events.emit('hazardDamaged', { hazardId: h.id, defId: h.def.id, damage, tooSmall: one.tooSmall, health: hp.left, maxHealth: hp.max, boss: !!h.def.boss, cause });

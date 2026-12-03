@@ -11,12 +11,15 @@ import { HAZARD_HEALTH, HIT } from '../data/massHealth';
 import { createRun } from '../game/assembly';
 import type { Run, RunConfig } from '../game/run';
 import { bunnyHitShare, hazardFloorFree, hitBunny } from './common';
-import { dashesToBreak } from './health';
+import { dashesToBreak, massSize } from './health';
 import type { Hazard } from './index';
 import { dashLength, dashLinedUp, hazardDashes, hitPreview, nearestThreat } from './readout';
 
 const DT = 1 / 60;
 const { normal: T1, elite: T2, boss: T3 } = HAZARD_HEALTH.toughness;
+const { normal: N1, elite: N2, boss: N3 } = HAZARD_HEALTH.maxHits;
+/** The Roomba's mass size: a ball with its (flat) body's mass. */
+const ROOMBA_MASS = massSize(ROOMBA.size, ROOMBA.health!.bulk);
 const make = (over: Partial<RunConfig> = {}, hazards = false): Run =>
   createRun(new EventBus(), { seed: 'readout', characterId: 'lint', ...over }, { hazards, pickups: false, abilities: false });
 
@@ -54,46 +57,46 @@ function dashInto(run: Run): void {
 
 describe('Dashes to break (hit pips)', () => {
   it('same size takes one Dash for an ordinary Hazard, two for an Elite, four for a boss', () => {
-    expect(dashesToBreak(1, 1, T1)).toBe(1);
-    expect(dashesToBreak(1, 1, T2)).toBe(2);
-    expect(dashesToBreak(1, 1, T3)).toBe(4);
-    // In any unit: a 17 cm Roomba against a 17 cm Bunny.
-    expect(dashesToBreak(ROOMBA.size, ROOMBA.size, T1)).toBe(1);
+    expect(dashesToBreak(1, 1, T1, N1)).toBe(1);
+    expect(dashesToBreak(1, 1, T2, N2)).toBe(2);
+    expect(dashesToBreak(1, 1, T3, N3)).toBe(4);
+    // In any unit: a Roomba against a Bunny with its mass (a ball about 13 cm in radius, the puck being flat).
+    expect(dashesToBreak(ROOMBA_MASS, ROOMBA_MASS, T1, N1)).toBe(1);
   });
 
   it('at 80 % of an ordinary Hazard\'s size takes 2 Dashes, at 60 % about 5', () => {
-    expect(dashesToBreak(0.8, 1, T1)).toBe(2);
-    expect(dashesToBreak(0.6, 1, T1)).toBe(5);
+    expect(dashesToBreak(0.8, 1, T1, N1)).toBe(2);
+    expect(dashesToBreak(0.6, 1, T1, N1)).toBe(5);
     // Twice the Bunny's mass, twice the Dashes.
-    expect(dashesToBreak(1, Math.cbrt(2), T1)).toBe(2);
+    expect(dashesToBreak(1, Math.cbrt(2), T1, N1)).toBe(2);
   });
 
-  it('is "too small" (null) until about 55 / 70 / 84 % of the size for toughness 1 / 2 / 3.5', () => {
-    for (const [t, at] of [[T1, 0.55], [T2, 0.7], [T3, 0.836]] as const) {
-      expect(dashesToBreak(at - 0.015, 1, t)).toBeNull();
-      expect(dashesToBreak(at + 0.01, 1, t)).toBe(HAZARD_HEALTH.maxHits);
+  it('is "too small" (null) until a third of the size for an ordinary Hazard or an Elite, about 84 % for the boss', () => {
+    for (const [t, n, at] of [[T1, N1, 1 / 3], [T2, N2, 1 / 3], [T3, N3, 0.836]] as const) {
+      expect(dashesToBreak(at - 0.01, 1, t, n)).toBeNull();
+      expect(dashesToBreak(at + 0.001, 1, t, n)).toBe(n);
     }
   });
 
   it('ticks down as the Bunny grows and as the Hazard takes damage', () => {
     const sizes = [0.6, 0.7, 0.8, 1];
-    const pips = sizes.map((r) => dashesToBreak(r, 1, T1)!);
+    const pips = sizes.map((r) => dashesToBreak(r, 1, T1, N1)!);
     expect(pips).toEqual([5, 3, 2, 1]);
     // Counting damage already done: one Dash at 80 % leaves one more.
-    expect(dashesToBreak(0.8, 1, T1, 0.8 ** 3)).toBe(1);
+    expect(dashesToBreak(0.8, 1, T1, N1, 0.8 ** 3)).toBe(1);
     // Damage sticks, so a Bunny that shrank below the cut-off is still too small, damaged or not.
-    expect(dashesToBreak(0.5, 1, T1, 0.9)).toBeNull();
+    expect(dashesToBreak(0.3, 1, T1, N1, 0.9)).toBeNull();
   });
 
   it('a live Roomba\'s pips count the Dashes that landed', () => {
     const run = make();
-    const r = ROOMBA.size * 0.8;
+    const r = ROOMBA_MASS * 0.8;
     const h = setUp(run, 'roomba', r, 'rear');
     expect(hazardDashes(run, h)).toBe(2);
     dashInto(run);
     expect(h.health!.damage).toBeCloseTo(r ** 3);
     expect(hazardDashes(run, h)).toBe(1);
-    run.bunny.setRadius(ROOMBA.size * 0.5);
+    run.bunny.setRadius(ROOMBA_MASS * 0.3);
     expect(hazardDashes(run, h)).toBeNull();
   });
 });
@@ -103,10 +106,10 @@ describe('a living Hazard always shows a Dash', () => {
     const max = ROOMBA.size ** 3 * T1;
     const big = ROOMBA.size * 3;
     // A sliver of health left: the old rounding (ceil minus an epsilon) read this as 0 Dashes.
-    expect(dashesToBreak(big, ROOMBA.size, T1, max - 1e-12)).toBe(1);
-    expect(dashesToBreak(big, ROOMBA.size, T1, 0)).toBe(1);
+    expect(dashesToBreak(big, ROOMBA.size, T1, N1, max - 1e-12)).toBe(1);
+    expect(dashesToBreak(big, ROOMBA.size, T1, N1, 0)).toBe(1);
     // Broken (no health left): zero.
-    expect(dashesToBreak(big, ROOMBA.size, T1, max)).toBe(0);
+    expect(dashesToBreak(big, ROOMBA.size, T1, N1, max)).toBe(0);
   });
 });
 

@@ -4,6 +4,7 @@ import { EventBus } from '../core/events';
 import { NO_INPUT, type InputState } from '../core/input';
 import { DISCHARGE } from '../data/abilities';
 import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
+import { massSize } from '../hazards/health';
 import { CHARACTER_PERK_EFFECTS as FX } from '../data/perks';
 import { TUNING } from '../data/tuning';
 import { createRun } from '../game/assembly';
@@ -177,8 +178,10 @@ describe('Zap · Capacitor', () => {
   });
 });
 
+/** The Roomba's mass size: a ball with its (flat) body's mass. */
+const ROOMBA_MASS = massSize(ROOMBA.size, ROOMBA.health!.bulk);
 /** Zap's radius at which a Discharge (2 Dashes) breaks a fresh Roomba (1.7 Dashes to break). */
-const BREAKS = ROOMBA.size / 1.2;
+const BREAKS = ROOMBA_MASS / 1.2;
 
 describe('Zap · Thunderstruck', () => {
   it('a Hazard a Discharge breaks leaves a 3 s patch that stuns each entering non-boss Hazard once', () => {
@@ -223,7 +226,7 @@ describe('Zap · Thunderstruck', () => {
   it('a Discharge that only damages its target leaves no patch', () => {
     const { run, input, ctl } = setup(['thunderstruck']);
     const b = run.bunny;
-    b.setRadius(ROOMBA.size / 1.5); // 3.4 Dashes: a Discharge (2) does not break it
+    b.setRadius(ROOMBA_MASS / 1.5); // 3.4 Dashes: a Discharge (2) does not break it
     const target = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
     ctl.charge = 1;
     input.ability = true;
@@ -281,7 +284,7 @@ describe('Zap · Recharge Snack', () => {
   it('only Hazards the Discharge breaks leave scrap to refund', () => {
     const { run, ctl } = setup(['recharge_snack']);
     const b = run.bunny;
-    b.setRadius(ROOMBA.size / 1.5);
+    b.setRadius(ROOMBA_MASS / 1.5);
     const target = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
     ctl.charge = 1;
     ctl.fire(target);

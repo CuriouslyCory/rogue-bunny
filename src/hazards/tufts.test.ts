@@ -319,9 +319,9 @@ describe('the Core', () => {
 
   it('the Boss Room\'s Core is CORE.share × its Doors\' minimum, and it is stocked so a Bunny at the Core can grow back to hurting the boss', () => {
     const boss = AREA_BOSSES.house;
-    const need = dashReachRadius(boss.size, HAZARD_HEALTH.toughness.boss);
-    expect(dashHit(need * 0.99, boss.size, HAZARD_HEALTH.toughness.boss).tooSmall).toBe(true);
-    expect(dashHit(need * 1.01, boss.size, HAZARD_HEALTH.toughness.boss).tooSmall).toBe(false);
+    const need = dashReachRadius(boss.size, HAZARD_HEALTH.toughness.boss, HAZARD_HEALTH.maxHits.boss);
+    expect(dashHit(need * 0.99, boss.size, HAZARD_HEALTH.toughness.boss, HAZARD_HEALTH.maxHits.boss).tooSmall).toBe(true);
+    expect(dashHit(need * 1.01, boss.size, HAZARD_HEALTH.toughness.boss, HAZARD_HEALTH.maxHits.boss).tooSmall).toBe(false);
     expect(HOUSE_FLOOR.boss.debris.reach!.to).toBeGreaterThan(need);
     const run = make();
     walkTo(run, run.floor!.roomCount - 1);

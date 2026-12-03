@@ -276,10 +276,13 @@ export const HOUSE_FLOOR: FloorPlan = {
     startClusterRadius: { first: 45, later: 60 },
     // Four stages: the start Room, then early, middle and late rows (a Floor with two middle rows
     // skips the early one). The House's Hazards come in by size, so each row has some the Bunny can
-    // already break (from about 55 % of a Hazard's size) and some to keep away from until later:
-    // Lint Roller 7 cm and Spray Bottle 8 cm, Mop 15, Roomba 17, Broom 26, Upright Vacuum 30.
+    // already break (the Bunny hurts a Hazard from a third of its mass size, breaks it in a few
+    // Dashes from about 60 %) and some to keep away from until later: Lint Roller 7 cm and Spray
+    // Bottle 8 cm, Mop 15, Roomba 17 (a flat puck: the mass of a ball about 13 cm), Broom 26,
+    // Upright Vacuum 30.
     stages: [
-      // The start Room (its own table below brings the teaching Hazard first): a Roomba to avoid.
+      // The start Room (its own table below brings the teaching Hazard first): a Roomba to avoid,
+      // or chip at once the Bunny nears the Doors' maximum (from about 4.3 cm, 20+ Dashes).
       { scatterPerM2: 16, hazards: { budget: [1, 1], interval: [14, 12], types: { roomba: { weight: 1, max: 1 } } }, graceSeconds: 12 },
       // Early rows (the Bunny from 3 cm): the small Hazards it soon breaks, a Roomba it still avoids.
       { scatterPerM2: 16, hazards: { budget: [1, 2], interval: [12, 10], types: { roomba: { weight: 1, max: 1 }, lint_roller: { weight: 1, max: 1 }, spray_bottle: { weight: 1, max: 1 } } }, graceSeconds: 10 },

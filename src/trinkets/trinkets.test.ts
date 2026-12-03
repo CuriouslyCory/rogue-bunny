@@ -14,7 +14,7 @@ import type { Run, RunConfig } from '../game/run';
 import type { Hazard } from '../hazards';
 import type { BaseHazard } from '../hazards/base';
 import { hazardFloorFree } from '../hazards/common';
-import { dashHit } from '../hazards/health';
+import { healthDashHit } from '../hazards/health';
 import { bodyRadius } from '../hazards/readout';
 import { isStunned } from '../hazards/status';
 import { Rng } from '../core/rng';
@@ -84,7 +84,7 @@ function neighbour(run: Run, h: Hazard, gap = 1): Hazard {
   return o;
 }
 
-const dashDamage = (run: Run, h: Hazard) => dashHit(run.bunny.radius, h.health!.size, h.health!.toughness).damage;
+const dashDamage = (run: Run, h: Hazard) => healthDashHit(run.bunny.radius, h.health!).damage;
 
 describe('Trinket content', () => {
   it('registers eight starting Trinkets over four tags, three per tag, and four more the unlocks add', () => {

@@ -30,7 +30,7 @@ import type { HazardModelId } from '../hazards/models';
 import { AREA_ORDER, nextArea, type AreaId } from '../world/types';
 import { AREAS, areaUnit } from './areas';
 import { getTier } from './tiers';
-import { HAZARD_HEALTH, WEAK_POINTS, type WeakArc } from './massHealth';
+import { discBulk, HAZARD_HEALTH, WEAK_POINTS, type WeakArc } from './massHealth';
 
 /** Seconds a Roomba / Mop / Upright Vacuum holds still after landing a hit (no pinning against walls). */
 export const HAZARD_RECOIL = 1.4;
@@ -45,14 +45,21 @@ export interface HealthTuning {
   toughness: number;
   weakArcs: readonly WeakArc[];
   scrapPieces: number;
+  /** The "too small" cut-off: a Dash needing more hits than this deals nothing (HAZARD_HEALTH.maxHits by rank). */
+  maxHits: number;
+  /**
+   * Its mass as a share of a ball of its size (mass = bulk × size³): 1 (the default) for a round
+   * body, less for a flat one (`discBulk`: a Roomba's about 0.44).
+   */
+  bulk?: number;
 }
 
 /** A Hazard's rank: its toughness and scrap pieces (HAZARD_HEALTH). Elites come with Elite Rooms. */
 export type HazardRank = keyof typeof HAZARD_HEALTH.toughness;
 
-/** Health for a Hazard of `rank` with these weak-point arcs. */
-export function rankedHealth(weakArcs: readonly WeakArc[], rank: HazardRank = 'normal'): HealthTuning {
-  return { toughness: HAZARD_HEALTH.toughness[rank], weakArcs, scrapPieces: HAZARD_HEALTH.scrapPieces[rank] };
+/** Health for a Hazard of `rank` with these weak-point arcs, and its `bulk` (mass as a share of a ball of its size; default 1). */
+export function rankedHealth(weakArcs: readonly WeakArc[], rank: HazardRank = 'normal', bulk?: number): HealthTuning {
+  return { toughness: HAZARD_HEALTH.toughness[rank], weakArcs, scrapPieces: HAZARD_HEALTH.scrapPieces[rank], maxHits: HAZARD_HEALTH.maxHits[rank], ...(bulk !== undefined ? { bulk } : {}) };
 }
 
 export type PerTier = readonly [number, number, number, number, number, ...number[]];
@@ -162,7 +169,9 @@ export const ROOMBA: RoombaTuning = {
   modelSize: 17,
   spinNode: 'side_brush',
   spinRate: 14,
-  health: rankedHealth(WEAK_POINTS.roomba),
+  // A puck 10 cm tall and 34 cm across: about 0.44 of a ball that wide, so it has the mass of a
+  // ball about 13 cm in radius (its minis and the start Room's Micro Roomba share the shape).
+  health: rankedHealth(WEAK_POINTS.roomba, 'normal', discBulk(10, 17)),
 };
 
 /** Mini Roombas summoned by the boss: Roomba behaviour, smaller and faster (and its health and weak point). */

@@ -11,8 +11,8 @@
  *
  * Hit pips (docs/design.md, "Reading it at a glance"): over each Hazard with health near the Bunny
  * (`readoutRange`), a tag with one pip per Dash that breaks it from the Bunny's current mass,
- * counting damage already done (`hazardDashes`), or the "too small" mark while a Dash would do
- * nothing. A boss with a health pool shows the same pips on its card, over its health bar. The
+ * counting damage already done (`hazardDashes`; past HAZARD_HEALTH.pipCap, one pip and the count),
+ * or the "too small" mark while a Dash would do nothing. A boss with a health pool shows the same pips on its card, over its health bar. The
  * tags are a pool of DOM elements in one layer under the HUD cards, moved with a transform each
  * frame and rebuilt only when their count changes.
  */
@@ -63,11 +63,13 @@ class DashPips {
       this.el.setAttribute('aria-label', 'Too small: a Dash does nothing to it yet');
       return;
     }
-    const n = Math.min(dashes, HAZARD_HEALTH.maxHits);
-    if (this.el.children.length !== n || this.el.querySelector('.dash-too-small')) {
-      this.el.replaceChildren(...Array.from({ length: n }, () => h('span', { className: 'dash-pip' })));
+    // Up to HAZARD_HEALTH.pipCap pips one by one; past it (a Hazard far bigger than the Bunny), one pip and the count.
+    if (dashes <= HAZARD_HEALTH.pipCap) {
+      this.el.replaceChildren(...Array.from({ length: dashes }, () => h('span', { className: 'dash-pip' })));
+    } else {
+      this.el.replaceChildren(h('span', { className: 'dash-pip' }), h('span', { className: 'dash-count' }, `×${dashes}`));
     }
-    this.el.setAttribute('aria-label', n === 1 ? 'One Dash breaks it' : `${n} Dashes break it`);
+    this.el.setAttribute('aria-label', dashes === 1 ? 'One Dash breaks it' : `${dashes} Dashes break it`);
   }
 }
 

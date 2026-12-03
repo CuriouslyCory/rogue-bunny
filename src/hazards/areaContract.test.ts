@@ -144,17 +144,16 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
   it('are a threat on arrival and absorbable before the boss; the early ones are food by early in the last Tier', () => {
     if (area === 'house') {
       // The House's Hazards have health (docs/design.md, "Never absorbed by size"): a Dash on arrival
-      // does nothing, and each becomes breakable before the Boss Room's Doors (from 22 cm).
-      const { firstMin, bossMin } = HOUSE_FLOOR.growth;
+      // does nothing, and each can be hurt well before the Boss Room's Doors (from 22 cm).
+      const { bossMin } = HOUSE_FLOOR.growth;
       for (const id of c.hazards) {
         const { run } = makeRun(area, `break-${id}`);
         const p = moveToOpen(run, c.open);
         const h = run.hazards.spawn(id, p.x + c.open.clear / 2, p.z);
         expect(h.health, id).toBeDefined();
         expect(h.health!.opts.absorbable ?? false, id).toBe(false);
-        const reach = dashReachRadius(h.health!.size, h.health!.toughness);
+        const reach = dashReachRadius(h.health!.size, h.health!.toughness, h.health!.maxHits);
         expect(reach, id).toBeGreaterThan(run.bunny.radius);
-        expect(reach, id).toBeGreaterThan(firstMin);
         expect(reach, id).toBeLessThan(bossMin);
       }
       return;
