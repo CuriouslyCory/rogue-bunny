@@ -265,8 +265,10 @@ describe('Lint Trail', () => {
 
 describe('Unnoticed', () => {
   it('a Hazard whose clog ended ignores Lint for the per-stack time: no aim and no contact damage', () => {
-    const { run } = setup(['unnoticed']);
+    const { run, events } = setup(['unnoticed']);
     const b = run.bunny;
+    let hits = 0;
+    events.on('bunnyDamaged', () => hits++);
     const h = place(run, 'roomba', b.x + b.radius * 8, b.z) as Roomba;
     expect(aimTarget(run, h.x, h.z, 1e6, h)).not.toBeNull();
     clog(run, h, 0.2);
@@ -281,6 +283,7 @@ describe('Unnoticed', () => {
     expect(h.inWeakPoint?.(b.x, b.z)).toBe(false);
     run.hazards.update(DT, run);
     expect(b.radius).toBe(radius);
+    expect(hits).toBe(0);
     expect(b.harmless).toBe(false);
     // Pushed out to (at least) touching distance.
     expect(Math.hypot(b.x - h.x, b.z - h.z)).toBeGreaterThanOrEqual(b.radius + h.size - 1e-9);
@@ -292,7 +295,8 @@ describe('Unnoticed', () => {
     b.teleport(h.x + h.size * 0.5, h.z);
     h.yaw = yawOf(b.x - h.x, b.z - h.z);
     run.hazards.update(DT, run);
-    expect(b.radius).toBeLessThan(radius);
+    // The hit lands again (a full Roomba's hit can end a fresh Lint's Run, so count it, not the radius).
+    expect(hits).toBe(1);
   });
 
   it('skips bosses (Loose Threads still drops from them)', () => {
