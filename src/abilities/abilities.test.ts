@@ -369,7 +369,7 @@ describe('Tumble · Amass', () => {
     expect(removed).toMatchObject([{ hazardId: h.id, absorbed: false }]);
     // Its scrap (30 % of its mass) went straight into Tumble: none left on the floor.
     expect(b.radius).toBeGreaterThan(r0);
-    expect(b.radius ** 3 - r0 ** 3).toBeGreaterThan(0.2 * h.size ** 3);
+    expect(b.radius ** 3 - r0 ** 3).toBeGreaterThan(0.2 * h.health!.size ** 3);
     expect(run.debris.count).toBe(debris0);
     expect(other.stunnedFor).toBeGreaterThan(AMASS.shockwaveStun - 0.05);
     expect(b.alive).toBe(true);
@@ -378,7 +378,8 @@ describe('Tumble · Amass', () => {
   it('a pulled-in Hazard with more than one pip left is stunned on contact, not swallowed, and does not hurt', () => {
     const { run, input } = setup('tumble');
     const b = run.bunny;
-    const h = run.hazards.spawn('roomba', b.x, b.z + 200);
+    // An Elite: a plain Roomba (flat, so lighter than a ball its size) is on its last pip whenever Amass can pull it.
+    const h = run.hazards.spawn('roomba', b.x, b.z + 200, { elite: true });
     b.setRadius(h.size / 1.2); // pulled (≤ 1.25 r), but 2 Dashes from breaking
     expect(hazardDashes(run, h)).toBe(2);
     expect(amassSwallows(b.radius, h, AMASS.absorbRatio)).toBe(false);
@@ -501,8 +502,8 @@ describe('Zap · Discharge', () => {
     const b = run.bunny;
     const shorted = collect(events, 'hazardShorted');
     const near0 = run.hazards.spawn('roomba', b.x - 200, b.z);
-    // A Roomba 1.5× Zap's size: 3.375 Dashes to break, so a Discharge (2) leaves it with 2 pips.
-    b.setRadius(near0.size / 1.5);
+    // Zap at 1 / 1.5 of a Roomba's mass size: 3.375 Dashes to break, so a Discharge (2) leaves it with 2 pips.
+    b.setRadius(near0.health!.size / 1.5);
     near0.x = b.x - b.radius - near0.size - 5;
     const far = run.hazards.spawn('roomba', b.x + b.radius + DISCHARGE.range * b.radius + 40, b.z);
     // Rolling keeps the meter full (it drains below 20% speed).
@@ -568,7 +569,7 @@ describe('Zap · Discharge', () => {
     const ctl = sys.controller as DischargeAbility;
     const b = run.bunny;
     const h = run.hazards.spawn('roomba', b.x - 200, b.z);
-    b.setRadius(h.size / 2.5); // 15.6 Dashes: too small
+    b.setRadius(h.health!.size / 3.5); // 42.9 Dashes: too small
     expect(hazardDashes(run, h)).toBeNull();
     h.x = b.x - b.radius - h.size - 2;
     ctl.charge = 1;

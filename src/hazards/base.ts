@@ -21,7 +21,7 @@ import type { Run } from '../game/run';
 import { createModel } from '../world/models';
 import { bunnyCanAbsorb, moveCircle } from './common';
 import { DECAL_COLORS, ringDecal, sectorDecal, type Decal } from './decals';
-import { dangerArcs, HazardHealth, healthDashes, onWeakPoint, widenArcs } from './health';
+import { dangerArcs, HazardHealth, healthDashes, massSize, onWeakPoint, widenArcs } from './health';
 import { playAbsorbFx } from './fx';
 import type { Hazard, HazardDef, HazardShape } from './index';
 import { HAZARD_MODEL_SIZES, type HazardModelId } from './models';
@@ -118,7 +118,8 @@ export abstract class BaseHazard implements Hazard {
   protected initHealth(cfg: HealthTuning | undefined, absorbable = false, size = this.size): void {
     if (!cfg) return;
     this.healthTuning = cfg;
-    this.health = new HazardHealth(size, { toughness: cfg.toughness, absorbable, scrapPieces: cfg.scrapPieces });
+    // Health follows the body's mass (`bulk`: a flat Roomba's is less than a ball its size).
+    this.health = new HazardHealth(massSize(size, cfg.bulk), { toughness: cfg.toughness, maxHits: cfg.maxHits, absorbable, scrapPieces: cfg.scrapPieces });
   }
 
   /**
@@ -129,8 +130,8 @@ export abstract class BaseHazard implements Hazard {
   makeElite(): boolean {
     const cfg = this.healthTuning;
     if (!cfg || !this.health || this.def.boss || this.health.damage > 0) return this.elite;
-    this.healthTuning = rankedHealth(cfg.weakArcs, 'elite');
-    this.health = new HazardHealth(this.health.size, { ...this.health.opts, toughness: this.healthTuning.toughness, scrapPieces: this.healthTuning.scrapPieces });
+    this.healthTuning = rankedHealth(cfg.weakArcs, 'elite', cfg.bulk);
+    this.health = new HazardHealth(this.health.size, { ...this.health.opts, toughness: this.healthTuning.toughness, maxHits: this.healthTuning.maxHits, scrapPieces: this.healthTuning.scrapPieces });
     this.elite = true;
     return true;
   }

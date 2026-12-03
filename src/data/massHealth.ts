@@ -3,7 +3,8 @@
  * "Health and damage"). Every number here is a starting value to tune with `pnpm sim`.
  *
  * Masses are volumes in the Area's world units cubed: the Bunny's mass is radius³ and a Hazard's
- * is size³ (its absorb-rule radius), so "same size, one Dash" holds at toughness 1.
+ * is bulk × size³ (size: its absorb-rule radius; bulk: 1 for a round body, less for a flat one,
+ * `discBulk`), so "same mass, one Dash" holds at toughness 1.
  */
 
 /** What a Hazard's hit takes off the Bunny. */
@@ -62,8 +63,17 @@ export const HAZARD_HEALTH = {
    * once the Boss Room was opened up.
    */
   toughness: { normal: 1, elite: 2, boss: 3.5 },
-  /** A Dash that would need more than this many hits to break a fresh Hazard deals nothing. */
-  maxHits: 6,
+  /**
+   * "Too small to hurt", by rank: a Dash that would need more than this many hits to break a fresh
+   * Hazard deals nothing. Ordinary Hazards and Elites can be hurt from about a third of their size
+   * ((1 / 27)^⅓, (2 / 54)^⅓), so a Bunny the Roomba's height already chips at it; the boss from
+   * about 84 % ((3.5 / 6)^⅓), as the boss parity check (`pnpm sim --parity`) was tuned. Was 6 for
+   * every rank (55 % of an ordinary Hazard's size), which left the start Room's Roomba out of reach
+   * of every Bunny that fits its Doors.
+   */
+  maxHits: { normal: 27, elite: 54, boss: 6 },
+  /** Hit pips drawn one by one up to this many; past it, one pip and the count (the HUD). */
+  pipCap: 6,
   /** Scrap a Broken Hazard drops: this share of its mass, re-absorbable at any size. */
   scrapShare: 0.3,
   /** Scrap pieces per Broken Hazard. */
@@ -71,6 +81,16 @@ export const HAZARD_HEALTH = {
   /** Knockback (Bunny radii) when a Dash lands on, or bounces off, a weak point. */
   dashBounceRadii: 2,
 };
+
+/**
+ * Bulk of a flat, round Hazard (a puck: a Roomba): its body's volume (a disc of radius `size` and
+ * `height`, π size² height) over a ball's of radius `size` (4/3 π size³), so 3 height / 4 size.
+ * Its mass is `bulk` × size³ (`HealthTuning.bulk`): health follows the body the player sees, not
+ * a ball as wide as it.
+ */
+export function discBulk(height: number, size: number): number {
+  return (3 * height) / (4 * size);
+}
 
 /**
  * An arc of a Hazard's body, as angles off its facing (radians: 0 straight ahead, ±π straight

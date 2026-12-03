@@ -96,17 +96,17 @@ A Hazard on a Floor is always too big for the Bunny to absorb at any size the Fl
 
 ### Health and damage
 
-- **Health is mass.** A Hazard's health is its mass times its **toughness**: 1 for ordinary Hazards, 2 for Elites, 3.5 for bosses.
+- **Health is mass.** A Hazard's health is its mass times its **toughness**: 1 for ordinary Hazards, 2 for Elites, 3.5 for bosses. Its mass is the volume of the body the player sees, not of a ball as wide as it: a flat Roomba (34 cm across, 10 cm tall) has about 0.44 of a 17 cm ball's mass, the mass of a ball about 13 cm in radius. Round and tall Hazards count as a ball of their size.
 - **Damage is the Bunny's mass.** A Dash into a weak point deals damage equal to the Bunny's mass, times any Perk, Trinket or Keepsake modifiers. Without a modifier that says otherwise, only a Dash deals damage; rolling into a Hazard does nothing to it.
-- **The rule of thumb is "same size, one Dash"** for an ordinary Hazard, two for an Elite, four for the House boss (toughness 3.5). A Hazard with twice the Bunny's mass takes twice the Dashes. Mass goes with the cube of size, so a Hazard that looks a little bigger takes noticeably more: at 80 % of its size the Bunny needs 2 Dashes, at 60 % about 5.
-- **Too small to hurt.** A Dash that would need more than 6 hits to break a Hazard deals no damage: the Bunny bounces off. At toughness 1 the Bunny starts hurting a Hazard at about 55 % of its size, at toughness 2 at about 70 %, at toughness 3.5 (the boss) at about 84 %.
+- **The rule of thumb is "same size, one Dash"** for an ordinary Hazard, two for an Elite, four for the House boss (toughness 3.5); a flat Hazard breaks sooner than its width suggests. A Hazard with twice the Bunny's mass takes twice the Dashes. Mass goes with the cube of size, so a Hazard that looks a little bigger takes noticeably more: at 80 % of its size the Bunny needs 2 Dashes, at 60 % about 5.
+- **Too small to hurt.** A Dash that would need more hits than the cut-off to break a Hazard deals no damage: the Bunny bounces off. The cut-off is 27 hits for an ordinary Hazard and 54 for an Elite, so the Bunny starts hurting either at a third of its (mass) size, and 6 for the boss, which it starts hurting at about 84 % of its size. A Bunny nearly as tall as the first Room's Roomba (from about 4.3 cm, inside the 3–4.8 cm window of the Doors out of that Room) can already chip at it, though it takes 20 or more Dashes. Past 6, the hit pips show one pip and the count.
 - **Damage sticks.** Hazards do not heal, so damaging one and coming back later works.
 - **Damage runs the other way too.** A hit from a Hazard sheds 12 % of the Bunny's volume at equal size, scaled by the Hazard's size over the Bunny's: twice the Bunny's size, twice the loss. The share stays between 4 % and 40 %. A Hazard's toughness does not change the damage it deals; it only changes its health.
 - **Scrap is the reward.** A Broken Hazard drops a fixed amount of scrap for its type: 30 % of its mass, in 8 pieces (12 for an Elite, 16 for a boss). Scrap, like Tufts, can be absorbed at any size, so a Bunny that wins against a much bigger Hazard always collects the reward. It counts toward the window as usual, so scrap past a Door's maximum becomes Lint.
 
 Bigger Hazard, bigger risk, bigger reward: a Hazard twice the Bunny's size hits twice as hard and pays eight times the scrap of one at the Bunny's size.
 
-Early Rooms are about avoiding the bigger Hazards and later Rooms about hunting them: the Roomba the Bunny fled in the first Room is the one it breaks two rows later.
+Early Rooms are about avoiding the bigger Hazards and later Rooms about hunting them: the Roomba the Bunny could only chip at in the first Room is the one it breaks two rows later.
 
 ### Reading it at a glance
 
@@ -310,7 +310,7 @@ The inherited Continent has no place in this arc yet. Inherited bosses past the 
 
 ## Open questions
 
-1. The starting numbers, all tuned in the House: hit share (12 % at equal size, 4–40 %), Character hit resistance (±25 %), Thick Fur (15 % a stack), regrowth time (5 s), scrap (30 % of a Hazard's mass), Core (0.6 ×), Tuft window (4 s), window width (1.6 ×), the "too small" cut-off (6 hits) and toughness (1 / 2 / 3.5).
+1. The starting numbers, all tuned in the House: hit share (12 % at equal size, 4–40 %), Character hit resistance (±25 %), Thick Fur (15 % a stack), regrowth time (5 s), scrap (30 % of a Hazard's mass), Core (0.6 ×), Tuft window (4 s), window width (1.6 ×), the "too small" cut-off (27 / 54 / 6 hits), a flat Hazard's bulk (the Roomba's 0.44) and toughness (1 / 2 / 3.5).
 2. The currency's name. "Lint" is also a Character, part of the Lint Trail Perk's name and a kind of Debris; settle the name before the currency lands in code.
 
 ## Glossary (new terms)

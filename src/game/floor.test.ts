@@ -11,10 +11,10 @@ import { HOUSE_FLOOR } from '../data/floor';
 import { floorPaths } from '../world/floorGraph';
 import { debrisLocked, growRadius, growthFactorAt } from '../systems/absorb';
 import { mainFloor, reachableBy } from '../systems/spawner';
-import { HAZARD_HEALTH, HIT } from '../data/massHealth';
+import { discBulk, HAZARD_HEALTH, HIT } from '../data/massHealth';
 import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
 import { absorbRadiusFor, hazardFloorFree } from '../hazards/common';
-import { dashHit, hazardMaxHealth, hitShare } from '../hazards/health';
+import { dashHit, dashReachRadius, hazardMaxHealth, healthDashes, hitShare, massSize } from '../hazards/health';
 import type { Hazard } from '../hazards';
 import { isStunned } from '../hazards/status';
 import { TUNING } from '../data/tuning';
@@ -228,7 +228,8 @@ describe('the Floor', () => {
 
   it('a Dash into the Roomba\'s weak point deals the Bunny\'s mass; on its front it does nothing and hurts the Bunny', () => {
     const run = make();
-    const r = ROOMBA.size * 0.9;
+    // Short of its mass (a ball about 13 cm in radius: it is a flat puck), so the Dash does not break it.
+    const r = massSize(ROOMBA.size, ROOMBA.health!.bulk) * 0.9;
     const rear = faceOff(run, 'roomba', r, 'rear');
     dashInto(run);
     expect(rear.health!.damage).toBeCloseTo(r ** 3);
@@ -277,18 +278,48 @@ describe('the Floor', () => {
     expect(piece!.alive).toBe(false);
   });
 
-  it('a Dash too small to hurt (more than 6 hits) deals nothing', () => {
-    expect(dashHit(0.5, 1, 1).tooSmall).toBe(true);
-    expect(dashHit(0.56, 1, 1).tooSmall).toBe(false);
-    expect(dashHit(0.78, 1, 3).tooSmall).toBe(true);
-    expect(dashHit(0.8, 1, 3).tooSmall).toBe(false);
+  it('a Dash too small to hurt (more than its rank\'s maxHits) deals nothing', () => {
+    const { normal, boss } = HAZARD_HEALTH.maxHits;
+    // An ordinary Hazard from a third of its size (27 hits), the boss's rule (6 hits) at toughness 3 from about 79 %.
+    expect(dashHit(0.33, 1, 1, normal).tooSmall).toBe(true);
+    expect(dashHit(0.34, 1, 1, normal).tooSmall).toBe(false);
+    expect(dashHit(0.78, 1, 3, boss).tooSmall).toBe(true);
+    expect(dashHit(0.8, 1, 3, boss).tooSmall).toBe(false);
     const run = make();
-    const h = faceOff(run, 'roomba', ROOMBA.size * 0.5, 'rear');
+    const h = faceOff(run, 'roomba', ROOMBA.size * 0.2, 'rear');
     const seen: boolean[] = [];
     run.events.on('hazardDamaged', (e) => seen.push(e.tooSmall));
     dashInto(run);
     expect(seen).toEqual([true]);
     expect(h.health!.damage).toBe(0);
+  });
+
+  it('the start Room\'s Roomba can be hurt before the Bunny leaves: its flat body is lighter than a ball its size', () => {
+    const run = make();
+    const window = run.floor!.graph.windows[1]!;
+    const h = run.hazards.spawn('roomba', run.bunny.x + 400, run.bunny.z);
+    const hp = h.health!;
+    // A 34 cm puck 10 cm tall: about 0.44 of a 17 cm ball, the mass of a ball about 13 cm in radius.
+    expect(hp.size).toBeCloseTo(massSize(ROOMBA.size, discBulk(ROOMBA.height, ROOMBA.size)));
+    expect(hp.size).toBeGreaterThan(12.5);
+    expect(hp.size).toBeLessThan(13.5);
+    // A Dash first hurts it inside the window of the Doors out of the start Room (3–4.8 cm), not on waking.
+    const reach = dashReachRadius(hp.size, hp.toughness, hp.maxHits) / run.unit;
+    expect(reach).toBeGreaterThan(run.bunny.radius);
+    expect(reach).toBeGreaterThan(window.min);
+    expect(reach).toBeLessThan(window.max * 0.92);
+    // At the Doors' maximum a Dash into its rear lands: many Dashes, but the pips count down.
+    const run2 = make();
+    const roomba = faceOff(run2, 'roomba', window.max / run2.unit, 'rear');
+    const seen: boolean[] = [];
+    run2.events.on('hazardDamaged', (e) => seen.push(e.tooSmall));
+    const before = healthDashes(run2.bunny.radius, roomba.health!)!;
+    expect(before).toBeGreaterThan(HAZARD_HEALTH.pipCap);
+    expect(before).toBeLessThanOrEqual(HAZARD_HEALTH.maxHits.normal);
+    dashInto(run2);
+    expect(seen).toEqual([false]);
+    expect(roomba.health!.damage).toBeCloseTo(run2.bunny.radius ** 3);
+    expect(healthDashes(run2.bunny.radius, roomba.health!)).toBe(before - 1);
   });
 
   // One case per seed, so each keeps within the default test timeout.
@@ -433,7 +464,7 @@ describe('the Floor', () => {
 
   it('a Cactus Spine Dash that lands on a weak point stuns the Roomba, even when only the Hazard update sees the contact', () => {
     const run = make({ trinkets: ['cactus_spine'] });
-    const h = faceOff(run, 'roomba', ROOMBA.size * 0.9, 'rear');
+    const h = faceOff(run, 'roomba', massSize(ROOMBA.size, ROOMBA.health!.bulk) * 0.9, 'rear');
     const stunned: number[] = [];
     run.events.on('hazardStunned', (e) => stunned.push(e.hazardId));
     dashInto(run);

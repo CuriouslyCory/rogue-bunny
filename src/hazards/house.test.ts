@@ -16,7 +16,7 @@ import { agilityFor, maxSpeedFor, stepBunnyMovement } from '../systems/movement'
 import type { Obstacle } from '../world/types';
 import type { Broom } from './broom';
 import { absorbRadiusFor, hazardFloorFree, suctionMassFactor } from './common';
-import { dangerArcs, dashesToBreak, hazardMaxHealth, onWeakPoint } from './health';
+import { dangerArcs, dashesToBreak, hazardMaxHealth, healthDashes, massSize, onWeakPoint } from './health';
 import type { Hazard } from './index';
 import { bodyRadius, dashLinedUp, weakPointBearing } from './readout';
 
@@ -134,7 +134,7 @@ describe('the House Hazards are HOMEBASE devices with health and a weak point', 
           expect(run.debris.count).toBeGreaterThan(debris0);
         } else {
           expect(h.health!.damage).toBeCloseTo(c.size ** 3);
-          expect(dashesToBreak(r0, c.size, c.toughness, h.health!.damage)).toBe(c.toughness - 1);
+          expect(dashesToBreak(r0, c.size, c.toughness, h.health!.maxHits, h.health!.damage)).toBe(c.toughness - 1);
         }
       }
     });
@@ -236,9 +236,12 @@ describe('Elites (toughness 2)', () => {
     const h = run.hazards.spawn('roomba', run.bunny.x + 400, run.bunny.z, { elite: true });
     expect(h.elite).toBe(true);
     expect(h.health!.toughness).toBe(HAZARD_HEALTH.toughness.elite);
-    expect(h.health!.max).toBeCloseTo(2 * ROOMBA.size ** 3);
+    const mass = massSize(ROOMBA.size, ROOMBA.health!.bulk);
+    expect(h.health!.size).toBeCloseTo(mass);
+    expect(h.health!.max).toBeCloseTo(2 * mass ** 3);
     expect(h.health!.opts.scrapPieces).toBe(HAZARD_HEALTH.scrapPieces.elite);
-    expect(dashesToBreak(ROOMBA.size, ROOMBA.size, h.health!.toughness)).toBe(2);
+    expect(h.health!.maxHits).toBe(HAZARD_HEALTH.maxHits.elite);
+    expect(healthDashes(mass, h.health!)).toBe(2);
     // It keeps its weak point.
     expect(h.weakArcs).toEqual(WEAK_POINTS.roomba);
     // A boss stays a boss; a Hazard without health has nothing to raise.

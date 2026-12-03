@@ -3,13 +3,16 @@
  * the Bunny. The pure helpers here are what the rules, the HUD (hit pips, the "too small" mark)
  * and the sim share:
  *
- *   hazardMaxHealth(size, toughness)          health = mass × toughness (mass = size³)
- *   dashHit(radius, size, toughness, mult?)   what a Dash into the weak point deals, or `tooSmall`
+ *   hazardMaxHealth(size, toughness)          health = mass × toughness (mass = size³; `size` is the
+ *                                             Hazard's mass size, its size × bulk^⅓: `massSize`)
+ *   massSize(size, bulk?)                     the radius of a ball with a Hazard's mass
+ *   dashHit(radius, size, toughness, maxHits, mult?)
+ *                                             what a Dash into the weak point deals, or `tooSmall`
  *   hitShare(hazardSize, radius, weight?)     share of the Bunny's volume a hit sheds (4–40 %)
  *   coreRadius(realRadius, unit?)             a Core of CORE.share × a radius: a hit below it ends the Run
  *   roomCore(entryMin, arrival, unit?)        a Room's Core, set on entry (`Run.enterRoom`)
- *   dashReachRadius(size, toughness)          the smallest radius whose Dash hurts a Hazard
- *   dashesToBreak(radius, size, toughness, damageTaken?, mult?)
+ *   dashReachRadius(size, toughness, maxHits) the smallest radius whose Dash hurts a Hazard
+ *   dashesToBreak(radius, size, toughness, maxHits, damageTaken?, mult?)
  *                                             Dashes left to break it (hit pips), or null ("too small")
  *   onWeakPoint(hx, hz, yaw, arcs, x, z, widen?)
  *                                             is (x, z) on a Hazard's weak point (its arcs, widened by Thumbtack)
@@ -31,28 +34,38 @@ import type { Run } from '../game/run';
 import { growthFactorAt } from '../systems/absorb';
 import { pickShedType, scatterDebrisPieces } from './shed';
 
-/** A Hazard's health at full: its mass (size³) × toughness. */
+/** A Hazard's health at full: its mass (size³, `size` its mass size: `massSize`) × toughness. */
 export function hazardMaxHealth(size: number, toughness: number): number {
   return size ** 3 * toughness;
+}
+
+/**
+ * Pure: the radius of a ball with the mass of a Hazard of `size` and `bulk` (HealthTuning.bulk:
+ * its mass as a share of a ball of its size), size × bulk^⅓. A flat Roomba (17 cm, bulk about
+ * 0.44) has the mass of a ball about 13 cm in radius.
+ */
+export function massSize(size: number, bulk = 1): number {
+  return size * Math.cbrt(bulk);
 }
 
 /** What one Dash into a weak point does. */
 export interface DashHit {
   /** Health it takes off (0 when too small). */
   damage: number;
-  /** The Dash would need more than HAZARD_HEALTH.maxHits hits to break the Hazard at full health: it bounces off. */
+  /** The Dash would need more than `maxHits` hits (HAZARD_HEALTH.maxHits) to break the Hazard at full health: it bounces off. */
   tooSmall: boolean;
 }
 
 /**
- * Pure: a Dash by a Bunny of `radius` into the weak point of a Hazard of `size` and `toughness`
- * (same units). It deals the Bunny's mass (radius³) × `multiplier`, unless it would need more than
- * HAZARD_HEALTH.maxHits hits to break the Hazard from full health (then nothing).
+ * Pure: a Dash by a Bunny of `radius` into the weak point of a Hazard of mass size `size` and
+ * `toughness` (same units). It deals the Bunny's mass (radius³) × `multiplier`, unless it would need
+ * more than `maxHits` (HAZARD_HEALTH.maxHits for its rank) hits to break the Hazard from full health
+ * (then nothing).
  */
-export function dashHit(radius: number, size: number, toughness: number, multiplier = 1): DashHit {
+export function dashHit(radius: number, size: number, toughness: number, maxHits: number, multiplier = 1): DashHit {
   const damage = radius ** 3 * multiplier;
   const max = hazardMaxHealth(size, toughness);
-  if (damage <= 0 || max / damage > HAZARD_HEALTH.maxHits) return { damage: 0, tooSmall: true };
+  if (damage <= 0 || max / damage > maxHits) return { damage: 0, tooSmall: true };
   return { damage, tooSmall: false };
 }
 
@@ -62,8 +75,8 @@ export function dashHit(radius: number, size: number, toughness: number, multipl
  * the hit pips), or null while a Dash would do nothing (`dashHit` is too small: the "too small"
  * mark). The HUD and the sim's bot both read it.
  */
-export function dashesToBreak(radius: number, size: number, toughness: number, damageTaken = 0, multiplier = 1): number | null {
-  const hit = dashHit(radius, size, toughness, multiplier);
+export function dashesToBreak(radius: number, size: number, toughness: number, maxHits: number, damageTaken = 0, multiplier = 1): number | null {
+  const hit = dashHit(radius, size, toughness, maxHits, multiplier);
   if (hit.tooSmall) return null;
   const left = Math.max(0, hazardMaxHealth(size, toughness) - damageTaken);
   if (left <= 0) return 0;
@@ -72,9 +85,14 @@ export function dashesToBreak(radius: number, size: number, toughness: number, d
   return Math.max(1, Math.ceil(left / hit.damage - 1e-9));
 }
 
-/** `dashesToBreak` for a Hazard's health state: its size, toughness and the damage it has taken. */
+/** `dashesToBreak` for a Hazard's health state: its mass size, toughness, cut-off and the damage it has taken. */
 export function healthDashes(radius: number, hp: HazardHealth): number | null {
-  return dashesToBreak(radius, hp.size, hp.toughness, hp.damage);
+  return dashesToBreak(radius, hp.size, hp.toughness, hp.maxHits, hp.damage);
+}
+
+/** `dashHit` for a Hazard's health state. */
+export function healthDashHit(radius: number, hp: HazardHealth): DashHit {
+  return dashHit(radius, hp.size, hp.toughness, hp.maxHits);
 }
 
 /** Wraps an angle to (-π, π]. */
@@ -173,11 +191,11 @@ export function roomCore(entryMin: number, arrivalRealRadius: number, unit = 1):
 }
 
 /**
- * Pure: the smallest radius (same units as `size`) whose Dash hurts a fresh Hazard of `size` and
- * `toughness` (`dashHit` not `tooSmall`): size × (toughness / HAZARD_HEALTH.maxHits)^⅓.
+ * Pure: the smallest radius (same units as `size`) whose Dash hurts a fresh Hazard of mass size
+ * `size`, `toughness` and cut-off `maxHits` (`dashHit` not `tooSmall`): size × (toughness / maxHits)^⅓.
  */
-export function dashReachRadius(size: number, toughness: number): number {
-  return size * Math.cbrt(toughness / HAZARD_HEALTH.maxHits);
+export function dashReachRadius(size: number, toughness: number, maxHits: number): number {
+  return size * Math.cbrt(toughness / maxHits);
 }
 
 /**
@@ -191,6 +209,8 @@ export function hitResistance(damageReduction: number): number {
 export interface HazardHealthOptions {
   /** Health = size³ × toughness (HAZARD_HEALTH.toughness). */
   toughness: number;
+  /** The "too small" cut-off for its rank (HAZARD_HEALTH.maxHits). */
+  maxHits: number;
   /** Still absorbed on contact once the Bunny reaches its absorb size (bosses: the outgrow path). */
   absorbable?: boolean;
   /** Scrap pieces when Broken (HAZARD_HEALTH.scrapPieces). */
@@ -207,7 +227,10 @@ export class HazardHealth {
   lastDash = -1;
 
   constructor(
-    /** Size (radius, world units) the health was set from. */
+    /**
+     * Mass size (radius, world units) the health was set from: the radius of a ball with the
+     * Hazard's mass (`massSize`: its size × bulk^⅓; its size for a round one).
+     */
     readonly size: number,
     readonly opts: HazardHealthOptions,
   ) {
@@ -216,6 +239,10 @@ export class HazardHealth {
 
   get toughness(): number {
     return this.opts.toughness;
+  }
+
+  get maxHits(): number {
+    return this.opts.maxHits;
   }
 
   get left(): number {

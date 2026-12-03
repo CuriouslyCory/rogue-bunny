@@ -151,7 +151,8 @@ describe('Smother', () => {
     for (const [perks, clogged, ratio] of [
       [['smother'], false, 1],
       [[], true, 1],
-      [['smother'], true, 2.5],
+      // A fifth of its size: under a third of its mass size, too small to hurt it.
+      [['smother'], true, 5],
     ] as const) {
       const { run, h } = smotherSetup([...perks], ratio);
       if (clogged) clog(run, h, 2);
