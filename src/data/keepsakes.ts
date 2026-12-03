@@ -1,9 +1,12 @@
 /**
- * Keepsakes: Ability modifiers that bosses leave tangled in the fur of the Character that beat
- * them. Five types per Character, each with a rarity (common → mythic) rolled from the boss's drop
- * table or made by Felting three of the rarity below. Tunable data and pure helpers only; drops
- * and the Hoard live in src/meta/keepsakes.ts, the in-Run effects in src/abilities/.
+ * Keepsakes. **Ability Keepsakes** are Ability modifiers that bosses leave tangled in the fur of the
+ * Character that beat them: five types per Character, each with a rarity (common → mythic) rolled from
+ * the boss's drop table or made by Felting three of the rarity below. Stitching a shared Keepsake to
+ * one gives it a tag (`KeepsakeRef.tag`). **Shared Keepsakes** come from Fusing and Stitching, carry
+ * tags and suit any Character (./sharedKeepsakes.ts). A Loadout holds two of either kind. Tunable data
+ * and pure helpers only; drops and the Hoards live in src/meta/, the in-Run effects in src/abilities/.
  */
+import { ABILITY_TAG_SHARE, abilitySpecial, describeSharedEffect, getSharedKeepsake, isKeepsakeTag, SHARED_KEEPSAKES, TAG_EFFECTS, TAG_INFO, type KeepsakeTag, type SharedKeepsakeTypeId } from './sharedKeepsakes';
 
 /** Highest rarity (mythic). Rarities are 1 (common) … 5 (mythic). */
 export const MAX_RARITY = 5;
@@ -127,7 +130,10 @@ export function rarityValue(rarity: number, common: number, mythic: number): num
   return common + (mythic - common) * rarityFraction(rarity);
 }
 
-export type KeepsakeTypeId =
+/** Any Keepsake type: an Ability Keepsake's or a shared one's. */
+export type KeepsakeTypeId = AbilityKeepsakeTypeId | SharedKeepsakeTypeId;
+
+export type AbilityKeepsakeTypeId =
   // Lint · Decoy
   | 'long_strand'
   | 'quick_shed'
@@ -157,11 +163,12 @@ export interface EffectValue {
 
 export interface KeepsakeType {
   id: KeepsakeTypeId;
-  characterId: 'lint' | 'tumble' | 'zap';
+  /** The Character whose Ability it changes (null: a shared Keepsake, ./sharedKeepsakes.ts). */
+  characterId: 'lint' | 'tumble' | 'zap' | null;
   name: string;
   icon: string;
   /** Effect values by key. Two copies in a Loadout add together (`loadoutValue`). */
-  effects: Readonly<Record<string, EffectValue>>;
+  effects: Readonly<Partial<Record<string, EffectValue>>>;
   /** One-line description with the values of a Loadout total filled in. */
   describe(v: (key: string) => number): string;
 }
@@ -169,7 +176,8 @@ export interface KeepsakeType {
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const n1 = (x: number): string => (Math.round(x * 10) / 10).toString();
 
-export const KEEPSAKE_TYPES: readonly KeepsakeType[] = [
+/** The Ability Keepsakes (shared ones: SHARED_KEEPSAKES). */
+export const KEEPSAKE_TYPES: readonly (KeepsakeType & { id: AbilityKeepsakeTypeId; characterId: 'lint' | 'tumble' | 'zap' })[] = [
   // --- Lint · Decoy: none touch stats; Lint's identity is the Decoy. ---
   {
     id: 'long_strand',
@@ -209,7 +217,7 @@ export const KEEPSAKE_TYPES: readonly KeepsakeType[] = [
     name: 'Reclaim',
     icon: '♻️',
     effects: { volume: { common: 0.01, mythic: 0.04 } },
-    describe: (v) => `A spent Decoy leaves fibre worth ${pct(v('volume'))} of your volume`,
+    describe: (v) => `Your Decoy gives back ${pct(v('volume'))} of your volume more than it cost`,
   },
   // --- Tumble · Amass: hand-set per-rarity ladders (`steps`), not the rarity curve. ---
   {
@@ -305,10 +313,21 @@ export const KEEPSAKE_TYPES: readonly KeepsakeType[] = [
   },
 ];
 
-export const KEEPSAKE_TYPE_IDS: readonly KeepsakeTypeId[] = KEEPSAKE_TYPES.map((t) => t.id);
+export const KEEPSAKE_TYPE_IDS: readonly AbilityKeepsakeTypeId[] = KEEPSAKE_TYPES.map((t) => t.id);
 
+/** An Ability Keepsake type or a shared one. */
 export function getKeepsakeType(id: string): KeepsakeType | undefined {
-  return KEEPSAKE_TYPES.find((t) => t.id === id);
+  return KEEPSAKE_TYPES.find((t) => t.id === id) ?? getSharedKeepsake(id);
+}
+
+/** True for a shared Keepsake type (from Fusing or Stitching, usable by any Character). */
+export function isSharedType(id: string): boolean {
+  return getSharedKeepsake(id) !== undefined;
+}
+
+/** Every type a Character's Loadout may hold: its Ability Keepsakes, then the shared ones. */
+export function loadoutTypesFor(characterId: string): readonly KeepsakeType[] {
+  return [...keepsakeTypesFor(characterId), ...SHARED_KEEPSAKES];
 }
 
 /**
@@ -316,7 +335,7 @@ export function getKeepsakeType(id: string): KeepsakeType | undefined {
  * (mirrored as LEGACY_KEEPSAKE_TYPES in src/shared/keepsakes.ts). Saves, cloud saves and
  * leaderboard Loadouts with the old ids are read as the new ones.
  */
-export const LEGACY_KEEPSAKE_TYPES: Readonly<Record<string, KeepsakeTypeId>> = {
+export const LEGACY_KEEPSAKE_TYPES: Readonly<Record<string, AbilityKeepsakeTypeId>> = {
   loose_roots: 'lingering_mass',
   bristle_back: 'collapse',
   snowball: 'feast',
@@ -329,6 +348,7 @@ export function currentKeepsakeType(id: string): string {
   return Object.prototype.hasOwnProperty.call(LEGACY_KEEPSAKE_TYPES, id) ? LEGACY_KEEPSAKE_TYPES[id]! : id;
 }
 
+/** A Character's Ability Keepsake types. */
 export function keepsakeTypesFor(characterId: string): readonly KeepsakeType[] {
   return KEEPSAKE_TYPES.filter((t) => t.characterId === characterId);
 }
@@ -337,6 +357,18 @@ export function keepsakeTypesFor(characterId: string): readonly KeepsakeType[] {
 export interface KeepsakeRef {
   type: KeepsakeTypeId;
   rarity: number;
+  /** An Ability Keepsake stitched to a shared one carries that Keepsake's main tag (never on a shared type). */
+  tag?: KeepsakeTag;
+}
+
+/** Same type, rarity and tag. */
+export function sameKeepsake(a: KeepsakeRef | null | undefined, b: KeepsakeRef | null | undefined): boolean {
+  return !!a && !!b && a.type === b.type && a.rarity === b.rarity && (a.tag ?? null) === (b.tag ?? null);
+}
+
+/** A copy with only the stored fields (`tag` left out when there is none). */
+export function copyRef(ref: KeepsakeRef): KeepsakeRef {
+  return ref.tag ? { type: ref.type, rarity: ref.rarity, tag: ref.tag } : { type: ref.type, rarity: ref.rarity };
 }
 
 /** The Keepsakes tucked in for a Run (0–2; both slots may hold the same type). */
@@ -360,21 +392,31 @@ export function loadoutValue(loadout: Loadout | undefined, typeId: KeepsakeTypeI
   return sum;
 }
 
-/** Description of a single Keepsake at its rarity. */
+/** Description of a single Keepsake at its rarity (with a stitched tag's effect: `describeAbilityTag`). */
 export function describeKeepsake(ref: KeepsakeRef): string {
   const type = getKeepsakeType(ref.type);
   if (!type) return '';
-  return type.describe((key) => effectValue(type, key, ref.rarity));
+  const base = type.describe((key) => effectValue(type, key, ref.rarity));
+  return ref.tag ? `${base}. ${describeAbilityTag(type.characterId, ref.tag, ref.rarity)}` : base;
 }
 
-/** "Thick Clog · Epic" */
+/** A stitched tag's effect on an Ability Keepsake, in words ("Charged: Dash cooldown −5%"). */
+export function describeAbilityTag(characterId: string | null, tag: KeepsakeTag, rarity: number): string {
+  const e = TAG_EFFECTS[tag];
+  const text = describeSharedEffect(e.key, rarityValue(rarity, e.value.common * ABILITY_TAG_SHARE, e.value.mythic * ABILITY_TAG_SHARE));
+  const special = abilitySpecial(characterId, tag);
+  return `${TAG_INFO[tag].name}: ${special ? `${special.description}; ` : ''}${text}`;
+}
+
+/** "Thick Clog · Epic", "Thick Clog (Charged) · Epic" */
 export function keepsakeLabel(ref: KeepsakeRef): string {
-  return `${getKeepsakeType(ref.type)?.name ?? ref.type} · ${getRarity(ref.rarity).name}`;
+  const tag = ref.tag ? ` (${TAG_INFO[ref.tag].name})` : '';
+  return `${getKeepsakeType(ref.type)?.name ?? ref.type}${tag} · ${getRarity(ref.rarity).name}`;
 }
 
-/** Hoard key for a type and rarity, e.g. "thick_clog:epic". */
+/** Hoard key for a type, tag and rarity, e.g. "thick_clog:epic", "thick_clog+charged:epic". */
 export function hoardKey(ref: KeepsakeRef): string {
-  return `${ref.type}:${getRarity(ref.rarity).id}`;
+  return `${ref.type}${ref.tag ? `+${ref.tag}` : ''}:${getRarity(ref.rarity).id}`;
 }
 
 /**
@@ -384,28 +426,39 @@ export function hoardKey(ref: KeepsakeRef): string {
  */
 export function parseHoardKey(key: string, legacy = false): KeepsakeRef | null {
   const [stored, r, extra] = key.split(':');
-  const type = stored && currentKeepsakeType(stored);
-  if (!type || r === undefined || extra !== undefined || !getKeepsakeType(type)) return null;
+  const [storedType, tag, extraTag] = (stored ?? '').split('+');
+  const type = storedType && currentKeepsakeType(storedType);
+  if (!type || r === undefined || extra !== undefined || extraTag !== undefined || !getKeepsakeType(type)) return null;
+  if (tag !== undefined && (!isKeepsakeTag(tag) || isSharedType(type))) return null;
   const rarity = rarityFromId(r) ?? (legacy && /^\d+$/.test(r) ? rarityFromLegacyGrade(Number(r)) : null);
-  return rarity === null ? null : { type: type as KeepsakeTypeId, rarity };
+  if (rarity === null) return null;
+  return tag ? { type: type as KeepsakeTypeId, rarity, tag } : { type: type as KeepsakeTypeId, rarity };
 }
 
 /**
  * Reads a stored `{ type, rarity }`, or a `{ type, grade }` saved before rarities, as a
  * KeepsakeRef (unchecked type; null when neither field holds a valid value).
  */
-export function refFromStored(raw: { type?: unknown; rarity?: unknown; grade?: unknown }): KeepsakeRef | null {
+export function refFromStored(raw: { type?: unknown; rarity?: unknown; grade?: unknown; tag?: unknown }): KeepsakeRef | null {
   const r = raw.rarity;
   const rarity = r !== undefined ? (typeof r === 'number' && Number.isInteger(r) && r >= 1 && r <= MAX_RARITY ? r : null) : rarityFromLegacyGrade(raw.grade);
-  return rarity === null || typeof raw.type !== 'string' ? null : { type: currentKeepsakeType(raw.type) as KeepsakeTypeId, rarity };
+  if (rarity === null || typeof raw.type !== 'string') return null;
+  if (raw.tag !== undefined && !isKeepsakeTag(raw.tag)) return null;
+  const type = currentKeepsakeType(raw.type) as KeepsakeTypeId;
+  return raw.tag ? { type, rarity, tag: raw.tag as KeepsakeTag } : { type, rarity };
 }
 
-/** True if a Loadout is legal for a Character (≤ 2 slots, its own types, rarities 1–5). */
+/** True if one Keepsake may go in a Character's Loadout: its own Ability Keepsake (tagged or not) or a shared one (untagged). */
+export function isKeepsakeFor(characterId: string, k: KeepsakeRef): boolean {
+  const t = getKeepsakeType(k.type);
+  if (!t || !Number.isInteger(k.rarity) || k.rarity < 1 || k.rarity > MAX_RARITY) return false;
+  if (t.characterId === null) return k.tag === undefined;
+  return t.characterId === characterId && (k.tag === undefined || isKeepsakeTag(k.tag));
+}
+
+/** True if a Loadout is legal for a Character (≤ 2 slots, its own or shared types, rarities 1–5). */
 export function isLoadoutFor(characterId: string, loadout: Loadout): boolean {
-  return (
-    loadout.length <= LOADOUT_SLOTS &&
-    loadout.every((k) => getKeepsakeType(k.type)?.characterId === characterId && Number.isInteger(k.rarity) && k.rarity >= 1 && k.rarity <= MAX_RARITY)
-  );
+  return loadout.length <= LOADOUT_SLOTS && loadout.every((k) => isKeepsakeFor(characterId, k));
 }
 
 // --- Floors (two stacked copies at any rarity must leave the Ability playable) ---

@@ -20,9 +20,9 @@ export const SCHEMA_PROBE = `SELECT to_regclass('public.player_progress') IS NOT
   AND to_regclass('public.account_provider_account_idx') IS NOT NULL
   AND to_regclass('public.leaderboard_scores_run_idx') IS NOT NULL
   AND to_regclass('public.area_scores_user_idx') IS NOT NULL
-  AND (SELECT count(*) = 8 FROM information_schema.columns
+  AND (SELECT count(*) = 11 FROM information_schema.columns
         WHERE table_schema = 'public'
-          AND ((table_name = 'player_progress' AND column_name IN ('characters', 'loadouts', 'universes', 'credited_runs'))
+          AND ((table_name = 'player_progress' AND column_name IN ('characters', 'loadouts', 'universes', 'credited_runs', 'unlocks', 'shared_hoard', 'recipes'))
             OR (table_name = 'leaderboard_scores' AND column_name IN ('loadout', 'universes'))
             OR (table_name = 'area_scores' AND column_name = 'loadout')
             OR (table_name = 'saved_runs' AND column_name = 'ended_at'))) AS ready`;
@@ -184,6 +184,11 @@ export const SCHEMA: readonly string[] = [
   `CREATE INDEX IF NOT EXISTS run_credits_user_idx ON run_credits (user_id, id DESC)`,
   // The newest Run keys whose credit the stored progress copy holds (NULL: a row from before the ledger).
   `ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS credited_runs jsonb`,
+  // Unlocks bought with Fluff (src/data/unlocks.ts): an array of unlock ids.
+  `ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS unlocks jsonb NOT NULL DEFAULT '[]'`,
+  // Shared Keepsakes from Fusing and Stitching ("type:rarity" → count) and the recipe book's known keys.
+  `ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS shared_hoard jsonb NOT NULL DEFAULT '{}'`,
+  `ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS recipes jsonb NOT NULL DEFAULT '[]'`,
   // Who holds each Run (server/accountRuns.ts): the lease it was last stored or taken under, and
   // ended_at once it is over. Outlives the saved_runs slot, which only shows the last Run stored.
   // ended_at with no run_credits row: a client from before the ledger ended and credited it itself.

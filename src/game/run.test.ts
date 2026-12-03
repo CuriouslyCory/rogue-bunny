@@ -58,26 +58,36 @@ describe('Run (headless)', () => {
     let ended: string | null = null;
     events.on('runEnded', (e) => (ended = e.reason));
     const b = run.bunny;
-    expect(b.damage(1, 'test')).toBe(true);
-    expect(b.damage(1, 'test')).toBe(false); // invulnerable
+    const r0 = b.radius;
+    expect(b.damage(0.1, 'test')).toBe(true); // mass is health: a hit sheds a share of the volume
+    expect(b.radius).toBeCloseTo(r0 * Math.cbrt(0.9));
+    expect(b.damage(0.1, 'test')).toBe(false); // invulnerable
+    expect(ended).toBeNull();
     b.invulnerable = 0;
-    b.damage(10, 'test');
+    b.setRadius(b.coreRealRadius / b.unit + 0.01);
+    b.damage(0.1, 'test'); // would leave it below the lethal radius
     expect(b.alive).toBe(false);
     expect(ended).toBe('died');
     expect(run.getStats().debrisAbsorbed).toBe(0);
   });
 
   it('can leave a cleared area from anywhere (the skip button), but not before', () => {
-    const { run, events } = makeRun('skip');
+    // On the House Floor the skip button goes through the open Door into the next Room.
+    const { run: house } = makeRun('skip');
+    expect(house.canLeaveArea).toBe(false);
+    expect(house.leaveArea()).toBe(false);
+    house.openDoor(); // the start Room's goal and window are met; the Bunny is nowhere near the doorway
+    expect(house.canLeaveArea).toBe(true);
+    expect(house.leaveArea()).toBe(true);
+    expect(house.area).toBe('house');
+    expect(house.floor!.row).toBe(1);
+    expect(house.canLeaveArea).toBe(false); // the next Room's doorway is still shut
+
+    // Off the Floor (an Area start), the inherited Areas follow one another.
+    const events = new EventBus();
+    const run = new Run(events, { seed: 'skip', characterId: 'lint', area: 'neighborhood' });
     const entered: string[] = [];
     events.on('areaEntered', (e) => entered.push(e.area));
-    expect(run.canLeaveArea).toBe(false);
-    expect(run.leaveArea()).toBe(false);
-    expect(run.area).toBe('house');
-
-    run.openExit(); // the Robo-Vac 9000 fell; the Bunny is nowhere near the front door
-    expect(run.canLeaveArea).toBe(true);
-    expect(run.leaveArea()).toBe(true);
     expect(run.area).toBe('neighborhood');
     expect(run.canLeaveArea).toBe(false); // the road barrier is still shut
 
@@ -111,7 +121,7 @@ describe('Run (headless)', () => {
     run.openExit(); // no exit in the last area: the Expansion wins the Run instead
     expect(run.canLeaveArea).toBe(false);
     expect(run.leaveArea()).toBe(false);
-    expect(entered).toEqual(['neighborhood', 'city', 'region', 'continent', 'globe', 'solar_system', 'galaxy', 'universe']);
+    expect(entered).toEqual(['city', 'region', 'continent', 'globe', 'solar_system', 'galaxy', 'universe']);
   });
 
   it('re-bases the Bunny into the Region unit on entry, keeping its real size', () => {
@@ -223,7 +233,7 @@ describe('Run (headless)', () => {
     run.bunny.setRadius(50);
     run.time = 300;
     run.openExit();
-    run.leaveArea();
+    run.enterArea('neighborhood'); // the inherited Area transition (off the Floor)
     const house = run.getStats().areas![0]!;
     expect(house).toMatchObject({ area: 'house', startSec: 0, timeSec: 300, maxRadius: 50, debrisAbsorbed: 40, cleared: true });
     expect(completed).toEqual([{ area: 'house', cleared: true, characterId: 'lint' }]);

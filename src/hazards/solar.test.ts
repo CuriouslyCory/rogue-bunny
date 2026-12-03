@@ -10,6 +10,7 @@ import {
 import { HOT_JUPITER_ID, PROMINENCE_ID } from '../data/sunDebris';
 import type { Debris } from '../entities/debris';
 import { Run } from '../game/run';
+import { installCombatHooks } from '../perks/combat';
 import { debrisLocked } from '../systems/absorb';
 import { sunCentre } from '../world/solarSystem';
 import { absorbRadiusFor } from './common';
@@ -73,6 +74,7 @@ describe('solar system Hazards', () => {
 
   it('a Comet rides the nearest orbit ring one way round (no ends, tail fluttering); a hit sheds mass without sticking', () => {
     const { run, events } = makeRun('comet');
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     const p = moveToOpen(run);
     const b = run.bunny;
     const sun = sunCentre(run.house);
@@ -89,6 +91,7 @@ describe('solar system Hazards', () => {
     let reversed = false;
     let sign = 0;
     let fluttered = false;
+    const rRide = b.radius;
     for (let i = 0; i < 60 * 30; i++) {
       run.hazards.update(1 / 60, run);
       b.teleport(sun.x, sun.z - 120); // out of the way
@@ -108,14 +111,16 @@ describe('solar system Hazards', () => {
     expect(angle * ringR).toBeGreaterThan(tierValue(COMET.speed, run.tier) * 30 * 0.95);
     expect(fluttered).toBe(true);
 
-    expect(b.health).toBe(b.maxHealth);
+    expect(b.radius).toBe(rRide);
     b.teleport(h.x, h.z);
     b.invulnerable = 0;
     let shed = 0;
     events.on('bunnyShed', (e) => e.source === 'comet' && shed++);
+    let hits = 0;
+    events.on('bunnyDamaged', (e) => !e.lethal && hits++);
     const r0 = b.radius;
     h.onContact!(run);
-    expect(b.health).toBe(b.maxHealth - 1);
+    expect(hits).toBe(1);
     expect(shed).toBe(1);
     expect(b.radius).toBeLessThan(r0);
     expect(b.rooted).toBe(0);
@@ -145,10 +150,11 @@ describe('solar system Hazards', () => {
     const yaw0 = h.body.rotation.y;
     const head = h.model.getObjectByName('head')!;
     const aim0 = head.rotation.y;
+    const r0 = b.radius;
     let hit = false;
     for (let i = 0; i < 60 * 8 && !hit; i++) {
       run.hazards.update(1 / 60, run);
-      hit = b.health < b.maxHealth;
+      hit = b.radius < r0;
       expect(h.x).toBe(p.x);
     }
     expect(hit).toBe(true);
@@ -198,7 +204,7 @@ describe('the Sun', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run);
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(opts.radius ?? 3.2);
     if (!opts.keepGiants) clearGiants(run);
     const boss = run.hazards.spawn('the_sun', p.x - d, p.z) as TheSun;
@@ -257,7 +263,7 @@ describe('the Sun', () => {
   function chargeAt(seed: string, opts: { radius: number; giant?: { type: string; dx: number; size: number }; bunnyZ?: (run: Run) => number; bossDz?: number }) {
     const { run, events } = makeRun(seed);
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(opts.radius);
     clearGiants(run);
     const spot = { x: run.house.spawn.x, z: opts.bunnyZ ? opts.bunnyZ(run) : run.house.spawn.z };
@@ -363,19 +369,20 @@ describe('the Sun', () => {
 
   it('its flare volley locks an orange lane on the Bunny, then the bolts hit and shed mass', () => {
     const { run, events, boss, b } = hunting('flares', 14);
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     const s = boss as unknown as { giantPlaced: boolean; giantTimer: number; timer: number };
     s.giantPlaced = true;
     s.giantTimer = 1e9;
     s.timer = 1e9;
     let shed = 0;
     events.on('bunnyShed', (e) => e.source === 'the_sun' && shed++);
-    const hp = b.health;
-    for (let i = 0; i < 60 * 12 && b.health === hp; i++) {
+    const hp = b.radius;
+    for (let i = 0; i < 60 * 12 && b.radius === hp; i++) {
       run.hazards.update(1 / 60, run);
       b.teleport(boss.x + 14, boss.z);
       b.invulnerable = 0;
     }
-    expect(b.health).toBeLessThan(hp);
+    expect(b.radius).toBeLessThan(hp);
     expect(shed).toBeGreaterThan(0);
   });
 

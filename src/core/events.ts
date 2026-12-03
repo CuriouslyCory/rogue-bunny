@@ -11,6 +11,8 @@
 import type { AreaStats, RunEndReason, RunStats } from '../game/runStats';
 import type { RunSnapshot } from '../game/snapshot';
 import type { KeepsakeRef } from '../data/keepsakes';
+import type { RewardId, RoomKind } from '../data/floor';
+import type { TrinketTag } from '../data/trinkets';
 import type { DifficultyId } from '../shared/difficulty';
 import type { AreaId } from '../world/types';
 
@@ -55,8 +57,13 @@ export interface GameEvents {
   bunnyLeapt: { radius: number; previousRadius: number };
   /** Crossed a Tier threshold upward. Emitted once per Tier crossed. */
   tierUp: { tier: number; previousTier: number; tierName: string };
-  bunnyDamaged: { amount: number; source: string; health: number; maxHealth: number };
-  bunnyHealed: { amount: number; health: number; maxHealth: number };
+  /**
+   * A hit landed (mass is health): `amount` is the share of volume it took, `volume` the r³ shed
+   * (0 for a `lethal` hit, which ends the Run instead), radii in world units.
+   */
+  bunnyDamaged: { amount: number; source: string; volume: number; radius: number; previousRadius: number; lethal: boolean };
+  /** Lost mass came back (`amount`: share of the volume before). */
+  bunnyHealed: { amount: number; radius: number };
   bunnyDied: { source: string };
   dashStarted: { cooldown: number };
   /** The Run is over. `runKey` tells Runs apart: a Run is credited once per key (src/meta/meta.ts). */
@@ -79,6 +86,38 @@ export interface GameEvents {
   areaCompleted: { stats: AreaStats; characterId: string; difficulty: DifficultyId };
   /** The Bunny left for another area; the Run has swapped `run.house` and repopulated Debris. */
   areaEntered: { area: AreaId; timeSec: number };
+  /** A Room's doorway opened (goal met, Bunny big enough to push one of its Doors). `room` = node index; position = centre of the opening. */
+  doorOpened: { room: number; roomId: string; x: number; z: number };
+  /** The Bunny rolled into a Room's open doorway (once per touch): the Floor map opens to pick a Door. */
+  doorReached: { room: number; roomId: string };
+  /**
+   * The Bunny went through Door `door` of Room `room` into Room `to` (node indexes); `surplus` =
+   * volume (real cm³ of r³) above the Door's maximum, compacted on the way into `currency` Lint.
+   */
+  doorPassed: { room: number; roomId: string; door: number; to: number; surplus: number; currency: number };
+  /** The Run moved into Room (node) `room` of its Floor, on map row `row`; the Run has swapped `run.house` and repopulated Debris. */
+  roomEntered: { room: number; roomId: string; kind: RoomKind; row: number; timeSec: number };
+  /**
+   * Room `room`'s goal was met (on entry for a Room without one) and its reward given: `drafts` Perk
+   * drafts queued on `run.perkDraft` and `trinketPicks` picks on `run.trinketPick` (the browser opens
+   * them), `currency` Lint paid, and `trinkets` the Trinkets given outright (an Ambush's; emitted after their trinketTaken).
+   */
+  roomRewarded: { room: number; roomId: string; kind: RoomKind; reward: RewardId; drafts: number; currency: number; trinkets: string[]; trinketPicks: number };
+  /** The Run took Trinket `trinketId` (src/trinkets) from `source` (not emitted for a resumed Run's). */
+  trinketTaken: { trinketId: string; source: 'stash' | 'ambush' | 'trader' | 'config' };
+  /** The Run's Trinkets with tag `tag` reached SET_BONUS_COUNT: its set bonus is on for the rest of the Run. */
+  setBonusGained: { tag: TrinketTag };
+  /** The Run's Lint (`run.currency`, src/data/currency.ts) changed by `amount` (negative: spent) to `total`: a Door's surplus, a Room reward or a Lint Trader purchase. */
+  currencyChanged: { amount: number; total: number; source: 'surplus' | 'reward' | 'purchase' };
+  /**
+   * Offer `index` of the Lint Trader's stall in Room `room` was bought (`item` as src/game/trader.ts
+   * `itemKey` names it) for `price` Lint, paid in Lint or with `volume` (real cm³ of r³) of the Bunny's mass.
+   */
+  traderPurchase: { room: number; index: number; item: string; price: number; paid: 'currency' | 'mass'; volume: number };
+  /** An Ambush's wave `wave` (0-based, of `waves`) began; it lasts `seconds` unless its Hazards are all gone sooner. */
+  ambushWave: { room: number; roomId: string; wave: number; waves: number; seconds: number };
+  /** An Ambush's wave `wave` ended: `broken` when its Hazards were all gone before its time ran out (else survived). */
+  ambushWaveEnded: { room: number; roomId: string; wave: number; waves: number; broken: boolean };
   /** The cheat code was entered (src/cheats): the Run stops counting for leaderboards and Keepsakes. Once per Run. */
   cheatsUnlocked: { timeSec: number };
 }

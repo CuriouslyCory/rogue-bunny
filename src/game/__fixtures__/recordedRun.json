@@ -8,6 +8,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "house",
    "areaCleared": true,
@@ -32,7 +33,6 @@
     "z": 83,
     "realRadius": 1.2,
     "maxRealRadius": 1.2,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -40,11 +40,31 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
+   "floor": {
+    "path": [
+     0,
+     7
+    ],
+    "goalProgress": 0,
+    "goalTarget": 0,
+    "doorOpen": false,
+    "rewarded": false,
+    "core": 0.72
+   },
    "stats": {
     "seed": "recorded-run",
     "characterId": "tumble",
@@ -81,7 +101,13 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": [],
+    "floor": {
+     "row": 3,
+     "rows": 4
+    }
    }
   },
   "neighborhood": {
@@ -92,6 +118,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "neighborhood",
    "areaCleared": false,
@@ -129,7 +156,6 @@
     "z": 2590,
     "realRadius": 1.2,
     "maxRealRadius": 1.2,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -137,8 +163,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -188,7 +223,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "region": {
@@ -199,6 +236,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "region",
    "areaCleared": false,
@@ -258,7 +296,6 @@
     "z": 76,
     "realRadius": 1.2,
     "maxRealRadius": 1.2,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -266,8 +303,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -337,7 +383,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "rewound": {
@@ -348,6 +396,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "city",
    "areaCleared": false,
@@ -400,7 +449,6 @@
     "z": 12000,
     "realRadius": 50,
     "maxRealRadius": 50,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -408,8 +456,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 4,
-    "rerollsUsed": 0
+    "pending": 4
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -473,7 +530,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "universe": {
@@ -484,6 +543,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "universe",
    "areaCleared": false,
@@ -561,7 +621,6 @@
     "z": 169.61,
     "realRadius": 8.04185e+24,
     "maxRealRadius": 8.04185e+24,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "black_hole",
@@ -569,8 +628,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -658,7 +726,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxy": {
@@ -669,6 +739,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": false,
@@ -742,11 +813,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
+    "x": 183.06446527585769,
+    "z": 291.7007634044883,
     "realRadius": 94610000000000000000,
     "maxRealRadius": 94610000000000000000,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -754,8 +824,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -843,7 +922,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxyCleared": {
@@ -854,6 +935,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": true,
@@ -927,11 +1009,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
+    "x": 183.06446527585769,
+    "z": 291.7007634044883,
     "realRadius": 94610000000000000000,
     "maxRealRadius": 94610000000000000000,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "black_hole",
@@ -939,8 +1020,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -1028,7 +1118,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   }
  },
@@ -1126,7 +1218,9 @@
     "loadout": []
    }
   ],
-  "loadout": []
+  "loadout": [],
+  "currency": 0,
+  "trinkets": []
  },
  "credit": {
   "maxRadius": 8.04185e+24,
@@ -1144,6 +1238,7 @@
   "solarSystemCleared": true,
   "galaxyCleared": true,
   "universeCleared": true,
+  "currency": 0,
   "areas": [
    {
     "area": "house",
@@ -1191,9 +1286,10 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "house",
-   "areaCleared": true,
+   "areaCleared": false,
    "time": 2.9999999999999942,
    "tier": 1,
    "tierTimes": {
@@ -1211,11 +1307,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 845.6899036678485,
+    "x": 673.8,
     "z": 83,
     "realRadius": 1.2,
     "maxRealRadius": 1.2,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -1223,11 +1318,30 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
+   "floor": {
+    "path": [
+     0
+    ],
+    "goalProgress": 0,
+    "goalTarget": 520.8105582798348,
+    "doorOpen": false,
+    "rewarded": false,
+    "core": 0.72
+   },
    "stats": {
     "seed": "recorded-run",
     "characterId": "tumble",
@@ -1243,7 +1357,7 @@
     },
     "perks": [],
     "area": "house",
-    "houseCleared": true,
+    "houseCleared": false,
     "neighborhoodCleared": false,
     "cityCleared": false,
     "regionCleared": false,
@@ -1260,11 +1374,17 @@
       "radiusIn": 1.2,
       "maxRadius": 1.2,
       "debrisAbsorbed": 0,
-      "cleared": true,
+      "cleared": false,
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": [],
+    "floor": {
+     "row": 0,
+     "rows": 4
+    }
    }
   },
   "neighborhood": {
@@ -1275,6 +1395,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "neighborhood",
    "areaCleared": false,
@@ -1312,7 +1433,6 @@
     "z": 2590,
     "realRadius": 1.2,
     "maxRealRadius": 1.2,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -1320,8 +1440,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -1371,7 +1500,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "region": {
@@ -1382,6 +1513,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "region",
    "areaCleared": false,
@@ -1441,7 +1573,6 @@
     "z": 76,
     "realRadius": 1.2,
     "maxRealRadius": 1.2,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -1449,8 +1580,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 0,
-    "rerollsUsed": 0
+    "pending": 0
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -1520,7 +1660,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "rewound": {
@@ -1531,6 +1673,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "city",
    "areaCleared": false,
@@ -1583,7 +1726,6 @@
     "z": 12000,
     "realRadius": 50,
     "maxRealRadius": 50,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -1591,8 +1733,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 4,
-    "rerollsUsed": 0
+    "pending": 4
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -1656,7 +1807,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "universe": {
@@ -1667,6 +1820,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "universe",
    "areaCleared": false,
@@ -1744,7 +1898,6 @@
     "z": 169.61,
     "realRadius": 8.04185e+24,
     "maxRealRadius": 8.04185e+24,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "black_hole",
@@ -1752,8 +1905,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -1841,7 +2003,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxy": {
@@ -1852,6 +2016,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": false,
@@ -1925,11 +2090,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
+    "x": 183.06446527585769,
+    "z": 291.7007634044883,
     "realRadius": 94610000000000000000,
     "maxRealRadius": 94610000000000000000,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "dust",
@@ -1937,8 +2101,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -2026,7 +2199,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   },
   "galaxyCleared": {
@@ -2037,6 +2212,7 @@
    "characterId": "tumble",
    "difficulty": "arcade",
    "modifiers": [],
+   "unlocks": [],
    "loadout": [],
    "area": "galaxy",
    "areaCleared": true,
@@ -2110,11 +2286,10 @@
     "debris": 0
    },
    "bunny": {
-    "x": 183.55,
-    "z": 291.94,
+    "x": 183.06446527585769,
+    "z": 291.7007634044883,
     "realRadius": 94610000000000000000,
     "maxRealRadius": 94610000000000000000,
-    "health": 5,
     "shield": 0,
     "revives": 0,
     "form": "black_hole",
@@ -2122,8 +2297,17 @@
    },
    "perks": {},
    "perkDraft": {
-    "pending": 18,
-    "rerollsUsed": 0
+    "pending": 18
+   },
+   "rerollsUsed": 0,
+   "trinkets": [],
+   "trinketPick": {
+    "pending": 0
+   },
+   "currency": {
+    "held": 0,
+    "earned": 0,
+    "spent": 0
    },
    "pickups": [],
    "placementsGone": [],
@@ -2211,7 +2395,9 @@
       "loadout": []
      }
     ],
-    "loadout": []
+    "loadout": [],
+    "currency": 0,
+    "trinkets": []
    }
   }
  }

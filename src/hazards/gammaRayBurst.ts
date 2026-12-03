@@ -9,7 +9,7 @@
  * muzzle to the end of its range and blinks faster through the `telegraph` while the star swells.
  * Then the beam's front shoots along the lane at `beamSpeed` and the beam stays lit for `fire` s:
  * a Bunny it touches takes one hit per burst (damage, knocked sideways off the lane, sheds
- * `shedFraction`; `hitBunny`, so i-frames, Amass's guard and the Dust Cloud apply) and a Decoy in it
+ * mass like any hit; `hitBunny`, so i-frames, Amass's guard and the Dust Cloud apply) and a Decoy in it
  * pops. Then `cooldown`. Step off the lane during the telegraph to dodge it.
  */
 import { AdditiveBlending, BoxGeometry, Mesh, MeshBasicMaterial, type Object3D } from 'three';
@@ -21,7 +21,6 @@ import { BaseHazard } from './base';
 import { activeLure, aimTarget, bunnySheltered, hitBunny, pushBunnyOut, turnTowards, wrapAngle, yawOf } from './common';
 import { laneDecal } from './decals';
 import { hazardRegistry, tuningFootprint, type HazardDef } from './index';
-import { shedMass } from './shed';
 
 export type BurstState = 'idle' | 'telegraph' | 'firing' | 'cooldown';
 
@@ -143,10 +142,9 @@ export class GammaRayBurst extends BaseHazard {
     const ux = Math.sin(this.aimYaw);
     const uz = Math.cos(this.aimYaw);
     const side = dx * uz - dz * ux >= 0 ? 1 : -1;
-    if (hitBunny(run, this.x, this.z, { damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii, dirX: uz * side + ux * 0.4, dirZ: -ux * side + uz * 0.4 })) {
+    if (hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii, dirX: uz * side + ux * 0.4, dirZ: -ux * side + uz * 0.4 })) {
       this.hitThisBurst = true;
       this.hits++;
-      if (c.shedFraction > 0) shedMass(run, run.hazards.rng, c.shedFraction, this.def.id);
     }
   }
 

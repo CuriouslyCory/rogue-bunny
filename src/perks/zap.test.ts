@@ -3,7 +3,7 @@ import { getAbilitySystem, type DischargeAbility } from '../abilities';
 import { EventBus } from '../core/events';
 import { NO_INPUT, type InputState } from '../core/input';
 import { DISCHARGE } from '../data/abilities';
-import { ROBOVAC_9000 } from '../data/hazards';
+import { ROBOVAC_9000, ROOMBA } from '../data/hazards';
 import { CHARACTER_PERK_EFFECTS as FX } from '../data/perks';
 import { TUNING } from '../data/tuning';
 import { createRun } from '../game/assembly';
@@ -81,9 +81,9 @@ describe('Zap · Emergency Discharge', () => {
     const near = run.hazards.spawn('roomba', b.x + b.radius + 1.5 * b.radius, b.z);
     const far = run.hazards.spawn('roomba', b.x - b.radius - 2.5 * b.radius - 30, b.z);
     ctl.charge = 1;
-    const health = b.health;
-    expect(b.damage(1, 'test')).toBe(false);
-    expect(b.health).toBe(health);
+    const r = b.radius;
+    expect(b.damage(0.1, 'test')).toBe(false);
+    expect(b.radius).toBe(r);
     expect(ctl.charge).toBe(0);
     expect(b.invulnerable).toBeGreaterThanOrEqual(TUNING.invulnerability);
     expect(near.stunnedFor).toBe(FX.emergencyStun);
@@ -95,27 +95,27 @@ describe('Zap · Emergency Discharge', () => {
     const { run, ctl } = setup(['emergency_discharge', 'emergency_discharge']);
     const b = run.bunny;
     ctl.charge = 0.99;
-    expect(b.damage(1, 'test')).toBe(true);
+    expect(b.damage(0.1, 'test')).toBe(true);
     b.invulnerable = 0;
-    b.health = b.maxHealth;
     ctl.charge = 1;
-    expect(b.damage(1, 'test')).toBe(false);
+    expect(b.damage(0.1, 'test')).toBe(false);
     b.invulnerable = 0;
     ctl.charge = 1;
     run.time += FX.emergencyCooldown[1] - 0.1;
-    expect(b.damage(1, 'test')).toBe(true); // still cooling down
+    expect(b.damage(0.1, 'test')).toBe(true); // still cooling down
     b.invulnerable = 0;
     run.time += 0.2;
     ctl.charge = 1;
-    expect(b.damage(1, 'test')).toBe(false);
+    expect(b.damage(0.1, 'test')).toBe(false);
   });
 
   it('also blocks a lethal hit', () => {
     const { run, ctl } = setup(['emergency_discharge']);
     const b = run.bunny;
-    b.health = 1;
+    b.setRadius(0.66);
     ctl.charge = 1;
-    expect(b.damage(5, 'test')).toBe(false);
+    expect(b.wouldDie(0.5)).toBe(true);
+    expect(b.damage(0.5, 'test')).toBe(false);
     expect(b.alive).toBe(true);
   });
 
@@ -177,11 +177,14 @@ describe('Zap · Capacitor', () => {
   });
 });
 
+/** Zap's radius at which a Discharge (2 Dashes) breaks a fresh Roomba (1.7 Dashes to break). */
+const BREAKS = ROOMBA.size / 1.2;
+
 describe('Zap · Thunderstruck', () => {
-  it('a Discharge kill leaves a 3 s patch that stuns each entering non-boss Hazard once', () => {
+  it('a Hazard a Discharge breaks leaves a 3 s patch that stuns each entering non-boss Hazard once', () => {
     const { run, events, input, ctl } = setup(['thunderstruck']);
     const b = run.bunny;
-    b.setRadius(6);
+    b.setRadius(BREAKS);
     const stuns = collect(events, 'staticPatchStunned');
     const target = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
     const bystander = run.hazards.spawn('roomba', target.x + 200, target.z);
@@ -191,7 +194,7 @@ describe('Zap · Thunderstruck', () => {
     expect(target.dead || !run.hazards.hazards.includes(target)).toBe(true);
     const zap = getZapPerks(run)!;
     expect(zap.patches).toHaveLength(1);
-    expect(zap.patches[0]!.radius).toBeCloseTo(FX.thunderstruckRadius[0] * b.radius, 5);
+    expect(zap.patches[0]!.radius).toBeCloseTo(FX.thunderstruckRadius[0] * BREAKS, 5);
     expect(stuns).toHaveLength(0);
     // Walks into the patch: stunned once, not again while inside.
     const patch = zap.patches[0]!;
@@ -217,10 +220,23 @@ describe('Zap · Thunderstruck', () => {
     expect(zap.patches).toHaveLength(0);
   });
 
-  it('each Arc kill leaves its own patch; a Hazard can be stunned once by each', () => {
+  it('a Discharge that only damages its target leaves no patch', () => {
+    const { run, input, ctl } = setup(['thunderstruck']);
+    const b = run.bunny;
+    b.setRadius(ROOMBA.size / 1.5); // 3.4 Dashes: a Discharge (2) does not break it
+    const target = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
+    ctl.charge = 1;
+    input.ability = true;
+    tick(run);
+    expect(target.dead).toBeFalsy();
+    expect(target.health!.damage).toBeGreaterThan(0);
+    expect(getZapPerks(run)!.patches).toHaveLength(0);
+  });
+
+  it('each Hazard an Arc breaks leaves its own patch; a Hazard can be stunned once by each', () => {
     const { run, events, ctl } = setup(['thunderstruck', 'thunderstruck', 'thunderstruck']);
     const b = run.bunny;
-    b.setRadius(6);
+    b.setRadius(BREAKS);
     const sys = getAbilitySystem(run)!;
     const zap = getZapPerks(run)!;
     const stuns = collect(events, 'staticPatchStunned');
@@ -241,11 +257,10 @@ describe('Zap · Recharge Snack', () => {
   it('absorbing Discharge scrap refunds the meter per piece, up to 50% per Discharge', () => {
     const { run, events, ctl } = setup(['recharge_snack', 'recharge_snack', 'recharge_snack']);
     const b = run.bunny;
-    b.setRadius(6);
+    b.setRadius(BREAKS);
     const refunds = collect(events, 'rechargeSnack');
     const sys = getAbilitySystem(run)!;
     sys.params.discharge.extraTargets = 3;
-    sys.params.discharge.scrapPieces = 4;
     const first = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
     for (let i = 1; i <= 3; i++) run.hazards.spawn('roomba', first.x + 30 * i, first.z + 20);
     ctl.charge = 1;
@@ -263,10 +278,21 @@ describe('Zap · Recharge Snack', () => {
     expect(refunds.length).toBe(5);
   });
 
+  it('only Hazards the Discharge breaks leave scrap to refund', () => {
+    const { run, ctl } = setup(['recharge_snack']);
+    const b = run.bunny;
+    b.setRadius(ROOMBA.size / 1.5);
+    const target = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
+    ctl.charge = 1;
+    ctl.fire(target);
+    expect(target.dead).toBeFalsy();
+    expect(getZapPerks(run)!.scrap.size).toBe(0);
+  });
+
   it('a refund that fills the meter makes it full (staticFull)', () => {
     const { run, events, ctl } = setup(['recharge_snack']);
     const b = run.bunny;
-    b.setRadius(6);
+    b.setRadius(BREAKS);
     const full = collect(events, 'staticFull');
     const target = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
     ctl.charge = 1;
@@ -282,7 +308,7 @@ describe('Zap · Recharge Snack', () => {
   it('forgets scrap on Area change', () => {
     const { run, ctl } = setup(['recharge_snack']);
     const b = run.bunny;
-    b.setRadius(6);
+    b.setRadius(BREAKS);
     const target = run.hazards.spawn('roomba', b.x + b.radius + 15, b.z);
     ctl.charge = 1;
     ctl.fire(target);

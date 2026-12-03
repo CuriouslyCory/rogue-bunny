@@ -5,7 +5,8 @@
  *   addWidget({ id, el, slot, update(game, dt) }) / removeWidget(id)
  *     slots: top-left | top-right | bottom-left | bottom-right | center | top-center | bottom-center
  *            | status (row under the Tier card: active Pickup timers live here)
- *            | perks  (icon row under the top-right counters: taken Perks live here)
+ *            | perks  (icon row under the top-right counters: taken Perks live here; the Trinket
+ *                      card, src/ui/trinketHud.ts, sits below it)
  *   toast(text, { key, tone, swatch, short })   small batched toast near the Bunny ("+ Sock!");
  *                                       on phones a one-line ticker under the Tier pill ("Sock ×3")
  *   banner(title, { subtitle, variant, duration, caption })   big centred banner (tier | boss | good | info),
@@ -19,23 +20,28 @@
  *   registerHudIcon('pickup', 'sugar_rush', { glyph: '🍬', color: '#ff8fb1' })
  */
 import { getDebrisType } from '../data/debris';
+import { roomTitle } from '../data/floor';
+import { CURRENCY, formatCurrency } from '../data/currency';
 import { AREA_BOSSES, bossArrivalRadius } from '../data/hazards';
 import { getTier, MAX_TIER, tierProgress } from '../data/tiers';
 import { AREAS, pastNextArrival } from '../data/areas';
-import { EVERYTHING_TIER, formatAmount, lengthUnitFor } from '../data/units';
+import { EVERYTHING_TIER, formatAmount, formatLength, lengthUnitFor } from '../data/units';
 import { hazardRegistry } from '../hazards';
+import { hitPreview } from '../hazards/readout';
 import type { Game } from '../game/game';
 import { perkRegistry } from '../perks';
 import { pickupRegistry } from '../pickups';
 import { captionDuration, narrate, storyCaption } from '../story';
 import { abilityWidget } from './abilityHud';
-import { COMPACT_QUERY } from './components';
+import { button, COMPACT_QUERY } from './components';
 import { absorbedName, isBossHazard, onLoose } from './looseEvents';
 import { showBossIntro } from './screens/bossIntro';
+import { openTrader } from './screens/trader';
 import { h } from './screens';
 import { NATIVE_APP } from '../platform';
 import { settings } from './settings';
 import { ToastBatcher } from './toasts';
+import { trinketWidget } from './trinketHud';
 import './hud.css';
 
 export type HudSlot = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center' | 'top-center' | 'bottom-center' | 'status' | 'perks';
@@ -123,12 +129,9 @@ for (const [id, glyph] of [
   ['glutton', '🍪'],
   ['lucky_find', '🍀'],
   ['regrowth', '🌱'],
-  ['spiky_dash', '🦔'],
+  ['collector', '🗃️'],
 ] as const)
   registerHudIcon('perk', id, { glyph });
-
-const HEART_SVG =
-  '<svg viewBox="0 0 32 29" aria-hidden="true"><path d="M16 28.5S1.5 19.6 1.5 9.6C1.5 4.9 5.2 1.5 9.4 1.5c2.8 0 5.2 1.5 6.6 3.8 1.4-2.3 3.8-3.8 6.6-3.8 4.2 0 7.9 3.4 7.9 8.1 0 10-14.5 18.9-14.5 18.9z"/></svg>';
 
 function chip(kind: 'pickup' | 'perk', id: string, name: string, fallbackColor?: string, defIcon?: string, description?: string): { el: HTMLElement; ring?: SVGCircleElement } {
   const registered = getHudIcon(kind, id);
@@ -470,49 +473,158 @@ export class Hud {
   }
 }
 
-function heartsWidget(hud: Hud, game: Game): void {
-  const el = h('div', { className: 'hearts' });
-  el.setAttribute('role', 'img');
-  let shown = -1;
-  let shownMax = -1;
-  const render = (health: number, max: number): void => {
-    if (el.children.length !== max) {
-      el.replaceChildren(
-        ...Array.from({ length: max }, () => {
-          const s = h('span', { className: 'heart' });
-          s.innerHTML = HEART_SVG;
-          return s;
-        }),
-      );
-    }
-    [...el.children].forEach((c, i) => c.classList.toggle('empty', i >= Math.ceil(health)));
-    el.setAttribute('aria-label', `Health ${Math.ceil(health)} of ${max}`);
-  };
-  game.events.on('bunnyDamaged', (e) => {
-    hud.flash('health', 'shake');
-    const lost = el.children[Math.ceil(e.health)] as HTMLElement | undefined;
-    lost?.classList.remove('lost');
-    void lost?.offsetWidth;
-    lost?.classList.add('lost');
+/** The mass bar's scale reaches this much past the biggest of the radius and the Door window's top. */
+const MASS_BAR_HEADROOM = 1.15;
+/** The mass bar turns to its warning colour while the radius is below this × the Core. */
+const MASS_BAR_WARN = 1.25;
+/** Seconds the Core label reads "Core rises" after entering a Room with a higher Core. */
+const CORE_RISE_SECONDS = 2.5;
+
+/**
+ * The Floor card (mass is health, so no hearts): which Room of the Floor the Bunny is in, the mass
+ * bar (docs/design.md, "Mass is health": the radius, the current Room's Core line, which moves up
+ * with a short "Core rises" flash when a Room is entered, and the current Room's Door window, on a
+ * scale from 0; "Reading it at a glance": the hit preview, the part of the fill a hit from the
+ * nearest Hazard would take, red when it would take the Bunny below the Core), the Room goal's progress or in the Boss Room what opens the front
+ * door, the Lint held and, in a Lint Trader's Room, a button back to the stall (B). Hidden for a
+ * Run off the Floor (a later Area).
+ */
+function roomWidget(hud: Hud, game: Game): void {
+  const title = h('div', { className: 'room-card-title' });
+  const massWindow = h('div', { className: 'mass-window' });
+  const massFill = h('div', { className: 'mass-fill' });
+  const massCore = h('div', { className: 'mass-core' });
+  // The hit preview: the part of the fill a hit from the nearest Hazard would take (`hitPreview`).
+  const massPreview = h('div', { className: 'mass-preview' });
+  massPreview.hidden = true;
+  const mass = h('div', { className: 'mass-bar' }, massWindow, massFill, massPreview, massCore);
+  mass.setAttribute('role', 'meter');
+  mass.setAttribute('aria-valuemin', '0');
+  const massRadius = h('span', { className: 'mass-radius' });
+  const massCoreLabel = h('span', { className: 'mass-core-label' });
+  massCoreLabel.title = 'The Core: a hit that would take you below it ends the Run';
+  const massDoors = h('span', { className: 'mass-doors' });
+  massDoors.title = "The Doors' fit window: big enough to push one, small enough to fit through it";
+  const massLabels = h('div', { className: 'mass-labels' }, massRadius, massCoreLabel, massDoors);
+  const fill = h('div', { className: 'room-card-fill' });
+  const bar = h('div', { className: 'room-card-bar' }, fill);
+  const line = h('div', { className: 'room-card-line' });
+  const currency = h('span', { className: 'room-card-currency' });
+  currency.title = `${CURRENCY.name}: from size above a Door's maximum; spend it at the Lint Trader`;
+  const stall = button('Stall · B', () => {
+    stall.blur(); // Space dashes; it must not press this again
+    openTrader(game);
+  }, { size: 'sm', icon: '⚖', className: 'room-card-stall' });
+  stall.title = 'Back to the Lint Trader (B)';
+  const foot = h('div', { className: 'room-card-foot' }, currency, stall);
+  const el = h('div', { className: 'hud-card room-card' }, title, mass, massLabels, bar, line, foot);
+  el.setAttribute('role', 'status');
+  el.hidden = true;
+  game.events.on('bunnyDamaged', () => {
+    hud.flash('room', 'shake');
     const v = hud.el.querySelector('.hud-vignette');
     v?.classList.remove('hit');
     void (v as HTMLElement | null)?.offsetWidth;
     v?.classList.add('hit');
   });
-  game.events.on('bunnyHealed', () => hud.flash('health', 'heal'));
+  game.events.on('doorOpened', () => hud.flash('room'));
+  game.events.on('currencyChanged', (e) => {
+    if (e.amount > 0) hud.flash('room');
+  });
+  const set = (node: HTMLElement, text: string) => {
+    if (node.textContent !== text) node.textContent = text;
+  };
+  /** The Core shown last frame (0: none yet) and the clock (s) until which it reads "Core rises". */
+  let shownCore = 0;
+  let riseUntil = 0;
+  let clock = 0;
+  /** The Run the label last tracked: a new (or resumed) Run starts with no Core to compare against. */
+  let trackedRun: unknown = null;
   hud.addWidget({
-    id: 'health',
+    id: 'room',
     el,
-    update(g) {
-      const b = g.run?.bunny;
-      if (!b) return;
-      if (b.health !== shown || b.maxHealth !== shownMax) {
-        shown = b.health;
-        shownMax = b.maxHealth;
-        render(b.health, b.maxHealth);
+    update(g, dt) {
+      clock += dt;
+      const run = g.run;
+      const f = run?.floor;
+      el.hidden = !run || !f;
+      if (run !== trackedRun || !run || !f) {
+        trackedRun = run;
+        shownCore = 0;
+        riseUntil = 0;
+        massCore.classList.remove('rise');
+        massCoreLabel.classList.remove('rise');
       }
-      el.classList.toggle('invulnerable', b.invulnerable > 0);
-      el.classList.toggle('low', b.health <= 1 && b.maxHealth > 1);
+      if (!run || !f) return;
+      const cm = (v: number) => formatLength(v, 'cm');
+      set(title, `Room ${f.row + 1}/${f.rowCount} · ${roomTitle(f.room)}`);
+      el.classList.toggle('invulnerable', run.bunny.invulnerable > 0);
+      set(currency, `${CURRENCY.icon} ${formatCurrency(run.currency)}`);
+      stall.hidden = !f.trader || run.ended;
+
+      // The mass bar: radius, Core line and the Doors' window, on one scale from 0 (real cm).
+      const w = f.window;
+      const size = run.bunny.realRadius;
+      const core = run.bunny.coreRealRadius;
+      const doors = f.isBossRoom ? null : w;
+      const top = Math.max(size, core, doors ? f.goalRadius : run.bunny.maxRadius * run.bunny.unit) * MASS_BAR_HEADROOM;
+      const pct = (v: number) => `${((Math.min(v, top) / top) * 100).toFixed(1)}%`;
+      massFill.style.width = pct(size);
+      massCore.style.left = pct(core);
+      massWindow.hidden = !doors;
+      if (doors) {
+        massWindow.style.left = pct(doors.min);
+        massWindow.style.width = `${(((Number.isFinite(doors.max) ? Math.min(doors.max, top) : top) - Math.min(doors.min, top)) / top) * 100}%`;
+      }
+      // Where a hit from the nearest Hazard would leave the Bunny: red when it would end the Run.
+      const preview = hitPreview(run);
+      massPreview.hidden = !preview;
+      if (preview) {
+        const from = Math.max(0, Math.min(preview.realRadius, size));
+        massPreview.style.left = pct(from);
+        massPreview.style.width = `${(((Math.min(size, top) - Math.min(from, top)) / top) * 100).toFixed(1)}%`;
+      }
+      massPreview.classList.toggle('lethal', !!preview?.lethal);
+      mass.classList.toggle('near-core', size < core * MASS_BAR_WARN);
+      mass.classList.toggle('in-window', !!doors && size >= doors.min && size <= doors.max);
+      mass.setAttribute('aria-valuemax', top.toFixed(2));
+      mass.setAttribute('aria-valuenow', size.toFixed(2));
+      const doorText = doors ? (Number.isFinite(doors.max) ? `Doors ${cm(doors.min)}–${cm(doors.max)}` : `Doors from ${cm(doors.min)}`) : '';
+      const hitText = preview ? (preview.lethal ? `, a hit from the ${preview.hazard.def.name} ends the Run` : `, a hit from the ${preview.hazard.def.name} leaves ${cm(preview.realRadius)}`) : '';
+      mass.setAttribute('aria-label', `Size ${cm(size)}, Core ${cm(core)}${doorText ? `, ${doorText}` : ''}${hitText}`);
+      set(massRadius, cm(size));
+      // Each Room's Core is set on entry: when it goes up, the line and its label flash.
+      if (shownCore > 0 && core > shownCore * (1 + 1e-6)) {
+        riseUntil = clock + CORE_RISE_SECONDS;
+        for (const n of [massCore, massCoreLabel]) {
+          n.classList.remove('rise');
+          void n.offsetWidth;
+          n.classList.add('rise');
+        }
+      }
+      shownCore = core;
+      set(massCoreLabel, clock < riseUntil ? `Core rises to ${cm(core)}` : `Core ${cm(core)}`);
+      set(massDoors, doorText);
+
+      if (f.isBossRoom) {
+        bar.hidden = true;
+        const frontOpen = run.house.exit?.open === true;
+        el.classList.toggle('door-open', frontOpen);
+        set(line, frontOpen ? 'Front door open: roll out!' : 'Break or outgrow the boss');
+        return;
+      }
+      bar.hidden = false;
+      // An Ambush fills as its waves run (a wave on counts by its time).
+      const a = f.ambush;
+      const waves = f.room.waves ?? [];
+      const wave = a && a.phase === 'wave' && waves[a.wave] ? 1 - a.timer / waves[a.wave]!.seconds : 0;
+      const fraction = a && waves.length ? Math.min(1, (a.wave + wave) / waves.length) : f.goalFraction;
+      fill.style.width = `${Math.round(fraction * 100)}%`;
+      const goal =a ? (a.phase === 'wave' ? `wave ${a.wave + 1}/${waves.length} · ${Math.ceil(a.timer)} s` : `wave ${a.wave + 1} in ${Math.ceil(a.timer)} s`) : `eat ${Math.round(f.goalFraction * 100)}%`;
+      // The window itself is on the mass bar; this says what stands between the Bunny and the Doors.
+      const state = f.regrow ? `Grow back to ${cm(w.min)}` : f.doorOpen ? 'Doors open' : !f.goalMet ? `Goal: ${goal}` : size < w.min ? `Grow to ${cm(w.min)}` : 'Doors opening';
+      set(line, state);
+      el.classList.toggle('door-open', f.doorOpen);
     },
   });
 }
@@ -598,7 +710,9 @@ function tierWidget(hud: Hud, game: Game): void {
     const boss = AREA_BOSSES[area];
     const cleared = game.run?.isAreaCleared(area) ?? false;
     const b = game.run?.bunny;
-    const bossDue = !!b && b.radius >= bossArrivalRadius(area, b.stats.get('absorbRatio')) && !cleared;
+    // On a Floor the boss waits in the Boss Room rather than coming at a size.
+    const floor = game.run?.floor;
+    const bossDue = !!b && b.radius >= bossArrivalRadius(area, b.stats.get('absorbRatio')) && !cleared && (!floor || floor.isBossRoom);
     const hunt = bossDue ? ` · hunt the ${hazardRegistry.get(boss.id)?.name ?? 'boss'}` : '';
     // The narrator's Tier beat goes in the Perk draft header; with no draft waiting, here.
     const line = game.run && !game.run.perkDraft.active ? narrate(game.run, { kind: 'tier', tier: e.tier }) : null;
@@ -827,12 +941,14 @@ function bossIntroCard(game: Game): void {
 
 export function addDefaultHudWidgets(hud: Hud, game: Game): void {
   hud.el.prepend(h('div', { className: 'hud-vignette' }));
-  heartsWidget(hud, game);
+  roomWidget(hud, game);
   tierWidget(hud, game);
   hud.slot('top-left').append(hud.slot('status'));
   pickupTimersWidget(hud);
   counterWidgets(hud, game);
   perksWidget(hud, game);
+  // The Run's Trinkets and set progress, under the Perk row (src/ui/trinketHud.ts).
+  trinketWidget(hud);
   // The Ability widget sits up and to the left of Dash (src/ui/abilityHud.ts).
   abilityWidget(hud, game);
   dashWidget(hud);

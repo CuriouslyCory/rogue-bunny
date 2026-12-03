@@ -6,6 +6,7 @@
 import { abilityParamsFor } from '../abilities/keepsakeParams';
 import { getAbility, type AbilityId } from '../data/abilities';
 import {
+  describeAbilityTag,
   describeKeepsake,
   getRarity,
   getKeepsakeType,
@@ -15,6 +16,7 @@ import {
   type KeepsakeTypeId,
   type Loadout,
 } from '../data/keepsakes';
+import { TAG_INFO } from '../data/sharedKeepsakes';
 import type { Game } from '../game/game';
 import { h } from './screens';
 import { captionHold, storyOn } from '../story';
@@ -32,7 +34,8 @@ export function abilityNumbers(ability: AbilityId, loadout: Loadout = []): strin
     case 'decoy': {
       const d = p.decoy;
       const clog = d.bossClogStun === d.clogStun ? `${n1(d.clogStun)} s clog` : `${n1(d.clogStun)} s clog (bosses ${n1(d.bossClogStun)} s)`;
-      return [`lasts ${n1(d.duration)} s`, `${n1(d.cooldown)} s cooldown`, clog];
+      const cost = `costs ${n1(d.cost * 100)}% volume${d.reclaimBonus > 0 ? `, gives back ${n1((d.cost + d.reclaimBonus) * 100)}%` : ''}`;
+      return [`lasts ${n1(d.duration)} s`, `${n1(d.cooldown)} s cooldown`, clog, cost];
     }
     case 'amass': {
       const a = p.amass;
@@ -42,7 +45,7 @@ export function abilityNumbers(ability: AbilityId, loadout: Loadout = []): strin
     }
     case 'discharge': {
       const z = p.discharge;
-      return [`full after ${n1(z.fillDistance / z.fillRate)} r rolled`, `${n1(z.range)} r range`];
+      return [`full after ${n1(z.fillDistance / z.fillRate)} r rolled`, `${n1(z.range)} r range`, `${n1(z.dashes)} Dashes of damage`];
     }
   }
 }
@@ -57,6 +60,8 @@ export function loadoutEffects(loadout: Loadout): string[] {
     const t = getKeepsakeType(k.type);
     if (t) out.push(`${t.icon} ${t.describe((key) => loadoutValue(loadout, k.type, key))}`);
   }
+  // A stitched Ability Keepsake's tag, slot by slot.
+  for (const k of loadout) if (k.tag) out.push(`${TAG_INFO[k.tag].icon} ${describeAbilityTag(getKeepsakeType(k.type)?.characterId ?? null, k.tag, k.rarity)}`);
   return out;
 }
 

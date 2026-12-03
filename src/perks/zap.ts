@@ -13,12 +13,13 @@
  *                        emergencyBossStunShare of it (run.hazards.status, cause 'discharge':
  *                        the 6 s Ability limit applies). Emits emergencyDischarge.
  *   Hyper Charge         a params modifier: discharge.dashMultiplier = max(current, per stack).
- *   Thunderstruck        each non-boss hazardShorted (Arc targets too) leaves a static patch at
- *                        the Hazard: thunderstruckDuration s, radius per stack × Zap's radius at
+ *   Thunderstruck        each non-boss Hazard a Discharge breaks (hazardShorted `broken`, Arc
+ *                        targets too) leaves a static patch where it stood:
+ *                        thunderstruckDuration s, radius per stack × Zap's radius at
  *                        creation. A tangible non-boss Hazard whose disc overlaps a patch is
  *                        stunned thunderstruckStun s, once per patch (one already inside when
  *                        the patch appears counts as entering). Patches go on Area change.
- *   Recharge Snack       the scrap of each Discharge (hooks.dischargeScrap) shares one budget of
+ *   Recharge Snack       the scrap of the Hazards each Discharge breaks (hooks.dischargeScrap) shares one budget of
  *                        rechargeSnackCap. Absorbing a piece adds the per-stack refund (stacks
  *                        read at absorb time), clamped to the budget left and the meter's room;
  *                        a meter it fills fires staticFull on the next Discharge update. Tags are
@@ -108,7 +109,7 @@ export class ZapPerks implements System {
     }
     run.disposables.add(
       run.events.on('hazardShorted', (e) => {
-        if (!e.boss) this.addPatch(e.x, e.z);
+        if (e.broken && !e.boss) this.addPatch(e.x, e.z);
       }),
     );
     run.disposables.add(
@@ -186,7 +187,7 @@ export class ZapPerks implements System {
     return true;
   };
 
-  /** Thunderstruck: a static patch where a Discharge destroyed a Hazard. */
+  /** Thunderstruck: a static patch where a Discharge broke a Hazard. */
   private addPatch(x: number, z: number): void {
     const radius = perStack(FX.thunderstruckRadius, this.run.perkStacks('thunderstruck'));
     if (radius === undefined) return;

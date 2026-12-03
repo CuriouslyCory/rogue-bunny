@@ -20,7 +20,7 @@
  * `wanderRange` (Keepsake effect) makes it home in on the Decoy.
  */
 import type { Rng } from '../core/rng';
-import { QUASAR, BLACK_HOLE, DEBRIS_SATELLITE, ROGUE_ASTEROID, FLOOR_SCRUBBER, HAZARD_RECOIL, LANDFILL_COMPACTOR, MINI_COMPACTOR, MINI_MOWER, MINI_ROOMBA, MINI_SCRUBBER, MINI_SWEEPER, ROBO_MOWER, ROOMBA, TORNADO, type DebrisPullTuning, type RoombaTuning } from '../data/hazards';
+import { QUASAR, BLACK_HOLE, DEBRIS_SATELLITE, ROGUE_ASTEROID, FLOOR_SCRUBBER, HAZARD_RECOIL, LANDFILL_COMPACTOR, MINI_COMPACTOR, MICRO_ROOMBA, MINI_MOWER, MINI_ROOMBA, MINI_SCRUBBER, MINI_SWEEPER, ROBO_MOWER, ROOMBA, TORNADO, type DebrisPullTuning, type PerTier, type RoombaTuning } from '../data/hazards';
 import type { Debris } from '../entities/debris';
 import type { Run } from '../game/run';
 import { BaseHazard } from './base';
@@ -53,6 +53,8 @@ export class Roomba extends BaseHazard {
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     this.yaw = rng.range(-Math.PI, Math.PI);
     this.turnTimer = randomIn(rng, cfg.turnInterval);
+    // Gone Rogue health (the House's Roomba and the boss's minis): the bumper and side brushes hurt, the rear and sides can be hit.
+    this.initHealth(cfg.health);
     this.suctionRing = this.addDecal(ringDecal(0.97, 1, cfg.ringColor ?? DECAL_COLORS.suction, 0.35, 64));
     if (cfg.debrisPull) for (let i = 0; i < 2; i++) this.flowRings.push(this.addDecal(ringDecal(0.94, 1, '#d9c8ff', 0.3, 64)));
   }
@@ -99,7 +101,7 @@ export class Roomba extends BaseHazard {
     const reach = this.size + suctionReachFor(this.cfg.suctionReach, b.stats.get('suctionMultiplier'));
     const dist = Math.hypot(b.x - this.x, b.z - this.z);
     if (dist < reach + b.radius && !bunnySheltered(run, this.cfg.height)) {
-      applySuction(run, this.x, this.z, this.cfg.suctionStrength, suctionFalloff(dist - b.radius, this.size, reach), dt);
+      applySuction(run, this.x, this.z, this.cfg.suctionStrength, suctionFalloff(dist - b.radius, this.size, reach), dt, this.size);
     }
     if (lure) {
       const falloff = suctionFalloff(Math.hypot(lure.x - this.x, lure.z - this.z) - lure.radius, this.size, this.size + this.cfg.suctionReach);
@@ -156,9 +158,13 @@ export class Roomba extends BaseHazard {
     }
   }
 
+  separate(run: Run): void {
+    separateFromBunny(run, this, this.size, this.cfg.height);
+  }
+
   onContact(run: Run): void {
     if (bunnySheltered(run, this.cfg.height)) return;
-    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { damage: this.cfg.damage, source: this.def.id, knockbackCm: this.cfg.knockbackCm, knockbackRadii: this.cfg.knockbackRadii })) {
+    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { size: this.size, damage: this.cfg.damage, source: this.def.id, knockbackCm: this.cfg.knockbackCm, knockbackRadii: this.cfg.knockbackRadii })) {
       // Pause, then drive off the other way instead of pinning the Bunny.
       this.recoilFor = HAZARD_RECOIL;
       this.yaw = yawOf(this.x - run.bunny.x, this.z - run.bunny.z);
@@ -170,6 +176,7 @@ export class Roomba extends BaseHazard {
 export const roombaDef = hazardRegistry.register({
   id: 'roomba',
   name: 'Roomba',
+  description: 'A robot vacuum. Its bumper and side brushes hurt; Dash into its rear or sides.',
   footprint: tuningFootprint(ROOMBA),
   mass: ROOMBA.mass,
   modelId: 'roomba',
@@ -181,11 +188,39 @@ export const roombaDef = hazardRegistry.register({
 export const miniRoombaDef = hazardRegistry.register({
   id: 'mini_roomba',
   name: 'Mini Roomba',
+  description: 'A small robot vacuum HOMEBASE sends out. Its bumper hurts; Dash into its rear or sides.',
   footprint: tuningFootprint(MINI_ROOMBA),
   mass: MINI_ROOMBA.mass,
   modelId: 'roomba',
   create(_run, x, z, id, rng) {
     return new Roomba(id, this, x, z, rng, MINI_ROOMBA);
+  },
+});
+
+/** `cfg` scaled by `k`: its lengths (size, height, knockback, suction reach) and speeds. */
+export function scaleRoomba(cfg: RoombaTuning, k: number): RoombaTuning {
+  return {
+    ...cfg,
+    size: cfg.size * k,
+    height: cfg.height * k,
+    knockbackCm: cfg.knockbackCm * k,
+    suctionReach: cfg.suctionReach * k,
+    speed: cfg.speed.map((v) => v * k) as unknown as PerTier,
+  };
+}
+
+/** The start Room's teaching Roomba: MICRO_ROOMBA scaled to the Bunny's radius when it spawns ("same size, one Dash"). */
+export const microRoombaDef = hazardRegistry.register({
+  id: 'micro_roomba',
+  name: 'Micro Roomba',
+  description: 'A robot vacuum your size. Its bumper hurts; one Dash into its rear or sides breaks it.',
+  // Placement envelope: a few starting Bunnies across (it is sized at spawn).
+  footprint: { radius: 3, height: MICRO_ROOMBA.height },
+  mass: MICRO_ROOMBA.mass,
+  modelId: 'roomba',
+  create(run, x, z, id, rng) {
+    const k = (run.bunny.radius * MICRO_ROOMBA.sizeOfBunny) / MICRO_ROOMBA.size;
+    return new Roomba(id, this, x, z, rng, scaleRoomba(MICRO_ROOMBA, k));
   },
 });
 

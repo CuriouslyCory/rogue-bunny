@@ -36,8 +36,11 @@ export const PICKUP_DEFS: PickupDef[] = [
   def(PICKUPS.bubble_wrap, (run) => {
     run.bunny.shield = Math.min(FX.bubbleWrapMaxStacks, run.bunny.shield + 1);
   }),
+  // Crumb Cake: 10 % of the volume, up to the next Door's maximum on a Floor (none in the Boss
+  // Room); off a Floor, up to the largest size this Run.
   def(PICKUPS.crumb_cake, (run) => {
-    run.bunny.heal(FX.crumbCakeHeal);
+    const b = run.bunny;
+    b.heal(FX.crumbCakeHeal, run.floor ? run.floor.window.max / b.unit : b.maxRadius);
   }),
   def(PICKUPS.dust_cloud, (run) => {
     run.bunny.hiddenFromHazards = true;

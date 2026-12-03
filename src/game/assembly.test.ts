@@ -8,13 +8,14 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { NO_INPUT } from '../core/input';
-import { getDifficulty } from '../data/difficulty';
+import { DIFFICULTIES, getDifficulty } from '../data/difficulty';
 import { DIRECTOR } from '../data/hazards';
 import { PICKUP_SPAWN } from '../data/pickups';
-import { PERK_EFFECTS } from '../data/perks';
+import { TRINKET_EFFECTS } from '../data/trinkets';
 import { hazardFloorFree } from '../hazards/common';
 import { upgradeModifiers } from '../meta/upgrades';
 import { COMBAT_SYSTEM_ID } from '../perks/combat';
+import { TRINKET_SYSTEM_ID } from '../trinkets/system';
 import { createRun, getHazardDirector, installGameplay } from './assembly';
 import type { Run, RunConfig } from './run';
 
@@ -47,7 +48,7 @@ function record(run: Run, seconds: number, midway?: () => void): string[] {
   const log: string[] = [];
   run.events.on('hazardSpawned', (e) => log.push(`${run.time.toFixed(2)} hazard ${e.defId}`));
   run.events.on('pickupSpawned', (e) => log.push(`${run.time.toFixed(2)} pickup ${e.defId}`));
-  run.bunny.health = 999;
+  run.bunny.coreRealRadius = 0;
   run.input = { sample: () => ({ moveX: Math.sin(run.time), moveZ: Math.cos(run.time * 0.7), dash: false }) };
   step(run, seconds / 2);
   midway?.();
@@ -57,11 +58,12 @@ function record(run: Run, seconds: number, midway?: () => void): string[] {
 }
 
 describe('Run assembly', () => {
-  it('registers content before configured starting Perks apply, as the first gameplay entry point', () => {
-    const run = createRun(new EventBus(), config({ perks: ['spiky_dash', 'second_wind'] }));
-    expect(run.perkStacks('spiky_dash')).toBe(1);
-    expect(run.bunny.spikyDash).toBe(true);
+  it('registers content before configured starting Perks and Trinkets apply, as the first gameplay entry point', () => {
+    const run = createRun(new EventBus(), config({ perks: ['second_wind'], trinkets: ['thumbtack', 'cactus_spine'] }));
+    expect(run.perkStacks('second_wind')).toBe(1);
     expect(run.bunny.revives).toBe(1);
+    expect(run.trinkets).toEqual(['thumbtack', 'cactus_spine']);
+    expect(run.bunny.weakPointWiden).toBeGreaterThan(0);
   });
 
   it('imports and runs in plain Node (no DOM, CSS loading or WebGL)', () => {
@@ -75,7 +77,7 @@ describe('Run assembly', () => {
       events.on('hazardSpawned', () => hazards++);
       events.on('pickupSpawned', () => pickups++);
       const run = createRun(events, { seed: 'node', characterId: 'zap', perks: ['regrowth'] });
-      run.bunny.health = 999;
+      run.bunny.coreRealRadius = 0;
       for (let i = 0; i < 60 * 30; i++) run.update(1 / 60);
       console.log(JSON.stringify({ hazards, pickups, director: !!getHazardDirector(run) }));
     `;
@@ -86,11 +88,12 @@ describe('Run assembly', () => {
     expect(result.pickups).toBeGreaterThan(0);
   }, 30_000);
 
-  it('Spiky Dash contact stuns a Hazard without damage; the stun counts down and the Hazard resumes', () => {
+  it('Cactus Spine: Dash contact stuns a Hazard without damage; the stun counts down and the Hazard resumes', () => {
     const events = new EventBus();
-    const run = createRun(events, config({ seed: 'assembly-spiky', perks: ['spiky_dash'] }));
+    const run = createRun(events, config({ seed: 'assembly-spiky', trinkets: ['cactus_spine'] }));
     moveToOpenFloor(run);
     const b = run.bunny;
+    const r0 = b.radius;
     const roomba = run.hazards.spawn('roomba', b.x + b.radius + 6, b.z)!;
     expect(roomba.size).toBeGreaterThan(b.radius * b.stats.get('absorbRatio')); // contact, not absorb
     const stunned: number[] = [];
@@ -102,17 +105,17 @@ describe('Run assembly', () => {
     step(run, 0.5, () => stunned.length > 0);
     expect(stunned).toEqual([roomba.id]);
     expect(damaged).toBe(0);
-    expect(b.health).toBe(b.maxHealth);
-    expect(roomba.stunnedFor).toBeGreaterThan(PERK_EFFECTS.spikyStun - 0.1);
+    expect(b.radius).toBeGreaterThanOrEqual(r0); // no hit shed any volume
+    expect(roomba.stunnedFor).toBeGreaterThan(TRINKET_EFFECTS.cactusSpineStun - 0.1);
 
     // Out of reach so the Hazard is free to move once the stun wears off.
     run.input = { sample: () => NO_INPUT };
     b.teleport(b.x - 120, b.z);
     b.invulnerable = 99;
     const at = { x: roomba.x, z: roomba.z };
-    step(run, PERK_EFFECTS.spikyStun - 0.5);
+    step(run, TRINKET_EFFECTS.cactusSpineStun - 0.3);
     expect(roomba.stunnedFor).toBeGreaterThan(0);
-    expect(roomba.stunnedFor).toBeLessThan(0.6);
+    expect(roomba.stunnedFor).toBeLessThan(0.4);
     expect({ x: roomba.x, z: roomba.z }).toEqual(at);
 
     step(run, 1.5);
@@ -148,7 +151,7 @@ describe('Run assembly', () => {
     const run = createRun(events, config({ seed: 'assembly-hazards' }));
     const spawned: number[] = [];
     events.on('hazardSpawned', () => spawned.push(run.time));
-    run.bunny.health = 999;
+    run.bunny.coreRealRadius = 0;
     step(run, 40);
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned[0]).toBeGreaterThanOrEqual(DIRECTOR.graceSeconds * run.difficulty.graceSeconds);
@@ -195,19 +198,21 @@ describe('Run assembly', () => {
     const base = createRun(new EventBus(), config({ characterId: 'zap' }));
     const run = createRun(
       new EventBus(),
-      config({ characterId: 'zap', difficulty: 'hardcore', modifiers: upgradeModifiers({ fast_feet: 2 }), perks: ['aerodynamic'], area: 'neighborhood' }),
+      config({ characterId: 'zap', difficulty: 'hardcore', modifiers: upgradeModifiers({ wide_choice: 1 }), perks: ['aerodynamic'], area: 'neighborhood' }),
     );
     expect(run.bunny.stats.get('suctionMultiplier')).toBe(1.5); // Zap
     expect(run.bunny.stats.get('speed')).toBeGreaterThan(base.bunny.stats.get('speed'));
-    expect(run.bunny.stats.modifiers().some((m) => m.source === 'upgrade:fast_feet')).toBe(true);
+    expect(run.bunny.stats.modifiers().some((m) => m.source === 'upgrade:wide_choice')).toBe(true);
+    expect(run.bunny.stats.get('perkChoices')).toBe(4);
     expect(run.perkStacks('aerodynamic')).toBe(1);
     expect(run.difficulty).toBe(getDifficulty('hardcore'));
-    expect(run.bunny.maxHealth).toBe(base.bunny.maxHealth - 1);
+    expect(run.bunny.stats.get('damageReduction')).toBeCloseTo(base.bunny.stats.get('damageReduction'));
+    expect(run.bunny.stats.get('hitShare')).toBeCloseTo(DIFFICULTIES.hardcore.hitShare);
     expect(run.area).toBe('neighborhood');
 
     const spawned: string[] = [];
     run.events.on('hazardSpawned', (e) => spawned.push(e.defId));
-    run.bunny.health = 999;
+    run.bunny.coreRealRadius = 0;
     step(run, 40);
     expect(spawned.length).toBeGreaterThan(0);
     expect(spawned).not.toContain('roomba');
@@ -223,7 +228,8 @@ describe('Run assembly', () => {
     expect(spawns).toBe(0);
     expect(getHazardDirector(run)).toBeUndefined();
     expect(run.getSystem('hazardFx')).toBeUndefined();
-    // Combat hooks are core rules: a manually spawned Hazard can still be Spiky-Dash stunned.
+    // Combat hooks and Trinket rules are core rules: a manually spawned Hazard can still be stunned by Cactus Spine.
     expect(run.getSystem(COMBAT_SYSTEM_ID)).toBeDefined();
+    expect(run.getSystem(TRINKET_SYSTEM_ID)).toBeDefined();
   });
 });

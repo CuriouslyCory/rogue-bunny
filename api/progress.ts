@@ -1,7 +1,7 @@
 /**
- * Cloud save for signed-in players (Vercel Node function): Fluff, Upgrade levels, each Character's
- * Keepsake Hoard and bosses beaten (`characters`), each Character's remembered Loadout
- * (`loadouts`), and lifetime stats.
+ * Cloud save for signed-in players (Vercel Node function): Fluff, Upgrade levels, unlocks, each Character's
+ * Keepsake Hoard and bosses beaten (`characters`), the shared Keepsake Hoard (`sharedHoard`) and the
+ * recipe book (`recipes`), each Character's remembered Loadout (`loadouts`), and lifetime stats.
  *
  *   GET /api/progress        -> 200 { progress: Progress | null, updatedAt: string | null }
  *   PUT /api/progress  body: Progress
@@ -14,7 +14,8 @@
  * upsert applies it atomically, so two devices can't overwrite each other's newer progress.
  * A body without `characters` (a bundle from before Keepsakes) keeps the stored Hoards; one without
  * `loadouts` (a bundle from before Loadouts synced) keeps the stored Loadouts. A row stored before
- * then has none (`loadouts` is left out of the response). Hoard keys from
+ * then has none (`loadouts` is left out of the response). A body without `sharedHoard` or `recipes`
+ * (a bundle from before Fusing) keeps the stored ones. Hoard keys from
  * before rarities ("arc:6") are converted to rarity ids ("arc:epic") by `validateProgress`, in stored
  * rows on read and in uploads on write.
  * `universes` never goes down: the stored count becomes the larger of the two even when the upload
@@ -23,21 +24,21 @@
  * without it (a bundle from before the ledger) keeps the stored one, and a row without one leaves
  * it out of the response.
  */
-import { validateProgress, type Progress } from '../src/shared/progress.js';
+import { MAX_PROGRESS_BYTES, validateProgress, type Progress } from '../src/shared/progress.js';
 import { sessionUser } from '../server/auth.js';
 import { ensureSchema, query } from '../server/db.js';
 import { errorResponse, HttpError, json, readJson } from '../server/http.js';
 
-/** Up to 3 Characters × 50 Hoard cells fit in about 4 KB; the rest is headroom. */
-const MAX_BODY_BYTES = 16_384;
-
-const COLUMNS = 'fluff, upgrades, stats, characters, loadouts, universes, credited_runs, updated_at';
+const COLUMNS = 'fluff, upgrades, unlocks, stats, characters, shared_hoard, recipes, loadouts, universes, credited_runs, updated_at';
 
 interface Row {
   fluff: number;
   upgrades: unknown;
+  unlocks: unknown;
   stats: unknown;
   characters: unknown;
+  shared_hoard: unknown;
+  recipes: unknown;
   loadouts: unknown;
   universes: number | null;
   credited_runs: unknown;
@@ -49,8 +50,11 @@ function toProgress(row: Row): { progress: Progress | null; updatedAt: string } 
   const v = validateProgress({
     fluff: row.fluff,
     upgrades: row.upgrades,
+    unlocks: row.unlocks ?? [],
     stats: row.stats,
     characters: row.characters ?? {},
+    sharedHoard: row.shared_hoard ?? {},
+    recipes: row.recipes ?? [],
     loadouts: row.loadouts ?? undefined,
     universes: row.universes ?? 0,
     creditedRuns: row.credited_runs ?? undefined,
@@ -74,7 +78,7 @@ async function get(request: Request): Promise<Response> {
 async function put(request: Request): Promise<Response> {
   await ensureSchema();
   const userId = await requireUser(request);
-  const body = await readJson(request, MAX_BODY_BYTES);
+  const body = await readJson(request, MAX_PROGRESS_BYTES);
   const v = validateProgress(body);
   if (!v.ok) throw new HttpError(400, 'invalid', v.message, { field: v.field });
   const p = v.value;
@@ -84,19 +88,24 @@ async function put(request: Request): Promise<Response> {
   const keepLoadouts = p.loadouts === undefined;
   // ...nor (before the credit ledger, docs/adr/0003) about credited Runs: keep the stored set.
   const keepCredited = p.creditedRuns === undefined;
+  // ...nor (before Fusing) about shared Keepsakes and the recipe book: keep the stored ones.
+  const keepShared = p.sharedHoard === undefined;
+  const keepRecipes = p.recipes === undefined;
 
   // Accept when the upload has at least as much lifetime progress as the stored copy.
   const total = `(player_progress.stats->>'totalFluffEarned')::bigint`;
   const runs = `(player_progress.stats->>'runs')::bigint`;
   const [stored] = await query<Row>(
-    `INSERT INTO player_progress AS player_progress (user_id, fluff, upgrades, stats, characters, loadouts, universes, credited_runs, updated_at)
-       VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::jsonb, $8::jsonb, $7, $10::jsonb, now())
+    `INSERT INTO player_progress AS player_progress (user_id, fluff, upgrades, unlocks, stats, characters, shared_hoard, recipes, loadouts, universes, credited_runs, updated_at)
+       VALUES ($1, $2, $3::jsonb, $12::jsonb, $4::jsonb, $5::jsonb, COALESCE($13::jsonb, '{}'), COALESCE($15::jsonb, '[]'), $8::jsonb, $7, $10::jsonb, now())
      ON CONFLICT (user_id) DO UPDATE
-       SET fluff = EXCLUDED.fluff, upgrades = EXCLUDED.upgrades,
+       SET fluff = EXCLUDED.fluff, upgrades = EXCLUDED.upgrades, unlocks = EXCLUDED.unlocks,
            stats = CASE WHEN $6::boolean
              THEN EXCLUDED.stats || jsonb_build_object('keepsakesEarned', COALESCE(player_progress.stats->'keepsakesEarned', '0'::jsonb))
              ELSE EXCLUDED.stats END,
            characters = CASE WHEN $6::boolean THEN player_progress.characters ELSE EXCLUDED.characters END,
+           shared_hoard = CASE WHEN $14::boolean THEN player_progress.shared_hoard ELSE EXCLUDED.shared_hoard END,
+           recipes = CASE WHEN $16::boolean THEN player_progress.recipes ELSE EXCLUDED.recipes END,
            loadouts = CASE WHEN $9::boolean THEN player_progress.loadouts ELSE EXCLUDED.loadouts END,
            universes = GREATEST(player_progress.universes, EXCLUDED.universes),
            credited_runs = CASE WHEN $11::boolean THEN player_progress.credited_runs ELSE EXCLUDED.credited_runs END,
@@ -116,6 +125,11 @@ async function put(request: Request): Promise<Response> {
       keepLoadouts,
       keepCredited ? null : JSON.stringify(p.creditedRuns),
       keepCredited,
+      JSON.stringify(p.unlocks),
+      keepShared ? null : JSON.stringify(p.sharedHoard),
+      keepShared,
+      keepRecipes ? null : JSON.stringify(p.recipes),
+      keepRecipes,
     ],
   );
   if (stored) return json(200, { accepted: true, ...toProgress(stored) });

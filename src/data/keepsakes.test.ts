@@ -8,6 +8,7 @@ import {
   dropTableFor,
   effectValue,
   feltCeiling,
+  getKeepsakeType,
   getRarity,
   MAX_RARITY,
   peakRarityForBoss,
@@ -48,7 +49,7 @@ function pairs(characterId: string): KeepsakeRef[][] {
   return out;
 }
 
-const CAPPED: StatKey[] = ['speed', 'maxHealth', 'dashCooldown', 'magnetRadius', 'knockbackResistance', 'suctionMultiplier'];
+const CAPPED: StatKey[] = ['speed', 'damageReduction', 'dashCooldown', 'magnetRadius', 'knockbackResistance', 'suctionMultiplier'];
 const EPS = 1e-9;
 
 describe('rarity curve', () => {
@@ -179,7 +180,19 @@ describe('stat caps and envelope', () => {
     expect(envelope('tumble', two('unmoved')).knockbackResistance).toBeCloseTo(0.9);
     expect(envelope('tumble', two('unmoved')).suctionMultiplier).toBeCloseTo(0.6);
     expect(envelope('zap', two('grounding')).suctionMultiplier).toBeCloseTo(1.2);
-    expect(envelope('zap', two('static_cling')).magnetRadius).toBeCloseTo(2.05);
+    // Zap's base 0.45 + 2 × 0.6.
+    expect(envelope('zap', two('static_cling')).magnetRadius).toBeCloseTo(1.65);
+  });
+
+  it('keeps Zap within its magnet cap with Magnetism (the old Shop Upgrade, now a shared Keepsake) in the Loadout', () => {
+    const magnetism = effectValue(getKeepsakeType('magnetism')!, 'magnet', MAX_RARITY);
+    const zap = getCharacter('zap');
+    // Static Cling and Magnetism, both mythic; and two mythic Magnetisms.
+    const base = zap.stats.magnetRadius!;
+    expect(base + effectValue(getKeepsakeType('static_cling')!, 'magnet', MAX_RARITY) + magnetism).toBeLessThanOrEqual(zap.caps.magnetRadius!.max!);
+    expect(base + 2 * magnetism).toBeLessThanOrEqual(zap.caps.magnetRadius!.max!);
+    // Zap still pulls further than Tumble can with any Loadout.
+    expect(getCharacter('tumble').caps.magnetRadius!.max!).toBeLessThan(base + magnetism);
   });
 
   it('keeps every cap at or beyond base + maxed Shop, so no bought Upgrade loses value', () => {
@@ -199,8 +212,9 @@ describe('stat caps and envelope', () => {
     const zap = getCharacter('zap');
     expect(tumble.caps.speed!.max!).toBeLessThan(zap.stats.speed!);
     expect(tumble.caps.dashCooldown!.min!).toBeGreaterThan(zap.stats.dashCooldown!);
-    expect(tumble.caps.magnetRadius!.max!).toBeLessThan(envelope('zap', []).magnetRadius);
-    expect(zap.caps.maxHealth!.max!).toBeLessThan(tumble.stats.maxHealth!);
+    expect(tumble.caps.magnetRadius!.max!).toBeLessThan(zap.caps.magnetRadius!.max!);
+    expect(tumble.stats.magnetRadius ?? 0).toBeLessThan(zap.stats.magnetRadius!);
+    expect(zap.caps.damageReduction!.max!).toBeLessThan(tumble.stats.damageReduction!);
     expect(zap.caps.suctionMultiplier!.min!).toBeGreaterThan(lint.stats.suctionMultiplier ?? BASE_BUNNY_STATS.suctionMultiplier);
   });
 });

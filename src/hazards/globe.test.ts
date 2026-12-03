@@ -9,6 +9,7 @@ import {
 } from '../data/hazards';
 import type { Debris } from '../entities/debris';
 import { Run } from '../game/run';
+import { installCombatHooks } from '../perks/combat';
 import { roomAt } from '../world/house';
 import { canonicalX } from '../world/wrap';
 import { absorbRadiusFor } from './common';
@@ -74,6 +75,7 @@ describe('globe Hazards', () => {
 
   it('a Space Station joins the nearest orbit lane and patrols east–west along it; a hit sheds mass without sticking', () => {
     const { run, events } = makeRun('station');
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     const p = moveToOpen(run);
     const b = run.bunny;
     const orbits = run.house.routes!.filter((r) => r.kind === 'orbit');
@@ -97,9 +99,11 @@ describe('globe Hazards', () => {
     b.teleport(h.x, h.z + 2);
     let shed = 0;
     events.on('bunnyShed', (e) => e.source === 'space_station' && shed++);
+    let hits = 0;
+    events.on('bunnyDamaged', (e) => !e.lethal && hits++);
     const r0 = b.radius;
     h.onContact!(run);
-    expect(b.health).toBe(b.maxHealth - 1);
+    expect(hits).toBe(1);
     expect(shed).toBe(1);
     expect(b.radius).toBeLessThan(r0);
     expect(b.rooted).toBe(0);
@@ -131,10 +135,11 @@ describe('globe Hazards', () => {
     const yaw0 = h.body.rotation.y;
     const head = h.model.getObjectByName('head')!;
     const aim0 = head.rotation.y;
+    const r0 = b.radius;
     let hit = false;
     for (let i = 0; i < 60 * 8 && !hit; i++) {
       run.hazards.update(1 / 60, run);
-      hit = b.health < b.maxHealth;
+      hit = b.radius < r0;
       expect(h.x).toBe(p.x);
     }
     expect(hit).toBe(true);
@@ -195,7 +200,7 @@ describe('globe Hazards across the east–west seam', () => {
       for (const id of [...GLOBE_HAZARDS, 'mini_sweeper', 'orbital_sweeper']) {
         const { run } = makeRun(`seam-${id}-${bx}`);
         const b = run.bunny;
-        b.health = 999;
+        b.coreRealRadius = 0;
         b.setRadius(id === 'orbital_sweeper' ? 3.2 : 0.8);
         // On the orbit lane for the Space Station, mid-map otherwise.
         const z = run.house.spawn.z;
@@ -204,7 +209,7 @@ describe('globe Hazards across the east–west seam', () => {
         expect(h.dead, id).toBeFalsy();
         for (let i = 0; i < 60 * 6 && !run.ended; i++) {
           run.update(1 / 60);
-          b.health = 999;
+          b.coreRealRadius = 0;
           b.teleport(bx, z);
         }
         expect(Number.isFinite(h.x) && Number.isFinite(h.z), id).toBe(true);
@@ -254,7 +259,7 @@ describe('the Orbital Sweeper', () => {
     const { run, events } = makeRun(seed);
     const p = moveToOpen(run);
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(3.2);
     if (!opts.keepMoons) clearMoons(run);
     const boss = run.hazards.spawn('orbital_sweeper', p.x - d, p.z) as OrbitalSweeper;
@@ -296,7 +301,7 @@ describe('the Orbital Sweeper', () => {
   function chargeAt(seed: string, opts: { bunny: (run: Run) => { x: number; z: number }; bossOffset: { x: number; z: number }; moon?: { dx: number; dz: number; size: number } }) {
     const { run, events } = makeRun(seed);
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(3.2);
     clearMoons(run);
     const spot = opts.bunny(run);
@@ -410,20 +415,21 @@ describe('the Orbital Sweeper', () => {
 
   it('its lasers lock a red lane on the Bunny, then the bolts hit and shed mass', () => {
     const { run, events, boss, b } = hunting('laser', 14);
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     noMoonKeeping(boss);
     (boss as unknown as { timer: number }).timer = 999;
     let shed = 0;
     events.on('bunnyShed', (e) => e.source === 'orbital_sweeper' && shed++);
     let telegraphs = 0;
     events.on('hazardTelegraph', (e) => e.defId === 'orbital_sweeper' && e.attack === 'ash' && telegraphs++);
-    const hp = b.health;
-    for (let i = 0; i < 60 * 10 && b.health === hp; i++) {
+    const hp = b.radius;
+    for (let i = 0; i < 60 * 10 && b.radius === hp; i++) {
       run.hazards.update(1 / 60, run);
       b.teleport(boss.x + 14, boss.z);
       b.invulnerable = 0;
     }
     expect(telegraphs).toBeGreaterThan(0);
-    expect(b.health).toBeLessThan(hp);
+    expect(b.radius).toBeLessThan(hp);
     expect(shed).toBeGreaterThan(0);
   });
 

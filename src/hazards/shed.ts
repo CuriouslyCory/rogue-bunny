@@ -1,16 +1,17 @@
 /**
- * Mass shedding: a Hazard knocks volume off the Bunny, and that volume lands back on the
- * floor as absorbable Debris that can be re-absorbed (roughly all of it, if you collect
- * every piece). Also used to scatter boss parts when a boss takes a hit.
+ * Mass shedding: a Hazard knocks volume off the Bunny, and that volume lands back on the floor as
+ * Tufts (`Tufts`) that give it all back if the Bunny collects every one in time. The Debris
+ * helpers here also scatter a Broken Hazard's scrap, boss parts and Tumble's Shedding.
  */
 import type { Rng } from '../core/rng';
 import type { DebrisType } from '../data/debris';
 import type { Debris } from '../entities/debris';
+import { TUFTS } from '../data/massHealth';
 import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
+import { SYSTEM_ORDER, type System } from '../game/system';
 import type { AreaId } from '../world/types';
 import { isFloorFree } from '../systems/spawner';
-import { growthFactorAt } from '../systems/absorb';
 
 export const SHED_PIECES = 10;
 
@@ -69,8 +70,19 @@ export function scatterDebris(run: Run, rng: Rng, x: number, z: number, count: n
   return scatterDebrisPieces(run, rng, x, z, count, size, inner, outer, type).length;
 }
 
-/** scatterDebris, returning the Debris that landed (Recharge Snack tags Discharge scrap). */
-export function scatterDebrisPieces(run: Run, rng: Rng, x: number, z: number, count: number, size: number, inner: number, outer: number, type = pickShedType(run.debris.types, size, run.tier, run.area)): Debris[] {
+/** scatterDebris, returning the Debris that landed (Recharge Snack tags Discharge scrap); `anySize`: absorbable at any size (a Broken Hazard's scrap). */
+export function scatterDebrisPieces(
+  run: Run,
+  rng: Rng,
+  x: number,
+  z: number,
+  count: number,
+  size: number,
+  inner: number,
+  outer: number,
+  type = pickShedType(run.debris.types, size, run.tier, run.area),
+  anySize = false,
+): Debris[] {
   const placed: Debris[] = [];
   if (!type || count <= 0 || size <= 0) return placed;
   const index = run.debris.types.indexOf(type);
@@ -81,24 +93,118 @@ export function scatterDebrisPieces(run: Run, rng: Rng, x: number, z: number, co
     const pz = z + Math.sin(a) * d;
     const s = size * rng.range(0.85, 1.1);
     if (!isFloorFree(run.house, px, pz, s)) continue;
-    const piece = run.debris.spawn(index, px, pz, rng, { size: s });
+    const piece = run.debris.spawn(index, px, pz, rng, { size: s, anySize });
     if (piece) placed.push(piece);
   }
   return placed;
 }
 
-/** Sheds `fraction` of the Bunny's volume onto the floor around it and emits bunnyShed. */
+/**
+ * Drops `volume` (r³, world units) of the Bunny's own mass as `count` pieces in a ring [inner,
+ * outer] round (x, z) that give back exactly that volume when absorbed, at any size, and never
+ * expire (Lint's Decoy remains). They use the Tuft mechanism (`Debris.tuft`, no growth factor or
+ * multiplier) but the Tufts System does not time them out. `type` defaults to the shed type closest
+ * in size. One piece at (x, z) if none found free floor. Returns the pieces placed.
+ */
+export function dropVolume(run: Run, rng: Rng, volume: number, x: number, z: number, count: number, inner: number, outer: number, type?: DebrisType): Debris[] {
+  const placed: Debris[] = [];
+  if (volume <= 0 || count <= 0) return placed;
+  const size = Math.cbrt(volume / count);
+  const t = type ?? pickShedType(run.debris.types, size, run.tier, run.area);
+  if (!t) return placed;
+  const index = run.debris.types.indexOf(t);
+  for (let tries = 0; placed.length < count && tries < count * 8; tries++) {
+    const a = rng.range(0, Math.PI * 2);
+    const d = rng.range(inner, outer);
+    const px = x + Math.cos(a) * d;
+    const pz = z + Math.sin(a) * d;
+    if (!isFloorFree(run.house, px, pz, size)) continue;
+    const piece = run.debris.spawn(index, px, pz, rng, { size, tuft: { volume: 0, expires: Infinity } });
+    if (piece) placed.push(piece);
+  }
+  if (placed.length === 0) {
+    const piece = run.debris.spawn(index, x, z, rng, { size: Math.cbrt(volume), tuft: { volume: 0, expires: Infinity } });
+    if (piece) placed.push(piece);
+  }
+  for (const p of placed) p.tuft!.volume = volume / placed.length;
+  return placed;
+}
+
+export const TUFTS_SYSTEM_ID = 'tufts';
+
+/**
+ * Tufts (docs/design.md, "Mass is health"): the mass a hit sheds lands round the Bunny as Tufts,
+ * Debris the Bunny can absorb at any size (`anySize`, so during the i-frames after the hit too) for
+ * TUFTS.seconds. Absorbing one gives back exactly its share of the shed volume (`Run.absorbDebris`
+ * adds `tuft.volume`, with no growth factor or growth multiplier), so collecting every Tuft puts the
+ * Bunny back where it was. This System removes them when their time is up.
+ */
+export class Tufts implements System {
+  readonly id = TUFTS_SYSTEM_ID;
+  readonly order = SYSTEM_ORDER.tufts;
+  /** Tufts on the floor (pruned as they are absorbed, expire, or a Room or Area change clears the Debris). */
+  readonly live: Debris[] = [];
+
+  /**
+   * Scatters `volume` (r³, world units) the Bunny has already lost as Tufts round (x, z), in a ring
+   * of TUFTS.ringInner–ringOuter Bunny radii, and emits bunnyShed. The volume is split evenly over
+   * the pieces that found free floor (one piece at (x, z) if none did). Returns how many landed.
+   */
+  scatter(run: Run, rng: Rng, volume: number, x: number, z: number, source: string): number {
+    const b = run.bunny;
+    if (volume <= 0 || b.radius <= 0) return 0;
+    const count = TUFTS.pieces;
+    const size = Math.cbrt(volume / count);
+    const type = pickShedType(run.debris.types, size, run.tier, run.area);
+    if (!type) return 0;
+    const expires = run.time + TUFTS.seconds;
+    const index = run.debris.types.indexOf(type);
+    const placed: Debris[] = [];
+    for (let tries = 0; placed.length < count && tries < count * 8; tries++) {
+      const a = rng.range(0, Math.PI * 2);
+      const d = rng.range(b.radius * TUFTS.ringInner, b.radius * TUFTS.ringOuter);
+      const px = x + Math.cos(a) * d;
+      const pz = z + Math.sin(a) * d;
+      if (!isFloorFree(run.house, px, pz, size)) continue;
+      // A Tuft spawns even in a full field (`DebrisField.spawn`), so the shed mass is never lost.
+      const piece = run.debris.spawn(index, px, pz, rng, { size, tuft: { volume: 0, expires } });
+      if (piece) placed.push(piece);
+    }
+    if (placed.length === 0) {
+      const piece = run.debris.spawn(index, x, z, rng, { size: Math.cbrt(volume), tuft: { volume: 0, expires } });
+      if (piece) placed.push(piece);
+    }
+    for (const p of placed) {
+      p.tuft!.volume = volume / placed.length;
+      this.live.push(p);
+    }
+    run.events.emit('bunnyShed', { volume, pieces: placed.length, source, radius: b.radius });
+    return placed.length;
+  }
+
+  update(_dt: number, run: Run): void {
+    const live = this.live;
+    let n = 0;
+    for (const d of live) {
+      if (!d.alive) continue;
+      if (run.time >= d.tuft!.expires) run.debris.remove(d);
+      else live[n++] = d;
+    }
+    live.length = n;
+  }
+}
+
+/**
+ * Sheds `fraction` of the Bunny's volume as Tufts round it (`run.tufts.scatter`) without a hit (no
+ * i-frames, filters or Core: the Mop's burning trail). `volume` is what it actually lost.
+ */
 export function shedMass(run: Run, rng: Rng, fraction: number, source: string): ShedPlan {
   const b = run.bunny;
-  const ratio = b.stats.get('absorbRatio');
-  const approx = planShed(b.radius, fraction, ratio);
-  if (approx.volume <= 0) return approx;
-  const type = pickShedType(run.debris.types, approx.pieceSize, run.tier, run.area);
-  const plan = planShed(b.radius, fraction, ratio, growthFactorAt(b.realRadius), type?.mass ?? 1);
-  const x = b.x;
-  const z = b.z;
+  const plan = planShed(b.radius, fraction, b.stats.get('absorbRatio'));
+  if (plan.volume <= 0) return plan;
+  const before = b.radius ** 3;
   b.addVolume(-plan.volume);
-  const pieces = scatterDebris(run, rng, x, z, plan.pieces, plan.pieceSize, b.radius * 2.5, b.radius * 6, type);
-  run.events.emit('bunnyShed', { volume: plan.volume, pieces, source, radius: b.radius });
-  return plan;
+  const volume = before - b.radius ** 3;
+  const pieces = run.tufts.scatter(run, rng, volume, b.x, b.z, source);
+  return { volume, newRadius: b.radius, pieces, pieceSize: pieces > 0 ? Math.cbrt(volume / pieces) : 0 };
 }

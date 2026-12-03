@@ -9,14 +9,18 @@
  * When full, the nearest Hazard whose edge is within `range` Bunny radii of the Bunny's surface
  * is the target (spark marker). Intangible Hazards (the Expansion), absorbable Hazards, Grounded
  * bosses and bosses inside the 6 s Ability-stun limit are skipped. Tapping shorts it out and
- * empties the meter:
- *   - non-boss (minis included): destroyed, bursting into scrapPieces absorbable scrap of
- *     scrapSize × r (scatterDebris), none of its own mass; plus up to extraTargets more non-boss
- *     Hazards within arcRange r of the first (Arc);
- *   - boss: stunned for bossStun (no hit: Zap still has to touch it), then Grounded for
- *     groundedFor seconds.
- * The scrap of one Discharge (Arc targets included) is reported to hooks.dischargeScrap
- * (Recharge Snack). spend() empties the meter without firing (Emergency Discharge).
+ * empties the meter. Discharge deals damage in Dash units (docs/design.md, "Abilities"):
+ *   - every target takes `dashes` (2) Dashes' worth of damage from Zap's mass
+ *     (HazardManager.damageHazard: nothing while a Dash would be too small) and is stunned: non-boss
+ *     Hazards (minis included) for `stun` s, plus up to extraTargets more non-boss Hazards within
+ *     arcRange r of the first (Arc);
+ *   - a boss is stunned for bossStun (its whole body a weak point, so Zap can Dash it), then
+ *     Grounded for groundedFor seconds;
+ *   - a Hazard whose health runs out is Broken and drops its usual scrap; a Hazard without health
+ *     (the Areas past the House) is destroyed as before, bursting into scrapPieces absorbable
+ *     pieces of scrapSize × r.
+ * The scrap of the Hazards one Discharge broke (Arc targets included) is reported to
+ * hooks.dischargeScrap (Recharge Snack). spend() empties the meter without firing (Emergency Discharge).
  */
 import type { InputState } from '../core/input';
 import type { Debris } from '../entities/debris';
@@ -122,7 +126,10 @@ export class DischargeAbility implements AbilityController {
 
   /** Can this Hazard be shorted out right now? */
   canTarget(h: Hazard): boolean {
-    if (h.dead || h.intangible || bunnyCanAbsorb(this.system.run, h.size)) return false;
+    // A Hazard the Bunny could absorb is left alone, but one with health can't be absorbed (only
+    // Broken, unless its health says `absorbable`), so an outgrown Roomba stays a target.
+    const absorbable = (!h.health || h.health.opts.absorbable) && bunnyCanAbsorb(this.system.run, h.size);
+    if (h.dead || h.intangible || absorbable) return false;
     if (isBoss(h)) return !isGrounded(h) && this.system.run.hazards.status.canStun(h, 'discharge');
     return true;
   }
@@ -185,14 +192,33 @@ export class DischargeAbility implements AbilityController {
     const bolt = new BoltView(this.system.rng, fromX, fromZ, b.radius, h.x, h.z, Math.min(hr, b.radius * 2), Math.max(0.8, b.radius * 0.14));
     run.entityRoot.add(bolt.root);
     this.bolts.push(bolt);
-    if (isBoss(h)) {
-      run.hazards.status.stun(h, p.bossStun, 'discharge');
-      run.hazards.status.ground(h, p.groundedFor);
+    let damage = 0;
+    let broken = false;
+    if (!h.health) {
+      // No health (the Areas past the House): shorted out for good, as before.
+      if (isBoss(h)) {
+        run.hazards.status.stun(h, p.bossStun, 'discharge');
+        run.hazards.status.ground(h, p.groundedFor);
+      } else {
+        h.dead = true;
+        broken = true;
+        scrap.push(...scatterDebrisPieces(run, this.system.rng, h.x, h.z, p.scrapPieces, p.scrapSize * b.radius, hr * 0.3, hr + b.radius * 1.5));
+      }
     } else {
-      h.dead = true;
-      scrap.push(...scatterDebrisPieces(run, this.system.rng, h.x, h.z, p.scrapPieces, p.scrapSize * b.radius, hr * 0.3, hr + b.radius * 1.5));
+      // Stunned first, so a boss is stunned by the shock even if the damage breaks it.
+      if (isBoss(h)) {
+        run.hazards.status.stun(h, p.bossStun, 'discharge');
+        run.hazards.status.ground(h, p.groundedFor);
+      } else run.hazards.status.stun(h, p.stun, 'discharge');
+      const dashes = isBoss(h) ? p.bossDashes : p.dashes;
+      if (dashes > 0) {
+        const hit = run.hazards.damageHazard(h, dashes, 'discharge');
+        damage = hit.damage;
+        broken = hit.broken;
+        scrap.push(...hit.scrap);
+      }
     }
-    run.events.emit('hazardShorted', { hazardId: h.id, defId: h.def.id, boss: !!h.def.boss, x: h.x, z: h.z, fromX, fromZ });
+    run.events.emit('hazardShorted', { hazardId: h.id, defId: h.def.id, boss: !!h.def.boss, x: h.x, z: h.z, fromX, fromZ, damage, broken });
   }
 
   hud() {

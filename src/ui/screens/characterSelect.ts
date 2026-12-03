@@ -20,7 +20,7 @@ import { getRarity, keepsakeLabel, LOADOUT_SLOTS, type KeepsakeRef } from '../..
 import { DIFFICULTIES, DIFFICULTY_IDS, difficultyModifiers, getDifficulty, type DifficultyDef, type DifficultyId } from '../../data/difficulty';
 import { BASE_BUNNY_STATS, computeStats, type BunnyStatValues, type StatKey } from '../../entities/stats';
 import type { Game } from '../../game/game';
-import { hoardEntries } from '../../meta/hoard';
+import { hoardEntries, sharedHoardEntries } from '../../meta/hoard';
 import { getMeta } from '../../meta/meta';
 import { COMPACT_QUERY, isCompact, scrollArea, segmented } from '../components';
 import { createKeepsakePicker } from '../keepsakePicker';
@@ -43,7 +43,7 @@ const SHEET_TABS: SheetTab[] = ['about', 'stats', 'ability'];
 
 const BARS: Bar[] = [
   { label: 'Speed', value: (s) => s.speed, norm: (v) => v / 1.6, fmt: (v) => `×${v.toFixed(2)}`, cap: 'speed' },
-  { label: 'Hearts', value: (s) => Math.round(s.maxHealth), norm: (v) => v / 7, fmt: (v) => String(v), cap: 'maxHealth' },
+  { label: 'Hit resistance', value: (s) => s.damageReduction, norm: (v) => (v + 0.5) / 1.1, fmt: (v) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.round(Math.abs(v) * 100)}%`, cap: 'damageReduction' },
   { label: 'Size', value: (s) => s.startRadius, norm: (v) => v / 1.6, fmt: (v) => `${v.toFixed(2)} cm` },
   { label: 'Dash', value: (s) => s.dashCooldown, norm: (v) => (5 - v) / 4, fmt: (v) => `${v.toFixed(1)} s`, cap: 'dashCooldown' },
   { label: 'Magnet', value: (s) => s.magnetRadius, norm: (v) => v / 1.2, fmt: (v) => (v > 0 ? `${v.toFixed(2)} r` : '—'), cap: 'magnetRadius' },
@@ -136,7 +136,7 @@ export function registerCharacterSelectScreen(): void {
 
       const focusSlot = (slot: number) => loadoutEl.querySelectorAll<HTMLElement>('.ks-slot')[Math.min(slot, LOADOUT_SLOTS - 1)]?.focus({ preventScroll: true });
 
-      /** Picker for one slot, over the whole screen: a Keepsake from the Character's Hoard, or none (a later slot then moves up). */
+      /** Picker for one slot, over the whole screen: a Keepsake from the Character's Hoard or the shared Keepsakes, or none (a later slot then moves up). */
       const openPicker = (slot: number) => {
         const c = CHARACTERS[index]!;
         const current: Array<KeepsakeRef | null> = [...meta.lastLoadout(c.id)];
@@ -149,7 +149,7 @@ export function registerCharacterSelectScreen(): void {
           art: furBall(c),
           slots: current,
           slot,
-          entries: hoardEntries(c.id, hoard),
+          entries: [...hoardEntries(c.id, hoard), ...sharedHoardEntries(meta.sharedHoard)],
           feltCeiling: meta.feltCeiling(c.id),
           bossesBeaten: hoard.bossesBeaten,
           onPick: (ref) => {
@@ -260,7 +260,7 @@ export function registerCharacterSelectScreen(): void {
         ];
       };
 
-      /** Hearts depend on the Difficulty: re-render the stats in place (keeps focus on the cards). */
+      /** Toughness depends on the Difficulty: re-render the stats in place (keeps focus on the cards). */
       const refreshDetails = () => {
         cardsEl.querySelectorAll('.char-card-details').forEach((el, i) => el.replaceChildren(...details(CHARACTERS[i]!)));
         fillSheet(CHARACTERS[index]!);

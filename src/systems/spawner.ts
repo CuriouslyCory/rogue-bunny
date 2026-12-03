@@ -14,16 +14,20 @@ import type { Debris, DebrisField } from '../entities/debris';
 import { BASE_BUNNY_STATS } from '../entities/stats';
 import type { Run } from '../game/run';
 import { SYSTEM_ORDER, type System } from '../game/system';
-import { AREAS, areaDebrisTier, type AreaTuning } from '../data/areas';
+import { AREAS, type AreaTuning } from '../data/areas';
 import { areaQuietFor } from '../data/hazards';
 import { roomAt } from '../world/house';
 import type { HouseLayout, RoomType } from '../world/types';
 import { canonicalX } from '../world/wrap';
 import { floorPointVisible, spawnView, viewRadiusFor } from './camera';
 import { passesUnder } from './collision';
+import { debrisAbsorbRatio, growRadius, growthFactorAt } from './absorb';
 
-/** True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid furniture. */
-export function isFloorFree(house: HouseLayout, x: number, z: number, size: number): RoomType | null {
+/**
+ * True if a Debris disc of radius `size` can sit at (x, z): inside a room, clear of walls and solid
+ * furniture. Furniture taller underneath than 2 × `under` (default `size`) does not count.
+ */
+export function isFloorFree(house: HouseLayout, x: number, z: number, size: number, under = size): RoomType | null {
   x = canonicalX(house, x);
   const room = roomAt(house, x, z);
   if (!room) return null;
@@ -31,11 +35,110 @@ export function isFloorFree(house: HouseLayout, x: number, z: number, size: numb
     const r = o.rect;
     if (x > r.minX - size && x < r.maxX + size && z > r.minZ - size && z < r.maxZ + size) {
       // Small Debris may sit under furniture with enough clearance (dust under the couch).
-      if (o.kind === 'furniture' && o.clearance > size * 2) continue;
+      if (o.kind === 'furniture' && o.clearance > under * 2) continue;
       return null;
     }
   }
   return room.type;
+}
+
+/** Grid cells `mainFloor` checks at most (a Room or the House at Boss Room sizes is a few thousand). */
+const MAIN_FLOOR_CELLS = 40_000;
+
+/** `mainFloor`'s test when a circle of that size fits nowhere: no spot reaches a main floor. */
+export const NO_MAIN_FLOOR = (_x: number, _z: number, _reach: number): boolean => false;
+
+/**
+ * The largest connected stretch of floor a circle of radius `size` fits on (`isFloorFree` on a grid
+ * of size / 2 cells, 4-connected), as a test: is a cell of it within `reach` of (x, z)? Null when
+ * the grid would be too fine (no answer); `NO_MAIN_FLOOR` when the circle fits nowhere. On a map
+ * that wraps east–west, x is taken in the canonical strip. Furniture taller underneath than
+ * 2 × `under` (default `size`) is floor.
+ * Used for where a Bunny enters a Room (`entrySpot`), where the boss arrives
+ * (`HazardDirector.spawnBoss`), the squeeze rule for pockets (src/systems/pocket.ts) and by
+ * `pnpm sim`'s bot (Debris in pockets it could grow too big to leave).
+ */
+export function mainFloor(layout: HouseLayout, size: number, under = size): ((x: number, z: number, reach: number) => boolean) | null {
+  const grid = floorGrid(layout, size, under);
+  if (!grid) return null;
+  if (grid.best < 0) return NO_MAIN_FLOOR;
+  return (x, z, reach) => {
+    let hit = false;
+    grid.cellsNear(x, z, reach, (k) => {
+      if (grid.comp[k] === grid.best) hit = true;
+    });
+    return hit;
+  };
+}
+
+/** `mainFloor`'s grid: cell `k = j * cols + i` lies in component `comp[k]` (-1: not floor); `best` is the largest. */
+export interface FloorGrid {
+  /** The grid's corner (the layout's bounds) and cell size: cell (i, j) is centred on minX + (i + 0.5) × cell, minZ + (j + 0.5) × cell. */
+  readonly minX: number;
+  readonly minZ: number;
+  readonly cell: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly comp: Int32Array;
+  /** The main floor's component (-1: none) and its cell count. */
+  readonly best: number;
+  readonly bestSize: number;
+  /** Calls `fn` with every cell within `reach` of (x, z) (a box; x taken in the canonical strip). */
+  cellsNear(x: number, z: number, reach: number, fn: (k: number) => void): void;
+}
+
+/** The grid behind `mainFloor` (null when it would be too fine). */
+export function floorGrid(layout: HouseLayout, size: number, under = size): FloorGrid | null {
+  const b = layout.bounds;
+  const cell = Math.max(size * 0.5, 2);
+  const cols = Math.ceil((b.maxX - b.minX) / cell);
+  const rows = Math.ceil((b.maxZ - b.minZ) / cell);
+  if (cols * rows > MAIN_FLOOR_CELLS) return null;
+  const free = new Uint8Array(cols * rows);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) free[j * cols + i] = isFloorFree(layout, b.minX + (i + 0.5) * cell, b.minZ + (j + 0.5) * cell, size, under) ? 1 : 0;
+  const comp = new Int32Array(cols * rows).fill(-1);
+  let best = -1;
+  let bestSize = 0;
+  const queue: number[] = [];
+  for (let s = 0; s < free.length; s++) {
+    if (!free[s] || comp[s]! >= 0) continue;
+    comp[s] = s;
+    queue.push(s);
+    let n = 0;
+    while (queue.length) {
+      const c = queue.pop()!;
+      n++;
+      const i = c % cols;
+      const j = (c - i) / cols;
+      for (const [ni, nj] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as const) {
+        if (ni < 0 || nj < 0 || ni >= cols || nj >= rows) continue;
+        const k = nj * cols + ni;
+        if (free[k] && comp[k]! < 0) {
+          comp[k] = s;
+          queue.push(k);
+        }
+      }
+    }
+    if (n > bestSize) [best, bestSize] = [s, n];
+  }
+  return {
+    minX: b.minX,
+    minZ: b.minZ,
+    cell,
+    cols,
+    rows,
+    comp,
+    best,
+    bestSize,
+    cellsNear(x, z, reach, fn) {
+      x = canonicalX(layout, x);
+      const i0 = Math.max(0, Math.floor((x - reach - b.minX) / cell));
+      const i1 = Math.min(cols - 1, Math.floor((x + reach - b.minX) / cell));
+      const j0 = Math.max(0, Math.floor((z - reach - b.minZ) / cell));
+      const j1 = Math.min(rows - 1, Math.floor((z + reach - b.minZ) / cell));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) fn(j * cols + i);
+    },
+  };
 }
 
 /**
@@ -85,6 +188,35 @@ function keepIn(area: AreaTuning, zone: RoomType, rng: Rng): boolean {
   return d === undefined || rng.next() < d;
 }
 
+/**
+ * Largest real radius (cm) a Bunny entering at `from` (real cm) reaches from the Debris now in the
+ * Run, absorbing smallest first whatever its size, Tier and reach (`reachableBy`) allow, growing as `Run.absorbMass` does
+ * (the Bunny's absorb ratio and growth multiplier, the Area's growth). Debris topped up later and
+ * Hazard scrap are extra. A Floor Room is stocked to a target of this (`RoomDebris.reach`).
+ */
+export function roomReach(run: Run, from: number): number {
+  const b = run.bunny;
+  const unit = b.unit;
+  const ratio = debrisAbsorbRatio(b);
+  const mult = b.stats.get('growthMultiplier') * b.stats.get('debrisGrowth');
+  const areaGrowth = AREAS[run.area].growth;
+  const list: Debris[] = [];
+  run.debris.forEach((d) => {
+    if (!d.anySize) list.push(d);
+  });
+  list.sort((p, q) => p.size - q.size);
+  let r = from / unit;
+  for (const d of list) {
+    if (d.size > r * ratio) break;
+    const lock = d.type.lockedUntilTier;
+    if (lock !== undefined && tierForRadius(r * unit).index < lock) continue;
+    // Tucked under furniture the Bunny is now too big to roll under (it only gets bigger).
+    if (!reachableBy(run.house, d.x, d.z, d.size, r)) continue;
+    r = growRadius(r, d.size, d.type.mass, mult, growthFactorAt(r * unit) * areaGrowth);
+  }
+  return r * unit;
+}
+
 export class DebrisSpawner implements System {
   readonly id = 'spawner';
   readonly order = SYSTEM_ORDER.spawner;
@@ -128,14 +260,16 @@ export class DebrisSpawner implements System {
     });
 
     // Start cluster: dense small Debris around the spawn (under the couch in the house).
+    // A Floor Room swaps in its own Tier band and densities (`run.debrisProfile`).
     const r0 = run.bunny.radius;
     const area = AREAS[run.area];
-    const [tierLo, tierHi] = area.tiers;
-    const minStart = run.area === 'house' ? 0 : r0 * TUNING.spawner.meaningfulRatio;
+    const profile = run.debrisProfile;
+    const [tierLo, tierHi] = profile.tiers;
+    const minStart = run.area === 'house' && !run.floor?.roomIndex ? 0 : r0 * TUNING.spawner.meaningfulRatio;
     const startTypes = types.filter((t) => t.tiers[0] <= tierLo && t.size <= r0 * 1.6 && t.size >= minStart);
-    for (let n = 0, tries = 0; n < area.startCluster && tries < area.startCluster * 6; tries++) {
+    for (let n = 0, tries = 0; n < profile.startCluster && tries < profile.startCluster * 6; tries++) {
       const a = rng.range(0, Math.PI * 2);
-      const d = Math.sqrt(rng.next()) * area.startClusterRadius + r0 * 1.5;
+      const d = Math.sqrt(rng.next()) * profile.startClusterRadius + r0 * 1.5;
       const x = house.spawn.x + Math.cos(a) * d;
       const z = house.spawn.z + Math.sin(a) * d;
       const room = roomAt(house, x, z);
@@ -148,7 +282,7 @@ export class DebrisSpawner implements System {
 
     // Scatter: Tier band grows with distance from the spawn point.
     const maxDist = len2(house.bounds.maxX - house.bounds.minX, house.bounds.maxZ - house.bounds.minZ);
-    for (let n = 0, tries = 0; n < area.initialScatter && tries < area.initialScatter * 4; tries++) {
+    for (let n = 0, tries = 0; n < profile.initialScatter && tries < profile.initialScatter * 4; tries++) {
       const x = rng.range(house.bounds.minX, house.bounds.maxX);
       const z = rng.range(house.bounds.minZ, house.bounds.maxZ);
       const room = roomAt(house, x, z);
@@ -159,6 +293,38 @@ export class DebrisSpawner implements System {
       if (!t || !isFloorFree(house, x, z, t.size) || !clutterFree(debris, x, z, t.size)) continue;
       debris.spawn(this.typeIndex(run, t), x, z, rng);
       n++;
+    }
+  }
+
+  /**
+   * A Floor Room's Debris budget (`RoomDebris.reach`), after `populate` and once the Bunny's own
+   * spot is cleared: adds Debris until a Bunny entering at `reach.from` (or the Bunny's own size, or
+   * with `reach.fromCore` the Room's Core, if smaller) can grow to `reach.to` from the Room's Debris
+   * alone (`roomReach`), each time the largest Debris the climb has stalled under, at a free spot in
+   * the Room clear of the Bunny.
+   */
+  stockRoom(run: Run): void {
+    const reach = run.debrisProfile.reach;
+    if (!reach) return;
+    const { house, debris, bunny } = run;
+    const rng = this.rng;
+    const from = Math.min(reach.from, bunny.realRadius, reach.fromCore ? bunny.coreRealRadius : Infinity);
+    const ratio = bunny.stats.get('absorbRatio');
+    const j = TUNING.debris.sizeJitter;
+    for (let n = 0, tries = 0; n < 400 && tries < 4000; tries++) {
+      const r = roomReach(run, from);
+      if (r >= reach.to) return;
+      // Small enough for a Bunny of `r` even at the top of the size jitter, and not much smaller.
+      const cap = (r * ratio) / bunny.unit / (1 + j);
+      const x = rng.range(house.bounds.minX, house.bounds.maxX);
+      const z = rng.range(house.bounds.minZ, house.bounds.maxZ);
+      const room = roomAt(house, x, z);
+      if (!room) continue;
+      const tier = tierForRadius(r).index;
+      const t = rng.weighted(debris.types, (tt) => (tt.size <= cap && tt.size >= cap * 0.4 && !(tt.lockedUntilTier !== undefined && tier < tt.lockedUntilTier) ? roomWeight(tt, room.type) * tt.size ** 3 : 0));
+      if (!t || len2(x - bunny.x, z - bunny.z) < bunny.radius + t.size * 2) continue;
+      if (!isFloorFree(house, x, z, t.size) || !reachableBy(house, x, z, t.size, r / bunny.unit) || (tries < 2000 && !clutterFree(debris, x, z, t.size))) continue;
+      if (debris.spawn(this.typeIndex(run, t), x, z, rng)) n++;
     }
   }
 
@@ -188,7 +354,8 @@ export class DebrisSpawner implements System {
     const s = TUNING.spawner;
     const r = bunny.radius;
     const ratio = bunny.stats.get('absorbRatio');
-    const tier = areaDebrisTier(run.area, tierForRadius(bunny.realRadius).index);
+    const [lo, hi] = run.debrisProfile.tiers;
+    const tier = Math.min(hi, Math.max(lo, tierForRadius(bunny.realRadius).index));
     const viewR = viewRadiusFor(r, run.tier);
     const outer = viewR * s.spawnOuter;
     const inner = viewR * s.spawnInner;
@@ -235,7 +402,7 @@ export class DebrisSpawner implements System {
     const victims: Debris[] = [];
     debris.forEach((d) => {
       if (victims.length >= s.maxCullPerPass) return;
-      if (d.size < minSize && len2(d.x - bunny.x, d.z - bunny.z) > viewR) victims.push(d);
+      if (!d.tuft && d.size < minSize && len2(d.x - bunny.x, d.z - bunny.z) > viewR) victims.push(d); // Tufts expire on their own
     });
     for (const d of victims) debris.remove(d);
   }

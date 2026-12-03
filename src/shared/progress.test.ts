@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { UNLOCKS } from '../data/unlocks';
 import { UPGRADES } from '../data/upgrades';
 import { defaultSave } from '../meta/save';
 import { BOUNDS as LEADERBOARD_BOUNDS } from './leaderboard';
-import { compareProgress, isEmptyProgress, mergeUniverses, PROGRESS_BOUNDS, sameProgress, validateProgress, type Progress } from './progress';
+import { KEEPSAKE_RARITY_IDS, KEEPSAKE_STACK_MAX, KEEPSAKE_TAG_IDS, SHARED_KEEPSAKE_IDS, SHARED_KEEPSAKE_TYPES } from './keepsakes';
+import { compareProgress, isEmptyProgress, MAX_PROGRESS_BYTES, mergeUniverses, PROGRESS_BOUNDS, sameProgress, validateProgress, type Progress } from './progress';
+import { CREDITED_RUNS_MAX, MAX_RUN_KEY_LENGTH } from './runCredit';
 
 const p = (over: Partial<Progress> = {}, stats: Partial<Progress['stats']> = {}): Progress => ({
   fluff: 50,
-  upgrades: { fast_feet: 1 },
+  upgrades: { reroll: 1 },
+  unlocks: ['safety_pin'],
   characters: {},
   universes: 0,
   ...over,
@@ -15,16 +19,22 @@ const p = (over: Partial<Progress> = {}, stats: Partial<Progress['stats']> = {})
 
 describe('validateProgress', () => {
   it('accepts a normal save and drops zero levels', () => {
-    const v = validateProgress(p({ upgrades: { fast_feet: 2, magnetism: 0 } }));
-    expect(v).toEqual({ ok: true, value: p({ upgrades: { fast_feet: 2 } }) });
+    const v = validateProgress(p({ upgrades: { reroll: 1, wide_choice: 0 } }));
+    expect(v).toEqual({ ok: true, value: p({ upgrades: { reroll: 1 } }) });
+  });
+
+  it('accepts every real unlock id and drops repeats', () => {
+    const unlocks = UNLOCKS.map((u) => u.id);
+    expect(validateProgress(p({ unlocks })).ok).toBe(true);
+    expect(validateProgress(p({ unlocks: ['safety_pin', 'safety_pin'] }))).toEqual({ ok: true, value: p({ unlocks: ['safety_pin'] }) });
   });
 
   it('accepts every real Upgrade id at max level, and a fresh save', () => {
     const upgrades = Object.fromEntries(UPGRADES.map((u) => [u.id, u.maxLevel]));
     expect(validateProgress(p({ upgrades })).ok).toBe(true);
     const fresh = defaultSave();
-    expect(validateProgress({ fluff: fresh.fluff, upgrades: fresh.upgrades, stats: fresh.stats }).ok).toBe(true);
-    expect(validateProgress({ fluff: fresh.fluff, upgrades: fresh.upgrades, characters: fresh.characters, stats: fresh.stats }).ok).toBe(true);
+    expect(validateProgress({ fluff: fresh.fluff, upgrades: fresh.upgrades, unlocks: fresh.unlocks, stats: fresh.stats }).ok).toBe(true);
+    expect(validateProgress({ fluff: fresh.fluff, upgrades: fresh.upgrades, unlocks: fresh.unlocks, characters: fresh.characters, stats: fresh.stats }).ok).toBe(true);
   });
 
   it('accepts any best radius the leaderboard accepts (a Globe Run reaches millions of cm)', () => {
@@ -39,9 +49,14 @@ describe('validateProgress', () => {
     ['huge fluff', p({ fluff: PROGRESS_BOUNDS.fluff + 1 }), 'fluff'],
     ['upgrades array', { ...p(), upgrades: [] }, 'upgrades'],
     ['bad upgrade id', p({ upgrades: { 'Bad Id': 1 } }), 'upgrades'],
-    ['bad level', p({ upgrades: { fast_feet: 1.2 } }), 'upgrades'],
+    ['bad level', p({ upgrades: { reroll: 1.2 } }), 'upgrades'],
     ['too many upgrades', p({ upgrades: Object.fromEntries(Array.from({ length: 65 }, (_, i) => [`u${i}`, 1])) }), 'upgrades'],
-    ['missing stats', { fluff: 1, upgrades: {} }, 'stats'],
+    ['missing unlocks', { ...p(), unlocks: undefined }, 'unlocks'],
+    ['unlocks object', { ...p(), unlocks: {} }, 'unlocks'],
+    ['bad unlock id', p({ unlocks: ['Bad Id'] }), 'unlocks'],
+    ['non-string unlock', { ...p(), unlocks: [3] }, 'unlocks'],
+    ['too many unlocks', p({ unlocks: Array.from({ length: 65 }, (_, i) => `u${i}`) }), 'unlocks'],
+    ['missing stats', { fluff: 1, upgrades: {}, unlocks: [] }, 'stats'],
     ['wins above runs', p({}, { wins: 4 }), 'stats.wins'],
     ['huge radius', p({}, { bestRadius: PROGRESS_BOUNDS.bestRadius * 1.01 }), 'stats.bestRadius'],
     ['NaN radius', p({}, { bestRadius: Number.NaN }), 'stats.bestRadius'],
@@ -64,10 +79,13 @@ describe('progress comparison', () => {
   });
 
   it('detects empty and equal saves', () => {
-    expect(isEmptyProgress({ fluff: 0, upgrades: {}, characters: {}, universes: 0, stats: { runs: 0, wins: 0, bestRadius: 0, bestTier: 0, totalFluffEarned: 0, keepsakesEarned: 0 } })).toBe(true);
+    expect(isEmptyProgress({ ...p(), unlocks: ['safety_pin'], fluff: 0, upgrades: {}, stats: { runs: 0, wins: 0, bestRadius: 0, bestTier: 0, totalFluffEarned: 0, keepsakesEarned: 0 } })).toBe(false);
+    expect(isEmptyProgress({ fluff: 0, upgrades: {}, unlocks: [], characters: {}, universes: 0, stats: { runs: 0, wins: 0, bestRadius: 0, bestTier: 0, totalFluffEarned: 0, keepsakesEarned: 0 } })).toBe(true);
     expect(isEmptyProgress(p())).toBe(false);
     expect(sameProgress(p({ upgrades: { a: 1, b: 2 } }), p({ upgrades: { b: 2, a: 1 } }))).toBe(true);
     expect(sameProgress(p(), p({ fluff: 51 }))).toBe(false);
+    expect(sameProgress(p({ unlocks: ['a', 'b'] }), p({ unlocks: ['b', 'a'] }))).toBe(true);
+    expect(sameProgress(p({ unlocks: ['a'] }), p({ unlocks: ['a', 'b'] }))).toBe(false);
     expect(sameProgress(p(), p({ upgrades: { fast_feet: 1, magnetism: 1 } }))).toBe(false);
   });
 });
@@ -180,5 +198,45 @@ describe('loadouts (remembered Loadouts)', () => {
     expect(sameProgress(p({ creditedRuns: ['k1'] }), p({ creditedRuns: ['k2'] }))).toBe(false);
     expect(sameProgress(p({ creditedRuns: ['k1'] }), p())).toBe(true);
     expect(compareProgress(p({ creditedRuns: ['k1'] }), p())).toBe(0);
+  });
+});
+
+describe('MAX_PROGRESS_BYTES (api/progress.ts)', () => {
+  it('fits the largest body validateProgress accepts: every Hoard cell, tagged or not, every shared cell and each list at its bound', () => {
+    /** `n` distinct ids of `len` characters. */
+    const ids = (n: number, len: number, alphabet = 'abcdefghijklmnopqrstuvwxyz') =>
+      Array.from({ length: n }, (_, i) => `${alphabet[i % alphabet.length]}${String(i).padStart(len - 1, '0')}`);
+    const full = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, KEEPSAKE_STACK_MAX]));
+    const characters = Object.fromEntries(
+      Object.entries(SHARED_KEEPSAKE_TYPES).map(([id, types]) => [
+        id,
+        {
+          hoard: full(types.flatMap((t) => ['', ...KEEPSAKE_TAG_IDS.map((tag) => `+${tag}`)].flatMap((tag) => KEEPSAKE_RARITY_IDS.map((r) => `${t}${tag}:${r}`)))),
+          bossesBeaten: ids(PROGRESS_BOUNDS.bossesBeaten, 40),
+        },
+      ]),
+    );
+    const longest = KEEPSAKE_TAG_IDS.reduce((a, b) => (b.length > a.length ? b : a));
+    const body = {
+      fluff: PROGRESS_BOUNDS.fluff,
+      upgrades: Object.fromEntries(ids(PROGRESS_BOUNDS.upgradeCount, 40).map((u) => [u, PROGRESS_BOUNDS.upgradeLevel])),
+      unlocks: ids(PROGRESS_BOUNDS.unlockCount, 40),
+      characters,
+      sharedHoard: full(SHARED_KEEPSAKE_IDS.flatMap((t) => KEEPSAKE_RARITY_IDS.map((r) => `${t}:${r}`))),
+      recipes: ids(PROGRESS_BOUNDS.recipeCount, 64),
+      loadouts: Object.fromEntries(Object.entries(SHARED_KEEPSAKE_TYPES).map(([id, types]) => [id, [types[0], types[1]].map((type) => ({ type, rarity: 5, tag: longest }))])),
+      stats: { runs: PROGRESS_BOUNDS.count, wins: PROGRESS_BOUNDS.count, bestRadius: PROGRESS_BOUNDS.bestRadius, bestTier: PROGRESS_BOUNDS.bestTier, totalFluffEarned: PROGRESS_BOUNDS.count * 100, keepsakesEarned: PROGRESS_BOUNDS.count },
+      universes: PROGRESS_BOUNDS.count,
+      creditedRuns: ids(CREDITED_RUNS_MAX, MAX_RUN_KEY_LENGTH),
+    };
+    const v = validateProgress(body);
+    expect(v.ok).toBe(true);
+    if (!v.ok) return;
+    // Nothing was dropped: the body is as big as the validator lets it be.
+    expect(Object.keys(v.value.characters.lint!.hoard)).toHaveLength(SHARED_KEEPSAKE_TYPES.lint!.length * (KEEPSAKE_TAG_IDS.length + 1) * KEEPSAKE_RARITY_IDS.length);
+    expect(v.value.recipes).toHaveLength(PROGRESS_BOUNDS.recipeCount);
+    const bytes = new TextEncoder().encode(JSON.stringify(body)).length;
+    expect(bytes).toBeGreaterThan(16_384); // the old limit refused it
+    expect(bytes).toBeLessThanOrEqual(MAX_PROGRESS_BYTES);
   });
 });

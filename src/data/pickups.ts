@@ -51,7 +51,7 @@ export const PICKUPS = {
     id: 'crumb_cake',
     name: 'Crumb Cake',
     icon: '🍰',
-    description: 'Heal 1 heart',
+    description: "Restore 10% of your volume (up to the next Door's maximum)",
     color: '#ffb36b',
     spawnWeight: 0.8,
   },
@@ -71,7 +71,8 @@ export const PICKUP_EFFECTS = {
   staticChargeMagnet: 1.6,
   sugarRushSpeed: 1.5,
   glueDabGrowth: 2,
-  crumbCakeHeal: 1,
+  /** Crumb Cake: share of the Bunny's volume restored (up to the next Door's maximum on a Floor). */
+  crumbCakeHeal: 0.1,
   /** Bubble Wrap: each pickup adds one shield charge, up to this many. */
   bubbleWrapMaxStacks: 3,
 };

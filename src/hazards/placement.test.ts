@@ -28,6 +28,7 @@ import {
   LINT_ROLLER,
   LITTER_VACUUM,
   MINI_MOWER,
+  MICRO_ROOMBA,
   MINI_ROOMBA,
   MINI_SCRUBBER,
   MOP,
@@ -67,6 +68,7 @@ import {
   THE_EXPANSION,
 } from '../data/hazards';
 import { areaUnit } from '../data/areas';
+import { HOUSE_FLOOR } from '../data/floor';
 import { getTier } from '../data/tiers';
 import { getHazardDirector, installGameplay } from '../game/assembly';
 import { Run } from '../game/run';
@@ -142,10 +144,13 @@ const TUNING: Record<string, { size: number; height: number }> = {
 const ENVELOPES: Record<string, HazardFootprint> = {
   // Half the sweep around the pivot, at bristle-head height (BROOM has no size × height pair).
   broom: { radius: BROOM.sweepRadius * 0.5, height: 10 },
-  // Bosses use their full-size contact radius rather than their absorb size.
-  ...Object.fromEntries(Object.entries(BOSSES).map(([id, c]) => [id, { radius: c.contactRadius, height: c.height }])),
+  // Bosses use their full-size contact radius rather than their absorb size, and their drive
+  // clearance, if any, as the height (the furniture they cannot drive under).
+  ...Object.fromEntries(Object.entries(BOSSES).map(([id, c]) => [id, { radius: c.contactRadius, height: c.driveClearance ?? c.height }])),
   // The Expansion is no body (it centres on the Bunny at once): its footprint only places its arrival.
   the_expansion: { radius: THE_EXPANSION.footprint, height: THE_EXPANSION.height },
+  // The start Room's Micro Roomba is sized to the Bunny when it spawns: a few starting Bunnies across.
+  micro_roomba: { radius: 3, height: MICRO_ROOMBA.height },
 };
 
 const AREAS: AreaId[] = ['house', 'neighborhood', 'city', 'region', 'continent', 'globe', 'solar_system', 'galaxy', 'universe'];
@@ -195,6 +200,12 @@ describe('Hazard placement knowledge', () => {
       expect(def.footprint.height, def.id).toBeGreaterThan(0);
     }
     for (const area of AREAS) for (const id of areaHazards(area)) expect(hazardRegistry.has(id), `${area}: ${id}`).toBe(true);
+    // The House Floor's own tables (src/data/floor.ts), their `first` Hazards included.
+    const f = HOUSE_FLOOR;
+    for (const t of [f.feeding.startHazards, ...f.feeding.stages.map((s) => s.hazards), f.boss.hazards]) {
+      for (const id of [...(t?.first ?? []), ...Object.keys(t?.types ?? {})]) expect(hazardRegistry.has(id), `floor: ${id}`).toBe(true);
+    }
+    for (const id of f.ambush.stages.flatMap((s) => s.waves.flatMap((w) => Object.keys(w.hazards)))) expect(hazardRegistry.has(id), `ambush: ${id}`).toBe(true);
     for (const id of DIRECTOR_EXCLUDE) expect(hazardRegistry.has(id), id).toBe(true);
   });
 
@@ -284,26 +295,47 @@ describe('Hazard placement knowledge', () => {
     it(`director spawns, the ${area} boss arrival and its summons all land on spots clear for their footprints`, () => {
       const { run } = makeRun(area, `director-${area}`);
       const placements = trackPlacements(run);
-      run.bunny.health = 999;
+      run.bunny.coreRealRadius = 0;
       run.bunny.invulnerable = 1e9;
       const { firstTier, tiers } = AREA_DIRECTORS[area];
       const step = (seconds: number) => {
         for (let i = 0; i < 60 * seconds && !run.ended; i++) run.update(1 / 60);
       };
-      for (let t = firstTier; t < firstTier + tiers.length; t++) {
-        run.bunny.setRadius((getTier(t).minRadius * 1.05) / run.unit);
-        step(25);
+      const floor = run.floor;
+      if (floor) {
+        // The House plays as a Floor: each Feeding Room (at its Doors' minimum size) spawns from its
+        // own table, then the boss comes with the Boss Room.
+        for (let i = 0; i < floor.roomCount - 1; i++) {
+          if (i > 0) run.enterRoom(i);
+          run.bunny.setRadius(floor.window.min / run.unit);
+          step(floor.room.graceSeconds + 25);
+        }
+        run.enterRoom(floor.roomCount - 1);
+        const into = floor.graph.windows[floor.row]!;
+        run.bunny.setRadius((into.min * floor.graph.plan.windowWidth) / run.unit);
+      } else {
+        for (let t = firstTier; t < firstTier + tiers.length; t++) {
+          run.bunny.setRadius((getTier(t).minRadius * 1.05) / run.unit);
+          step(25);
+        }
+        // The boss arrives by size (some past the last spawn table's Tier).
+        run.bunny.setRadius(Math.max(run.bunny.radius, bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02));
       }
-      // The boss arrives by size (some past the last spawn table's Tier).
-      run.bunny.setRadius(Math.max(run.bunny.radius, bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02));
-      step(AREA_BOSSES[area].arrivalDelay + 20);
+      // The Boss Room's boss charges between summons, so give it longer to summon its minis.
+      step(AREA_BOSSES[area].arrivalDelay + (floor ? 40 : 20));
       expect(placements.filter((p) => !p.clear)).toEqual([]);
       const ids = new Set(placements.map((p) => p.id));
       expect(ids.has(AREA_BOSSES[area].id), `${area} boss`).toBe(true);
       // Bosses with a summon (the Ice Sheet calves icebergs instead).
       const mini = BOSSES[AREA_BOSSES[area].id]?.miniId;
       if (mini) expect(ids.has(mini), `${area} minis`).toBe(true);
+      // The Floor's Rooms bring the House's Hazards in row by row (plus the boss and its minis).
       expect(ids.size).toBeGreaterThan(3);
+      if (floor) {
+        const rows = new Set(floor.graph.nodes.flatMap((n) => [...Object.keys(n.room.hazards.types), ...(n.room.waves ?? []).flatMap((w) => Object.keys(w.hazards))]));
+        const boss = AREA_BOSSES[area];
+        for (const id of ids) if (id !== boss.id && id !== boss.miniId) expect(rows.has(id) || id === 'micro_roomba', id).toBe(true);
+      }
     });
   }
 });

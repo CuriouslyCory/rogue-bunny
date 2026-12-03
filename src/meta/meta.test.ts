@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { getCharacter } from '../data/characters';
+import { getUnlock } from '../data/unlocks';
 import { getUpgrade, UPGRADES } from '../data/upgrades';
 import { BASE_BUNNY_STATS, computeStats } from '../entities/stats';
 import { Run } from '../game/run';
+import { bunnyHitShare } from '../hazards/common';
 import type { RunStats } from '../game/runStats';
 import { registerPerks } from '../perks/perks';
 import { CREDITED_RUNS_MAX } from '../shared/runCredit';
@@ -38,8 +40,8 @@ const stats = (over: Partial<RunStats> = {}): RunStats => ({
 });
 
 describe('stat stacking: Character + Upgrades + Perks', () => {
-  it('Zap with Fast Feet 2 and two Aerodynamic stacks multiplies speed', () => {
-    const run = new Run(new EventBus(), { seed: 'stack', characterId: 'zap', modifiers: upgradeModifiers({ fast_feet: 2 }) });
+  it('Zap with a permanent speed modifier and two Aerodynamic stacks multiplies speed', () => {
+    const run = new Run(new EventBus(), { seed: 'stack', characterId: 'zap', modifiers: [{ stat: 'speed', op: 'mul', value: 1.1, source: 'test' }] });
     expect(run.bunny.stats.get('speed')).toBeCloseTo(1.3 * 1.1);
     run.applyPerk('aerodynamic');
     run.applyPerk('aerodynamic');
@@ -55,28 +57,45 @@ describe('stat stacking: Character + Upgrades + Perks', () => {
     expect(s.startRadius).toBeCloseTo((1.2 + 0.1) * 1.3);
   });
 
-  it('Extra Heart + Thick Fur raise max health and current health', () => {
-    const run = new Run(new EventBus(), { seed: 'hp', characterId: 'tumble', modifiers: upgradeModifiers({ extra_heart: 2 }) });
-    expect(run.bunny.maxHealth).toBe(7);
-    expect(run.bunny.health).toBe(7);
-    run.bunny.damage(1, 'test');
+  it("Thick Fur makes hits shed 15 % of the base share less per stack, up to the Character's cap, and heals nothing", () => {
+    const plain = new Run(new EventBus(), { seed: 'hp', characterId: 'tumble' });
+    const run = new Run(new EventBus(), { seed: 'hp', characterId: 'tumble' });
+    const b = run.bunny;
+    const size = b.radius;
     run.applyPerk('thick_fur');
-    expect(run.bunny.maxHealth).toBe(8);
-    expect(run.bunny.health).toBe(7);
+    expect(b.stats.get('damageReduction')).toBeCloseTo(0.4);
+    expect(bunnyHitShare(b, size)).toBeCloseTo(bunnyHitShare(plain.bunny, size) * (0.6 / 0.75));
+    b.damage(0.2, 'test');
+    const hurt = b.radius;
+    // Tumble's cap is 0.5: the second stack stops there, and it restores no mass.
+    run.applyPerk('thick_fur');
+    expect(b.stats.get('damageReduction')).toBeCloseTo(0.5);
+    expect(b.radius).toBe(hurt);
+    // Zap (−0.25, cap 0): −0.10, then 0.
+    const zap = new Run(new EventBus(), { seed: 'hp', characterId: 'zap' });
+    zap.applyPerk('thick_fur');
+    expect(zap.bunny.stats.get('damageReduction')).toBeCloseTo(-0.1);
+    zap.applyPerk('thick_fur');
+    expect(zap.bunny.stats.get('damageReduction')).toBe(0);
   });
 
   it('Wide Choice and Reroll map to draft stats; Slippery clamps at 75%', () => {
     const run = new Run(new EventBus(), { seed: 'w', characterId: 'lint', modifiers: upgradeModifiers({ wide_choice: 1, reroll: 1 }) });
     expect(run.bunny.stats.get('perkChoices')).toBe(4);
-    expect(run.bunny.stats.get('perkRerolls')).toBe(1);
+    expect(run.bunny.stats.get('rerolls')).toBe(1);
+    expect(run.rerollsLeft).toBe(1);
     run.bunny.stats.add({ stat: 'dodgeChance', op: 'add', value: 2, source: 'test' });
     expect(run.bunny.stats.get('dodgeChance')).toBe(0.75);
   });
 
   it('ignores unknown Upgrade ids and clamps levels to the max', () => {
-    const mods = upgradeModifiers({ fast_feet: 99, nope: 3 });
-    expect(mods).toHaveLength(1);
-    expect(mods[0]!.value).toBeCloseTo(1 + 0.05 * getUpgrade('fast_feet')!.maxLevel);
+    const mods = upgradeModifiers({ reroll: 99, nope: 3 });
+    expect(mods).toEqual([{ stat: 'rerolls', op: 'add', value: getUpgrade('reroll')!.maxLevel, source: 'upgrade:reroll' }]);
+  });
+
+  it('keeps only Wide Choice and Reroll; the removed Upgrades grant nothing', () => {
+    expect(UPGRADES.map((u) => u.id)).toEqual(['wide_choice', 'reroll']);
+    expect(upgradeModifiers({ extra_heart: 2, fast_feet: 3, head_start: 3, magnetism: 2, pickup_luck: 2 })).toEqual([]);
   });
 });
 
@@ -127,8 +146,7 @@ describe('upgrade cost curve', () => {
       }
       expect(upgradeCost(u, u.maxLevel)).toBeNull();
     }
-    const ff = getUpgrade('fast_feet')!;
-    expect([0, 1, 2].map((l) => upgradeCost(ff, l))).toEqual([40, 70, 130]);
+    expect([0, 1].map((l) => upgradeCost(getUpgrade('wide_choice')!, l))).toEqual([220, null]);
   });
 });
 
@@ -137,18 +155,25 @@ describe('save data', () => {
     expect(parseSave(null)).toEqual({ data: defaultSave(), status: 'empty', lostCreditedRuns: false });
   });
 
+  it('drops stored unlock ids the cloud contract would reject', () => {
+    const raw = JSON.stringify({ version: SAVE_VERSION, unlocks: ['Bad Id', 'safety_pin', 'safety_pin', 7] });
+    expect(parseSave(raw).data.unlocks).toEqual(['safety_pin']);
+  });
+
   it('round-trips through SaveStore', () => {
     const storage = memStorage();
     const a = new SaveStore(storage);
     a.update((d) => {
       d.fluff = 42;
       d.upgrades.fast_feet = 2;
+      d.unlocks.push('safety_pin');
       d.settings.masterVolume = 0.5;
     });
     const b = new SaveStore(storage);
     expect(b.status).toBe('ok');
     expect(b.data.fluff).toBe(42);
     expect(b.data.upgrades).toEqual({ fast_feet: 2 });
+    expect(b.data.unlocks).toEqual(['safety_pin']);
     expect(b.data.settings.masterVolume).toBe(0.5);
     expect(JSON.parse(storage.map.get(SAVE_KEY)!).version).toBe(SAVE_VERSION);
   });
@@ -246,7 +271,8 @@ describe('a save from a newer build (docs/adr/0001)', () => {
     const storage = memStorage({ [SAVE_KEY]: newerSave });
     const meta = new MetaProgress(storage);
     expect(meta.saveStatus).toBe('newer');
-    expect(meta.buy('fast_feet')).toEqual({ ok: false, reason: 'poor' });
+    expect(meta.buy('reroll')).toEqual({ ok: false, reason: 'poor' });
+    expect(meta.buyUnlock('safety_pin')).toEqual({ ok: false, reason: 'poor' });
     expect(meta.awardRun({ runKey: 'r1', reason: 'died', stats: stats() })).toBeNull();
     meta.updateSettings({ masterVolume: 0.2 });
     expect(meta.fluff).toBe(500);
@@ -358,18 +384,19 @@ describe('save shared between tabs', () => {
   });
 
   it("refuses a purchase the other tab's spending made unaffordable, and never buys a level twice", () => {
-    const storage = memStorage({ [SAVE_KEY]: JSON.stringify({ ...defaultSave(), fluff: 260 }) });
+    const storage = memStorage({ [SAVE_KEY]: JSON.stringify({ ...defaultSave(), fluff: 360 }) });
     const tabA = new MetaProgress(storage);
     const tabB = new MetaProgress(storage);
     expect(tabA.buy('wide_choice')).toEqual({ ok: true, level: 1, cost: 220 });
-    expect(tabB.fluff).toBe(260); // stale until it next reads
+    expect(tabB.fluff).toBe(360); // stale until it next reads
     expect(tabB.buy('wide_choice')).toEqual({ ok: false, reason: 'maxed' });
-    expect(tabB.fluff).toBe(40);
-    expect(tabB.buy('fast_feet')).toEqual({ ok: true, level: 1, cost: 40 });
-    expect(tabA.buy('fast_feet')).toEqual({ ok: false, reason: 'poor' });
+    expect(tabB.fluff).toBe(140);
+    expect(tabB.buy('reroll')).toEqual({ ok: true, level: 1, cost: 140 });
+    expect(tabA.buyUnlock('safety_pin')).toEqual({ ok: false, reason: 'poor' });
     const stored = parseSave(storage.map.get(SAVE_KEY)).data;
     expect(stored.fluff).toBe(0);
-    expect(stored.upgrades).toEqual({ wide_choice: 1, fast_feet: 1 });
+    expect(stored.upgrades).toEqual({ wide_choice: 1, reroll: 1 });
+    expect(stored.unlocks).toEqual([]);
   });
 
   it("credits a Run in one tab on top of the other tab's purchase", () => {
@@ -478,6 +505,24 @@ describe('MetaProgress', () => {
     expect(reloaded.level('wide_choice')).toBe(1);
     expect(reloaded.fluff).toBe(780);
     expect(reloaded.runModifiers()).toEqual([{ stat: 'perkChoices', op: 'add', value: 1, source: 'upgrade:wide_choice' }]);
+  });
+
+  it('buys unlocks once, persists them and refuses when poor, owned or unknown', () => {
+    const storage = memStorage();
+    const meta = new MetaProgress(storage);
+    const pin = getUnlock('safety_pin')!;
+    expect(meta.buyUnlock('safety_pin')).toEqual({ ok: false, reason: 'poor' });
+    meta.store.update((d) => (d.fluff = pin.cost + 10));
+    expect(meta.buyUnlock('safety_pin')).toEqual({ ok: true, level: 1, cost: pin.cost });
+    expect(meta.buyUnlock('safety_pin')).toEqual({ ok: false, reason: 'maxed' });
+    expect(meta.buyUnlock('bogus')).toEqual({ ok: false, reason: 'unknown' });
+    const reloaded = new MetaProgress(storage);
+    expect(reloaded.unlocked('safety_pin')).toBe(true);
+    expect(reloaded.unlocked('paper_clip')).toBe(false);
+    expect(reloaded.fluff).toBe(10);
+    // Unknown ids a save may hold (an unlock later removed) are not passed to a Run.
+    reloaded.store.update((d) => d.unlocks.push('gone'));
+    expect(reloaded.unlocks).toEqual(['safety_pin']);
   });
 });
 

@@ -232,7 +232,7 @@ export default defineConfig(({ mode, command }) => {
       watch: { ignored: ['**/ios/**', '**/android/**', '**/dist-native/**'] },
     },
     test: {
-      include: ['src/**/*.test.ts', 'server/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'scripts/**/*.test.ts'],
       environment: 'node',
     },
   };

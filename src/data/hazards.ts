@@ -6,7 +6,7 @@
  *
  * A Hazard is absorbable once size ≤ Bunny radius × absorbRatio (0.7 by default), so with
  * the default ratio: Lint Roller at r ≈ 10, Spray Bottle ≈ 11.4, Mop ≈ 21.4, Roomba ≈ 24.3,
- * Broom ≈ 37, Upright Vacuum ≈ 43, Robo-Vac 9000 ≈ 51. Outdoors: Sprinkler and Leaf Blower ≈ 64,
+ * Broom ≈ 37, Upright Vacuum ≈ 43, Robo-Vac 9000 ≈ 47. Outdoors: Sprinkler and Leaf Blower ≈ 64,
  * Robotic Mower ≈ 79, Lawn Mower ≈ 93, Street Sweeper ≈ 214. City: Mini Scrubber ≈ 200, Pressure
  * Washer ≈ 243, Floor Scrubber ≈ 271, Litter Vacuum ≈ 314, Street Flusher ≈ 429, Garbage Truck ≈ 800.
  * Region (in its unit, 1 = 10 m): Mini Compactor ≈ 1.07, Landfill Compactor ≈ 1.5, Crop Duster
@@ -30,9 +30,30 @@ import type { HazardModelId } from '../hazards/models';
 import { AREA_ORDER, nextArea, type AreaId } from '../world/types';
 import { AREAS, areaUnit } from './areas';
 import { getTier } from './tiers';
+import { HAZARD_HEALTH, WEAK_POINTS, type WeakArc } from './massHealth';
 
 /** Seconds a Roomba / Mop / Upright Vacuum holds still after landing a hit (no pinning against walls). */
 export const HAZARD_RECOIL = 1.4;
+
+/**
+ * Gone Rogue health (src/hazards/health.ts, docs/design.md "Health and damage"): health =
+ * size³ × `toughness`, Broken by Dashes into the weak point (`weakArcs`, WEAK_POINTS), dropping
+ * `scrapPieces` of scrap; never absorbed by size (a boss's outgrow path aside). A tuning without
+ * one keeps the inherited absorb rule (the Areas past the House).
+ */
+export interface HealthTuning {
+  toughness: number;
+  weakArcs: readonly WeakArc[];
+  scrapPieces: number;
+}
+
+/** A Hazard's rank: its toughness and scrap pieces (HAZARD_HEALTH). Elites come with Elite Rooms. */
+export type HazardRank = keyof typeof HAZARD_HEALTH.toughness;
+
+/** Health for a Hazard of `rank` with these weak-point arcs. */
+export function rankedHealth(weakArcs: readonly WeakArc[], rank: HazardRank = 'normal'): HealthTuning {
+  return { toughness: HAZARD_HEALTH.toughness[rank], weakArcs, scrapPieces: HAZARD_HEALTH.scrapPieces[rank] };
+}
 
 export type PerTier = readonly [number, number, number, number, number, ...number[]];
 
@@ -121,6 +142,8 @@ export interface RoombaTuning {
   pulseAxis?: 'y' | 'all';
   pulseAmount?: number;
   pulseRate?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Roombas; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const ROOMBA: RoombaTuning = {
@@ -139,9 +162,10 @@ export const ROOMBA: RoombaTuning = {
   modelSize: 17,
   spinNode: 'side_brush',
   spinRate: 14,
+  health: rankedHealth(WEAK_POINTS.roomba),
 };
 
-/** Mini Roombas summoned by the boss: Roomba behaviour, smaller and faster. */
+/** Mini Roombas summoned by the boss: Roomba behaviour, smaller and faster (and its health and weak point). */
 export const MINI_ROOMBA: RoombaTuning = {
   ...ROOMBA,
   size: 11,
@@ -150,6 +174,26 @@ export const MINI_ROOMBA: RoombaTuning = {
   speed: [20, 30, 45, 70, 95],
   suctionReach: 10,
   suctionStrength: 0.3,
+};
+
+/**
+ * The start Room's teaching Hazard (docs/design.md, "Reading it at a glance": the first Room shows
+ * "same size, one Dash"): a Roomba drawn for a 1 cm Bunny and, when it spawns, scaled by the
+ * Bunny's radius (lengths and speeds alike; `sizeOfBunny` × it), so one Dash into its rear or sides
+ * breaks it. Slower than the Bunny, with a weak pull; its hit sheds HIT.share like any Hazard's at
+ * equal size. The start Room's spawn table brings it first (`TierSpawnTable.first`).
+ */
+export const MICRO_ROOMBA: RoombaTuning & { readonly sizeOfBunny: number } = {
+  ...ROOMBA,
+  size: 1,
+  height: 0.6,
+  knockbackCm: 1,
+  knockbackRadii: 2.5,
+  speed: [2.5, 3, 3.5, 4, 4.5],
+  suctionReach: 1,
+  suctionStrength: 0.15,
+  modelSize: 17,
+  sizeOfBunny: 1,
 };
 
 /** Lane patrol (Lint Roller, Lawn Mower). */
@@ -167,8 +211,6 @@ export interface LaneTuning {
   stickSeconds: number;
   /** Extra invulnerability after being released (so it can roll clear). */
   releaseInvulnerability: number;
-  /** Fraction of the Bunny's volume (r³) shed per hit. */
-  shedFraction: number;
   /** Fling on release (or knockback without sticking): max(releaseCm, releaseRadii × radius). */
   releaseCm: number;
   releaseRadii: number;
@@ -205,6 +247,8 @@ export interface LaneTuning {
    * from its ends. Otherwise the lane is planned through the spawn point as usual.
    */
   filamentReach?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Lint Roller; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const LINT_ROLLER: LaneTuning = {
@@ -218,12 +262,12 @@ export const LINT_ROLLER: LaneTuning = {
   endPause: 0.6,
   stickSeconds: 1.0,
   releaseInvulnerability: 0.8,
-  shedFraction: 0.08,
   releaseCm: 10,
   releaseRadii: 2.5,
   hitPause: 0,
   modelId: 'lint_roller',
   spinNode: 'drum',
+  health: rankedHealth(WEAK_POINTS.lint_roller),
 };
 
 export const BROOM = {
@@ -244,6 +288,8 @@ export const BROOM = {
   sweepTime: 0.45,
   /** Within this distance the broom aims its arc at the Bunny. */
   aggroRange: 170,
+  /** Gone Rogue health: Broken by Dashes into the bristle head's sides (its sweep hurts). */
+  health: rankedHealth(WEAK_POINTS.broom),
 };
 
 /** Turret (Spray Bottle, Sprinkler, Pressure Washer): aim lane telegraph, then a burst of droplets. */
@@ -284,6 +330,8 @@ export interface TurretTuning {
   dropletColor?: string;
   /** Extra peak height of a droplet's flight arc (world units; default 0: a straight fall from the nozzle). The Volcano lobs its lava bombs. */
   dropletArc?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Spray Bottle; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const SPRAY_BOTTLE: TurretTuning = {
@@ -309,6 +357,7 @@ export const SPRAY_BOTTLE: TurretTuning = {
   idleSpin: 0,
   wetSeconds: 0,
   wetMultiplier: 1,
+  health: rankedHealth(WEAK_POINTS.spray_bottle),
 };
 
 /** Patrol loop leaving a fading wet trail that slows (Mop, Street Flusher). */
@@ -354,6 +403,8 @@ export interface MopTuning {
   /** Model node that breathes (scale, ± `pulseAmount`) while it moves: the Supernova Remnant's `shell`. */
   pulseNode?: string;
   pulseAmount?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Mop; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const MOP: MopTuning = {
@@ -373,6 +424,7 @@ export const MOP: MopTuning = {
   slowMultiplier: 0.5,
   modelId: 'mop',
   modelSize: 15,
+  health: rankedHealth(WEAK_POINTS.mop),
 };
 
 /** Air cone (the Upright Vacuum and Litter Vacuum suck, the Leaf Blower blows). */
@@ -383,8 +435,6 @@ export interface AirConeTuning {
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  /** Fraction of the Bunny's volume shed on a contact hit (0: none). */
-  shedFraction: number;
   speed: PerTier;
   turnRate: number;
   /** Cone half-angle (radians) and reach (cm from the intake / nozzle). */
@@ -419,6 +469,8 @@ export interface AirConeTuning {
   warmColor?: string;
   airColor?: string;
   coneOpacity?: number;
+  /** Gone Rogue health (`HealthTuning`): the House's Upright Vacuum; none: the inherited absorb rule. */
+  health?: HealthTuning;
 }
 
 export const UPRIGHT_VACUUM: AirConeTuning = {
@@ -429,7 +481,6 @@ export const UPRIGHT_VACUUM: AirConeTuning = {
   damage: 1,
   knockbackCm: 40,
   knockbackRadii: 3,
-  shedFraction: 0.06,
   speed: [10, 12, 15, 18, 26],
   turnRate: 0.9,
   coneHalfAngle: 0.5,
@@ -444,7 +495,16 @@ export const UPRIGHT_VACUUM: AirConeTuning = {
   nozzleOffset: 0.7,
   modelId: 'upright_vacuum',
   modelSize: 30,
+  health: rankedHealth(WEAK_POINTS.upright_vacuum),
 };
+
+/**
+ * A hunting boss (the RoboVac9000 class) that has been pressing into furniture or a wall for
+ * `afterSeconds` (moving less than `progress` × its step) backs off: it turns half round, give or
+ * take a quarter turn, and drives that way for `detourSeconds` before hunting again. Without it the
+ * Robo-Vac 9000 sat behind a desk for minutes, in a pocket a big Bunny could not get into.
+ */
+export const BOSS_UNSTICK = { afterSeconds: 1.2, progress: 0.25, detourSeconds: [1, 2] as readonly [number, number] };
 
 /** Area boss (Robo-Vac 9000, Street Sweeper, Garbage Truck, Incinerator, Ice Sheet): hunt, telegraphed charges, stun + hit, summons. */
 export interface BossTuning {
@@ -453,12 +513,16 @@ export interface BossTuning {
   /** Contact radius at full size. */
   contactRadius: number;
   height: number;
+  /**
+   * Furniture lower than this blocks its driving (default: its `height`). The Robo-Vac 9000's is
+   * above the House's tables, so it never parks under a bed or table that a Bunny at its fight
+   * sizes cannot follow it under.
+   */
+  driveClearance?: number;
   mass: number;
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  /** Mass shed by the Bunny when hit by the boss. */
-  shedFraction: number;
   introTime: number;
   huntSpeed: number;
   turnRate: number;
@@ -492,13 +556,30 @@ export interface BossTuning {
   modelSize: number;
   /** Optional ranged volley while hunting (the Incinerator's chimney ash). */
   ash?: AshTuning;
+  /**
+   * Gone Rogue health (the House's Robo-Vac 9000): health = size³ × toughness in place of `hits`;
+   * Dashes into its weak point (`weakArcs`: the rear dust bin) or anywhere while stunned deal
+   * damage. It can still be absorbed at its absorb size. Without it the
+   * inherited Hit ledger applies (`AREA_BOSSES.hits`).
+   */
+  health?: HealthTuning;
+  /**
+   * The boss is HOMEBASE's body (the House's Robo-Vac 9000, docs/design.md "Bosses"): beating it by
+   * either path unplugs the hub (`hubUnplugged`).
+   */
+  unplugsHub?: boolean;
+  /**
+   * Seconds a boss with health holds back after its contact lands a hit (HAZARD_RECOIL without
+   * one): long enough for a Bunny pressed into a wall to get away instead of being hit again.
+   */
+  hitRecoil?: number;
 }
 
 /**
  * A boss's ranged volley (the Incinerator's chimney): every `interval` s while it hunts (or
  * recovers) on screen it locks an amber lane at its target for `telegraph` s, then fires `count`
- * pellets along it. A pellet hit deals `damage` with knockback and sheds `shedFraction` of the
- * Bunny's volume.
+ * pellets along it. A pellet hit deals `damage` with knockback (the hit sheds mass as any hit does:
+ * `hitShare`).
  */
 export interface AshTuning {
   interval: number;
@@ -514,7 +595,6 @@ export interface AshTuning {
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  shedFraction: number;
   /** Launch point along the boss's facing, as a fraction of its size (negative: behind the centre). */
   originOffset: number;
   /** Pellet colour and glow (default: ash grey with an ember glow; the Orbital Sweeper fires red laser bolts). */
@@ -525,17 +605,25 @@ export interface AshTuning {
 }
 
 export const ROBOVAC_9000: BossTuning = {
-  /** Absorb size (hits never shrink it). Needs Bunny radius ≈ 51 at absorbRatio 0.7; otherwise 3 hits (`AREA_BOSSES`) break it. */
-  size: 36,
+  /**
+   * Absorb size (hits never shrink it): its mass, so health = size³ × toughness (HAZARD_HEALTH).
+   * Needs Bunny radius ≈ 47 at absorbRatio 0.7 to outgrow it. Smaller than its body (contactRadius)
+   * since slice 12's parity check: at 36 (absorb at ≈ 51 cm) outgrowing it took far longer than
+   * breaking it, so the size came down and the toughness went up (3 → 3.5; 33³ × 3.5 is about 10 %
+   * less health than 36³ × 3, but four Dashes at equal size instead of three).
+   */
+  size: 33,
   /** Contact radius at full size (model footprint ~35). */
   contactRadius: 34,
   height: 21,
-  mass: 6,
+  // Above the tallest table's clearance (72): at its height it parked under beds out of the Bunny's reach.
+  driveClearance: 80,
+  // Growth from absorbing it (size³ × mass): as at size 36 and mass 6 (36³ × 6 ≈ 33³ × 7.79), so the House's exit size holds.
+  mass: 7.79,
   /** 1 per hit (2 one-shot Zap); charges still knock hard and shed mass. */
   damage: 1,
   knockbackCm: 70,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 2.5,
   huntSpeed: 120,
   turnRate: 2.4,
@@ -556,7 +644,12 @@ export const ROBOVAC_9000: BossTuning = {
   brushSpin: 16,
   onDefeat: 'openExit',
   modelId: 'robovac_9000',
-  modelSize: 36,
+  /** The model at its full size (unscaled): `size` is its mass, not its footprint. */
+  modelSize: 30,
+  health: rankedHealth(WEAK_POINTS.robovac_9000, 'boss'),
+  unplugsHub: true,
+  // At HAZARD_RECOIL (1.4 s) it pinned a feeding Bunny into a wall and hit it again every ~2.5 s.
+  hitRecoil: 3,
 };
 
 // ── Neighborhood Hazards (Tiers 5–7, Bunny radius ≈ 50–250 cm) ──
@@ -603,7 +696,6 @@ export const LAWN_MOWER: LaneTuning = {
   endPause: 0.8,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.07,
   releaseCm: 120,
   releaseRadii: 3,
   hitPause: 1,
@@ -619,7 +711,6 @@ export const LEAF_BLOWER: AirConeTuning = {
   damage: 1,
   knockbackCm: 80,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: outdoorTiers(45, 60, 80),
   turnRate: 1,
   coneHalfAngle: 0.45,
@@ -676,7 +767,6 @@ export const STREET_SWEEPER: BossTuning = {
   damage: 1,
   knockbackCm: 220,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3,
   huntSpeed: 380,
   turnRate: 1.8,
@@ -774,7 +864,6 @@ export const LITTER_VACUUM: AirConeTuning = {
   damage: 1,
   knockbackCm: 300,
   knockbackRadii: 2.5,
-  shedFraction: 0.05,
   speed: cityTiers(160, 220, 300),
   turnRate: 0.8,
   coneHalfAngle: 0.5,
@@ -827,7 +916,6 @@ export const GARBAGE_TRUCK: BossTuning = {
   damage: 1,
   knockbackCm: 800,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3,
   huntSpeed: 1300,
   turnRate: 1.5,
@@ -904,7 +992,6 @@ export const SNOWPLOW: LaneTuning = {
   endPause: 0.8,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.07,
   releaseCm: 2.5,
   releaseRadii: 3.5,
   hitPause: 1,
@@ -926,7 +1013,6 @@ export const FREIGHT_TRAIN: LaneTuning = {
   endPause: 1.2,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 3.5,
   hitPause: 0.5,
@@ -995,7 +1081,6 @@ export const WATER_BOMBER: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: regionTiers(1.8, 2.6),
   turnRate: 0.7,
   coneHalfAngle: 0.42,
@@ -1032,7 +1117,6 @@ export const INCINERATOR: BossTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3,
   huntSpeed: 6,
   turnRate: 1.4,
@@ -1066,7 +1150,6 @@ export const INCINERATOR: BossTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     /** The chimney stands ≈ 600 cm behind the centre of the 1800 cm footprint. */
     originOffset: -0.33,
   },
@@ -1118,7 +1201,6 @@ export const GLACIER_TONGUE: LaneTuning = {
   endPause: 1.6,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 4,
   hitPause: 1.5,
@@ -1192,7 +1274,6 @@ export const HURRICANE: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: continentTiers(2, 2.8),
   turnRate: 0.6,
   coneHalfAngle: 0.5,
@@ -1273,7 +1354,6 @@ export const ICE_SHEET: IceSheetTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.05,
   introTime: 3.5,
   /** About half the Incinerator's (6): a Tier 13 Bunny (18 units/s) outruns it easily. */
   huntSpeed: 3.2,
@@ -1349,7 +1429,6 @@ export const SPACE_STATION: LaneTuning = {
   endPause: 1.2,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 4,
   hitPause: 1.5,
@@ -1432,7 +1511,6 @@ export const GLOBE_HURRICANE: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: globeTiers(2, 2.8),
   turnRate: 0.6,
   coneHalfAngle: 0.5,
@@ -1530,7 +1608,6 @@ export const ORBITAL_SWEEPER: OrbitalSweeperTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.04,
   introTime: 3.5,
   /** Below the Incinerator's (6): a Tier 15 Bunny (18 units/s) outruns it. */
   huntSpeed: 5,
@@ -1569,7 +1646,6 @@ export const ORBITAL_SWEEPER: OrbitalSweeperTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     originOffset: 0.33,
     color: '#ff8a80',
     glow: '#ff2a1a',
@@ -1632,7 +1708,6 @@ export const COMET: LaneTuning = {
   endPause: 1.2,
   stickSeconds: 0,
   releaseInvulnerability: 0,
-  shedFraction: 0.08,
   releaseCm: 3,
   releaseRadii: 4,
   hitPause: 1.2,
@@ -1714,7 +1789,6 @@ export const SOLAR_FLARE: AirConeTuning = {
   damage: 1,
   knockbackCm: 3,
   knockbackRadii: 2,
-  shedFraction: 0,
   speed: solarTiers(1.8, 2.6),
   turnRate: 0.6,
   coneHalfAngle: 0.45,
@@ -1800,7 +1874,6 @@ export const THE_SUN: SunTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.05,
   introTime: 3.5,
   /** The Orbital Sweeper's: a Tier 17 Bunny (18 units/s) outruns it. */
   huntSpeed: 5,
@@ -1839,7 +1912,6 @@ export const THE_SUN: SunTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     originOffset: 0.9,
     color: '#ffd27a',
     glow: '#ff8a1a',
@@ -2106,7 +2178,6 @@ export const SAGITTARIUS_A: SagittariusTuning = {
   damage: 1,
   knockbackCm: 4,
   knockbackRadii: 3,
-  shedFraction: 0.05,
   introTime: 3.5,
   /** Slower than the Sun (5): its pull does the hunting. */
   huntSpeed: 4.2,
@@ -2147,7 +2218,6 @@ export const SAGITTARIUS_A: SagittariusTuning = {
     damage: 1,
     knockbackCm: 1,
     knockbackRadii: 0.6,
-    shedFraction: 0.03,
     originOffset: 0.5,
     color: '#e6f4ff',
     glow: '#6fd3ff',
@@ -2243,7 +2313,7 @@ export const COLLIDING_GALAXY: LaneTuning = {
  * the muzzle to the end of its range and blinks faster for `telegraph` s while the star swells.
  * Then the burst: a narrow white beam shoots along the locked lane at `beamSpeed` (it crosses the
  * whole range in about a quarter second) and stays lit for `fire` s: one hit per burst (damage,
- * knockback sideways off the lane, sheds `shedFraction`). Then `cooldown`. Dodge by stepping off
+ * knockback sideways off the lane, sheds mass like any hit). Then `cooldown`. Dodge by stepping off
  * the lane during the telegraph.
  */
 export interface BurstTuning {
@@ -2253,7 +2323,6 @@ export interface BurstTuning {
   damage: number;
   knockbackCm: number;
   knockbackRadii: number;
-  shedFraction: number;
   /** Beam length from the muzzle. */
   range: PerTier;
   /** Beam width (full). */
@@ -2287,7 +2356,6 @@ export const GAMMA_RAY_BURST: BurstTuning = {
   damage: 1,
   knockbackCm: 1.5,
   knockbackRadii: 1.4,
-  shedFraction: 0.03,
   /** Long: past the Pulsar's 9 / 12 and the Sunspot's bolts. */
   range: universeTiers(28, 36),
   beamWidth: 0.9,
@@ -2371,7 +2439,7 @@ export const DARK_ENERGY_GUST: AirConeTuning = {
 /**
  * The Expansion (universe boss, Tier 21; src/hazards/theExpansion.ts). Not a body: a metric
  * lattice round the Bunny (the `the_expansion` model's hollow drawn at `hollow` × the Bunny's
- * radius), never touched, never absorbed by size, ignored by Abilities and Spiky Dash. Its health
+ * radius), never touched, never absorbed by size, ignored by Abilities and Cactus Spine. Its health
  * is a tug-of-war bar, `gravity` in [0, 1]: absorbing anything pulls it up by
  * `gain` × (size / r₀)³ (r₀: the Bunny's radius when it arrived), the expansion drains it at a rate ramping from `drain[0]` to
  * `drain[1]` over `ramp` s. At 1 it collapses (`collapse`: every Debris in view rushes into the
@@ -2464,12 +2532,17 @@ export const THE_EXPANSION: ExpansionTuning = {
 };
 
 export interface TierSpawnTable {
+  /**
+   * Hazards spawned in this order before any weighted draw (still within the budget, but past the
+   * caps): the start Room's teaching Hazard (MICRO_ROOMBA).
+   */
+  readonly first?: readonly string[];
   /** Alive Hazard budget at the start / end of the Tier (ramps with Tier progress). */
   budget: readonly [number, number];
   /** Seconds between spawns at the start / end of the Tier. */
   interval: readonly [number, number];
-  /** Relative weights and per-type caps. */
-  types: Readonly<Record<string, { weight: number; max: number }>>;
+  /** Relative weights and per-type caps; `elite`: spawned as an Elite (toughness 2, HAZARD_HEALTH; Elite Rooms, after phase 1). */
+  types: Readonly<Record<string, { weight: number; max: number; elite?: boolean }>>;
 }
 
 export const DIRECTOR = {
@@ -2815,7 +2888,8 @@ export interface AreaBoss {
  * at about half the absorb radius.
  */
 export const AREA_BOSSES: Readonly<Record<AreaId, AreaBoss>> = {
-  house: { id: 'robovac_9000', hits: 3, paceTier: 5, size: ROBOVAC_9000.size, lead: 0.69, arrivalDelay: 3, miniId: ROBOVAC_9000.miniId },
+  // Off the Floor (`?area=`): lead × the absorb radius keeps the arrival size it had at size 36 (0.69 × 36 ≈ 0.7527 × 33).
+  house: { id: 'robovac_9000', hits: 3, paceTier: 5, size: ROBOVAC_9000.size, lead: 0.7527, arrivalDelay: 3, miniId: ROBOVAC_9000.miniId },
   neighborhood: { id: 'street_sweeper', hits: 3, paceTier: 7, size: STREET_SWEEPER.size, lead: 0.87, arrivalDelay: 4, miniId: STREET_SWEEPER.miniId },
   city: { id: 'garbage_truck', hits: 3, paceTier: 9, size: GARBAGE_TRUCK.size, lead: 0.88, arrivalDelay: 4, miniId: GARBAGE_TRUCK.miniId },
   region: { id: 'incinerator', hits: 3, paceTier: 11, size: INCINERATOR.size, lead: 0.55, arrivalDelay: 4, miniId: INCINERATOR.miniId },

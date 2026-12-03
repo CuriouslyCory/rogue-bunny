@@ -1,20 +1,27 @@
 /**
- * Pure helpers for a Character's Hoard (Keepsake counts by "type:rarity") and Loadouts, shared by
- * the save (sanitising), MetaProgress (felting, shedding, drops) and the UI.
+ * Pure helpers for a Character's Hoard (Keepsake counts by "type:rarity", or "type+tag:rarity" for a
+ * stitched one), the shared Keepsake Hoard (shared Keepsakes from Fusing and Stitching, usable by any
+ * Character) and Loadouts, shared by the save (sanitising), MetaProgress (felting, shedding, drops,
+ * Fusing, Stitching) and the UI.
  */
 import {
   getKeepsakeType,
   hoardKey,
   HOARD_STACK_MAX,
   isLoadoutFor,
+  isSharedType,
   keepsakeTypesFor,
   LOADOUT_SLOTS,
-  MAX_RARITY,
   parseHoardKey,
   refFromStored,
+  sameKeepsake,
   type KeepsakeRef,
   type Loadout,
 } from '../data/keepsakes';
+import { KEEPSAKE_TAGS, SHARED_KEEPSAKES } from '../data/sharedKeepsakes';
+
+/** Keepsake counts by Hoard key (1–99; empty cells are left out). */
+export type HoardCells = Record<string, number>;
 
 /** One Character's Keepsakes in the save. */
 export interface CharacterHoard {
@@ -39,46 +46,79 @@ export function countOf(h: CharacterHoard | undefined, ref: KeepsakeRef): number
   return h?.hoard[hoardKey(ref)] ?? 0;
 }
 
+/** Count of one Keepsake in a set of cells (the shared Hoard). */
+export function countIn(cells: HoardCells | undefined, ref: KeepsakeRef): number {
+  return cells?.[hoardKey(ref)] ?? 0;
+}
+
 /** Adds `n` (may be negative) to a cell, bounded to 0..99. Returns the change actually applied. */
-export function addToHoard(h: CharacterHoard, ref: KeepsakeRef, n: number): number {
+export function addToCells(cells: HoardCells, ref: KeepsakeRef, n: number): number {
   const key = hoardKey(ref);
-  const before = h.hoard[key] ?? 0;
+  const before = cells[key] ?? 0;
   const after = Math.max(0, Math.min(HOARD_STACK_MAX, before + n));
-  if (after > 0) h.hoard[key] = after;
-  else delete h.hoard[key];
+  if (after > 0) cells[key] = after;
+  else delete cells[key];
   return after - before;
 }
 
-/** Every non-empty cell of a Hoard, by type order then rarity. */
-export function hoardEntries(characterId: string, h: CharacterHoard | undefined): Array<KeepsakeRef & { count: number }> {
-  const out: Array<KeepsakeRef & { count: number }> = [];
-  if (!h) return out;
-  for (const t of keepsakeTypesFor(characterId)) {
-    for (let g = 1; g <= MAX_RARITY; g++) {
-      const count = h.hoard[hoardKey({ type: t.id, rarity: g })] ?? 0;
-      if (count > 0) out.push({ type: t.id, rarity: g, count });
-    }
+/** Adds `n` (may be negative) to a Character's Hoard cell, bounded to 0..99. Returns the change actually applied. */
+export function addToHoard(h: CharacterHoard, ref: KeepsakeRef, n: number): number {
+  return addToCells(h.hoard, ref, n);
+}
+
+type Entry = KeepsakeRef & { count: number };
+
+/** Non-empty cells, by type order, then untagged before each tag (in tag order), then rarity. */
+function entriesOf(cells: HoardCells | undefined, typeOrder: readonly string[]): Entry[] {
+  if (!cells) return [];
+  const out: Entry[] = [];
+  for (const [key, count] of Object.entries(cells)) {
+    const ref = parseHoardKey(key);
+    if (ref && count > 0 && typeOrder.includes(ref.type)) out.push({ ...ref, count });
   }
-  return out;
+  const tagRank = (r: KeepsakeRef) => (r.tag ? KEEPSAKE_TAGS.indexOf(r.tag) + 1 : 0);
+  return out.sort((a, b) => typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type) || tagRank(a) - tagRank(b) || a.rarity - b.rarity);
+}
+
+/** Every non-empty cell of a Character's Hoard, by type order, tag, then rarity. */
+export function hoardEntries(characterId: string, h: CharacterHoard | undefined): Entry[] {
+  return entriesOf(h?.hoard, keepsakeTypesFor(characterId).map((t) => t.id));
+}
+
+/** Every non-empty cell of the shared Keepsake Hoard, by type order then rarity. */
+export function sharedHoardEntries(shared: HoardCells | undefined): Entry[] {
+  return entriesOf(shared, SHARED_KEEPSAKES.map((t) => t.id));
 }
 
 /**
- * Keeps the Loadout slots the Hoard can still fill (two slots of the same Keepsake need two of
- * it), in order. Drops anything that isn't the Character's or is malformed.
+ * Keeps the Loadout slots the Hoards can still fill (two slots of the same Keepsake need two of it):
+ * Ability Keepsakes from the Character's Hoard, shared ones from the shared Hoard. In order. Drops
+ * anything that isn't the Character's (or shared) or is malformed.
  */
-export function repairLoadout(characterId: string, loadout: readonly unknown[] | undefined, h: CharacterHoard | undefined): KeepsakeRef[] {
+export function repairLoadout(characterId: string, loadout: readonly unknown[] | undefined, h: CharacterHoard | undefined, shared?: HoardCells): KeepsakeRef[] {
   const out: KeepsakeRef[] = [];
   if (!Array.isArray(loadout)) return out;
-  const used = new Map<string, number>();
   for (const k of loadout) {
     if (out.length >= LOADOUT_SLOTS || !isObj(k)) continue;
     const ref = refFromStored(k);
     if (!ref || !isLoadoutFor(characterId, [ref])) continue;
-    const key = hoardKey(ref);
-    const n = (used.get(key) ?? 0) + 1;
-    if (countOf(h, ref) < n) continue;
-    used.set(key, n);
-    out.push({ type: ref.type, rarity: ref.rarity });
+    const n = out.filter((o) => sameKeepsake(o, ref)).length + 1;
+    const have = isSharedType(ref.type) ? countIn(shared, ref) : countOf(h, ref);
+    if (have < n) continue;
+    out.push(ref);
+  }
+  return out;
+}
+
+/** Sanitises the stored shared Keepsake Hoard (never throws): known shared types, counts 1–99. */
+export function sanitizeSharedHoard(raw: unknown): HoardCells {
+  const out: HoardCells = {};
+  if (!isObj(raw)) return out;
+  for (const [key, n] of Object.entries(raw)) {
+    const ref = parseHoardKey(key);
+    if (!ref || !isSharedType(ref.type) || typeof n !== 'number' || !Number.isFinite(n)) continue;
+    const c = Math.min(HOARD_STACK_MAX, Math.floor(n));
+    if (c > 0) out[hoardKey(ref)] = c;
   }
   return out;
 }
@@ -109,5 +149,5 @@ export function sanitizeCharacterHoard(characterId: string, raw: unknown): Chara
 export function sameLoadout(a: Loadout | undefined, b: Loadout | undefined): boolean {
   const x = a ?? [];
   const y = b ?? [];
-  return x.length === y.length && x.every((k, i) => k.type === y[i]!.type && k.rarity === y[i]!.rarity);
+  return x.length === y.length && x.every((k, i) => sameKeepsake(k, y[i]));
 }

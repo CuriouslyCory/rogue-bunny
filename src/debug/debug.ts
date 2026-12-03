@@ -4,6 +4,7 @@
  *   - FPS / Debris / draw-call readout in the HUD
  *   - G: grow ×1.25 radius · Shift+G: shrink · T: jump to next Tier · ]/[: sim speed ×2 / ÷2
  *   - N: clear the current area (open its exit) and roll on to the next one
+ *   - R: skip to the next Room of the Floor
  * E2E builds of the apps (src/e2e/index.ts) expose the same tools without `?debug`
  * (`exposeDebugTools`), so their Runs stay ranked.
  */
@@ -34,6 +35,12 @@ export interface DebugTools {
   setBunnyForm(form: BunnyForm): void;
   /** Clears the current area and rolls on to the next one. */
   nextArea(): void;
+  /**
+   * On a Floor: skips to the next Room (the Bunny grown to the Doors' minimum if smaller, the goal
+   * met, then through the first Door that takes it, shedding any size above its maximum, without
+   * the Floor map). No-op in the Boss Room.
+   */
+  nextRoom(): void;
   /**
    * Ends the Run as a victory without the Game's routing (no runEnded: nothing is saved) and plays
    * the ending, from shot `from` (0-based, default the first), then the results.
@@ -91,6 +98,16 @@ export function exposeDebugTools(game: Game): DebugTools {
       const next = game.run && nextArea(game.run.area);
       if (next) goTo(next);
     },
+    nextRoom() {
+      const run = game.run;
+      const f = run?.floor;
+      if (!run || !f || f.isBossRoom || run.ended) return;
+      if (run.bunny.realRadius < f.window.min) run.bunny.setRadius((f.window.min * 1.02) / run.bunny.unit);
+      f.goalProgress = Math.max(f.goalProgress, f.goalTarget);
+      run.openDoor();
+      // Through the first Door that takes the Bunny (no Floor map).
+      run.passDoor();
+    },
     playEnding(from = 0) {
       const run = game.run;
       if (!run) return;
@@ -121,6 +138,7 @@ export function installDebug(game: Game): DebugTools {
     if (e.code === 'KeyG') tools.grow(e.shiftKey ? 0.8 : 1.25);
     else if (e.code === 'KeyT') tools.nextTier();
     else if (e.code === 'KeyN') tools.nextArea();
+    else if (e.code === 'KeyR') tools.nextRoom();
     else if (e.code === 'BracketRight') tools.setTimeScale(game.loop.timeScale * 2);
     else if (e.code === 'BracketLeft') tools.setTimeScale(game.loop.timeScale / 2);
   });
@@ -139,7 +157,7 @@ export function installDebug(game: Game): DebugTools {
         run ? `${run.debris.count} debris` : '',
         run ? `r ${run.bunny.radius.toFixed(2)}` : '',
         g.loop.timeScale !== 1 ? `×${g.loop.timeScale}` : '',
-        'G grow · T tier · N next area · [ ] speed',
+        'G grow · T tier · R next room · N next area · [ ] speed',
       ]
         .filter(Boolean)
         .join(' · ');

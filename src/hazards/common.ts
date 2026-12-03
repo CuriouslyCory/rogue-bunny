@@ -8,7 +8,9 @@ import type { Rng } from '../core/rng';
 import type { Bunny } from '../entities/bunny';
 import type { Run } from '../game/run';
 import type { Hazard } from './index';
+import { SIZE_COSTS } from '../data/massHealth';
 import { canAbsorb } from '../systems/absorb';
+import { hitResistance, hitShare } from './health';
 import { passesUnder } from '../systems/collision';
 import { maxSpeedFor } from '../systems/movement';
 import { roomAt } from '../world/house';
@@ -119,15 +121,32 @@ export function suctionSpeed(bunnyMaxSpeed: number, strength: number, falloff: n
   return bunnyMaxSpeed * strength * falloff * suctionMultiplier * (invulnerable ? 0.35 : 1);
 }
 
-/** Displaces the Bunny towards (sx, sz) for one tick. Returns the pull speed applied. */
-export function applySuction(run: Run, sx: number, sz: number, strength: number, falloff: number, dt: number): number {
+/**
+ * Size has costs (docs/design.md): suction pulls a bigger Bunny less. The pull's multiplier for a
+ * Bunny of `radius` and a suction source of `sourceSize` (same units): 1 while the Bunny's mass is
+ * at most SIZE_COSTS.suction.fullMassRatio of the source's, then falling with the mass ratio, never
+ * below SIZE_COSTS.suction.min.
+ */
+export function suctionMassFactor(radius: number, sourceSize: number): number {
+  const c = SIZE_COSTS.suction;
+  if (sourceSize <= 0) return c.min;
+  const massRatio = (radius / sourceSize) ** 3;
+  if (massRatio <= c.fullMassRatio) return 1;
+  return clamp((c.fullMassRatio / massRatio) ** c.exponent, c.min, 1);
+}
+
+/**
+ * Displaces the Bunny towards (sx, sz) for one tick: `suctionSpeed`, weaker the heavier the Bunny
+ * is next to the suction source of `sourceSize` (`suctionMassFactor`). Returns the pull speed applied.
+ */
+export function applySuction(run: Run, sx: number, sz: number, strength: number, falloff: number, dt: number, sourceSize: number): number {
   const b = run.bunny;
   if (falloff <= 0 || b.hiddenFromHazards) return 0;
   const dx = sx - b.x;
   const dz = sz - b.z;
   const d = Math.hypot(dx, dz);
   if (d < 1e-3) return 0;
-  const speed = suctionSpeed(maxSpeedFor(b), strength, falloff, b.stats.get('suctionMultiplier'), b.invulnerable > 0);
+  const speed = suctionSpeed(maxSpeedFor(b), strength, falloff, b.stats.get('suctionMultiplier'), b.invulnerable > 0) * suctionMassFactor(b.radius, sourceSize);
   const step = Math.min(d, speed * dt);
   b.x += (dx / d) * step;
   b.z += (dz / d) * step;
@@ -191,7 +210,10 @@ export function separateFromBunny(run: Run, h: { x: number; z: number }, radius:
 }
 
 export interface HitSpec {
+  /** Weight of the hit (the inherited heart damage: 1 for most attacks): multiplies the hit share. */
   damage: number;
+  /** Size (absorb-rule radius, world units) of the Hazard landing it: the share grows with it (`hitShare`). */
+  size: number;
   source: string;
   knockbackCm: number;
   knockbackRadii: number;
@@ -200,10 +222,19 @@ export interface HitSpec {
   dirZ?: number;
 }
 
-/** Damages the Bunny and knocks it back from (fromX, fromZ). Returns true if damage landed. */
+/**
+ * Share of the Bunny's volume a hit from a Hazard of `size` sheds (mass is health): `hitShare`
+ * scaled by the Bunny's hit resistance (its `damageReduction` stat, `hitResistance`), then by its
+ * `hitShare` stat (Hardcore: × 1.25).
+ */
+export function bunnyHitShare(b: Bunny, size: number, weight = 1): number {
+  return hitShare(size, b.radius, weight) * hitResistance(b.stats.get('damageReduction')) * b.stats.get('hitShare');
+}
+
+/** Damages the Bunny (sheds `bunnyHitShare` of its volume) and knocks it back from (fromX, fromZ). Returns true if damage landed. */
 export function hitBunny(run: Run, fromX: number, fromZ: number, hit: HitSpec): boolean {
   const b = run.bunny;
-  if (!b.damage(hit.damage, hit.source)) return false;
+  if (!b.damage(bunnyHitShare(b, hit.size, hit.damage), hit.source)) return false;
   const dx = hit.dirX ?? b.x - fromX;
   const dz = hit.dirZ ?? b.z - fromZ;
   knockbackCm(b, dx, dz, knockbackDistance(b.radius, hit.knockbackCm, hit.knockbackRadii));

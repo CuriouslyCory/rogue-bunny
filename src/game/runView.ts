@@ -5,6 +5,7 @@ import { lerp } from '../core/math';
 import { getCharacter } from '../data/characters';
 import { getDebrisType } from '../data/debris';
 import { BunnyView } from '../entities/bunnyView';
+import { TrinketView } from '../trinkets/view';
 import { DebrisRenderer } from '../entities/debrisRenderer';
 import { DustMotes, PuffParticles } from '../fx/particles';
 import { getQuality } from '../fx/quality';
@@ -21,6 +22,8 @@ export class RunView {
   house: HouseView;
   readonly debris: DebrisRenderer;
   readonly bunny: BunnyView;
+  /** The Run's Trinkets stuck in the fur. */
+  readonly trinkets: TrinketView;
   readonly puffs: PuffParticles;
   readonly motes: DustMotes;
   /** Afternoon sun shafts through the windows (house only). */
@@ -40,6 +43,7 @@ export class RunView {
     this.house = new HouseView(run.house);
     this.debris = new DebrisRenderer(run.debris);
     this.bunny = new BunnyView(run.bunny, run.events, getCharacter(run.config.characterId).look);
+    this.trinkets = new TrinketView(run, this.bunny.trinketMount);
     this.puffs = new PuffParticles(low ? 300 : 600);
     this.motes = new DustMotes(low ? 90 : 240);
     this.sunbeams = run.area === 'house' ? new Sunbeams(run.house, low ? 15 : 40) : null;
@@ -47,6 +51,7 @@ export class RunView {
     if (this.sunbeams) this.root.add(this.sunbeams.root);
     scene.add(this.root);
     this.disposables.add(run.events.on('areaEntered', () => this.rebuildWorld()));
+    this.disposables.add(run.events.on('roomEntered', () => this.rebuildWorld()));
 
     const fur = new Color(this.bunny.look.color);
     this.disposables.add(
@@ -76,7 +81,7 @@ export class RunView {
     );
   }
 
-  /** The Run swapped areas: rebuild the static world for the new layout. */
+  /** The Run swapped areas (or Floor Rooms): rebuild the static world for the new layout. */
   private rebuildWorld(): void {
     this.house.dispose();
     this.sunbeams?.dispose();
@@ -88,6 +93,7 @@ export class RunView {
   render(alpha: number, frameDt: number, rig: CameraRig, viewportHeight = 720): void {
     const b = this.run.bunny;
     this.debris.sync();
+    this.trinkets.sync();
     this.bunny.update(alpha, frameDt);
     const x = lerp(b.prevX, b.x, alpha);
     const z = lerp(b.prevZ, b.z, alpha);
@@ -110,6 +116,7 @@ export class RunView {
 
   dispose(): void {
     this.disposables.dispose();
+    this.trinkets.dispose();
     this.bunny.dispose();
     this.debris.dispose();
     this.house.dispose();

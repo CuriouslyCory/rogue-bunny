@@ -1,6 +1,8 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { rectContains } from '../core/math';
+import { EventBus } from '../core/events';
+import { createRun } from '../game/assembly';
 import { generateHouse } from '../world/house';
 import type { HouseLayout } from '../world/types';
 import { eyesOpen } from './intro';
@@ -169,5 +171,14 @@ describe('eyesOpen', () => {
     expect(eyesOpen(0.3)).toBe(1);
     expect(eyesOpen(0.6)).toBeLessThan(0.2);
     expect(eyesOpen(2)).toBe(1);
+  });
+});
+
+describe('the intro on a Floor', () => {
+  it('has a stage in every House Run: the start Room is the Living room, its couch over the Bunny', () => {
+    for (const seed of Array.from({ length: 20 }, (_, i) => `s${i}`)) {
+      const run = createRun(new EventBus(), { seed, characterId: 'lint' }, { hazards: false, pickups: false, abilities: false });
+      expect(introStage(run.house), seed).not.toBeNull();
+    }
   });
 });

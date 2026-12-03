@@ -71,6 +71,8 @@ export class Mop extends BaseHazard {
     readonly cfg: MopTuning = MOP,
   ) {
     super(id, def, x, z, cfg.size, cfg.modelId);
+    // Gone Rogue health (the House's Mop): the front and the wet pad hurt; the rear and sides can be hit.
+    this.initHealth(cfg.health);
     this.recoilHeight = cfg.height;
     this.model.scale.setScalar(cfg.size / cfg.modelSize);
     // Absolute margins are real cm (4 cm inset, 60 cm fallback leg, 60 cm/s puddle budget).
@@ -204,7 +206,7 @@ export class Mop extends BaseHazard {
   onContact(run: Run): void {
     const c = this.cfg;
     if (bunnySheltered(run, c.height)) return;
-    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii })) this.recoilFor = HAZARD_RECOIL;
+    if (!this.stunned && this.recoilFor <= 0 && hitBunny(run, this.x, this.z, { size: this.size, damage: c.damage, source: this.def.id, knockbackCm: c.knockbackCm, knockbackRadii: c.knockbackRadii })) this.recoilFor = HAZARD_RECOIL;
     separateFromBunny(run, this, this.size, c.height);
   }
 
@@ -224,6 +226,7 @@ export class Mop extends BaseHazard {
 export const mopDef = hazardRegistry.register({
   id: 'mop',
   name: 'Mop',
+  description: 'A robot mop. Its front and wet pad hurt, and its trail slows; Dash into its rear or sides.',
   footprint: tuningFootprint(MOP),
   mass: MOP.mass,
   modelId: 'mop',

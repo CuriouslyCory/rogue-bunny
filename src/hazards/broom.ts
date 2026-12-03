@@ -3,6 +3,10 @@
  * the Bunny when it is near), then sweeps the bristle head through the arc. Getting hit
  * during the sweep: 1 damage + a big knockback along the sweep. The head is solid otherwise.
  * It aims at Lint's Decoy instead while the Decoy is within its aggro range.
+ *
+ * Gone Rogue health (the House's robot sweeping arm, BROOM.health): its bristle head faces the way
+ * it sweeps (`yaw`: along the last or coming sweep), so the sweep hurts and the head's sides (towards
+ * the pivot and away from it) are its weak point.
  */
 import { Box3, Vector3 } from 'three';
 import type { Rng } from '../core/rng';
@@ -40,6 +44,7 @@ export class Broom extends BaseHazard {
     this.pivotX = x;
     this.pivotZ = z;
     this.shape = { kind: 'circle', radius: BROOM.headRadius };
+    this.initHealth(BROOM.health);
     this.angle = rng.range(-Math.PI, Math.PI);
     this.timer = randomIn(rng, BROOM.idle);
     this.alignModel();
@@ -63,9 +68,12 @@ export class Broom extends BaseHazard {
     return BROOM.sweepTime / run.difficulty.hazardSpeed;
   }
 
+  /** Puts the head at the end of the arm, facing along the sweep (the last one, or the one coming). */
   private placeHead(): void {
     this.x = this.pivotX + Math.sin(this.angle) * BROOM.sweepRadius;
     this.z = this.pivotZ + Math.cos(this.angle) * BROOM.sweepRadius;
+    const s = Math.sign(this.to - this.from) || 1;
+    this.yaw = wrapAngle(this.angle + (s * Math.PI) / 2);
   }
 
   protected tick(dt: number, run: Run): void {
@@ -131,6 +139,7 @@ export class Broom extends BaseHazard {
       const rz = b.z - this.pivotZ;
       const rn = Math.hypot(rx, rz) || 1;
       hitBunny(run, this.x, this.z, {
+        size: this.size,
         damage: BROOM.damage,
         source: this.def.id,
         knockbackCm: BROOM.knockbackCm,
@@ -146,6 +155,7 @@ export class Broom extends BaseHazard {
 export const broomDef = hazardRegistry.register({
   id: 'broom',
   name: 'Broom',
+  description: 'A robot sweeping arm. Its bristle sweep hurts; Dash into the sides of its head.',
   // Deliberate envelope: half the sweep around the pivot (not the bristle head), at head height.
   footprint: { radius: BROOM.sweepRadius * 0.5, height: HEAD_HEIGHT },
   mass: BROOM.mass,

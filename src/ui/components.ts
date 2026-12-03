@@ -178,7 +178,7 @@ export function segmented<T extends string>(opts: SegmentedOptions<T>): { el: HT
   return { el, set };
 }
 
-const FOCUSABLE = 'button:not([disabled]):not([hidden]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'button:not([disabled]):not([hidden]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Visible focusable elements inside `root`, in DOM order. */
 export function focusables(root: HTMLElement): HTMLElement[] {
@@ -192,7 +192,7 @@ export function focusFirst(root: HTMLElement, preferred?: HTMLElement | null): v
 
 /**
  * Arrow-key navigation between focusable controls of a menu screen. Up/Down move focus;
- * Left/Right do too unless a slider has focus. Returns true if handled.
+ * Left/Right do too unless a slider has focus. A focused select keeps its arrows. Returns true if handled.
  */
 export function handleMenuKeys(e: KeyboardEvent, root: HTMLElement): boolean {
   const vertical = e.code === 'ArrowDown' || e.code === 'ArrowUp';
@@ -200,6 +200,7 @@ export function handleMenuKeys(e: KeyboardEvent, root: HTMLElement): boolean {
   if (!vertical && !horizontal) return false;
   const active = document.activeElement as HTMLElement | null;
   if (active instanceof HTMLInputElement && (horizontal || active.type !== 'range')) return false;
+  if (active instanceof HTMLSelectElement) return false;
   const items = focusables(root);
   if (items.length === 0) return false;
   const i = active ? items.indexOf(active) : -1;

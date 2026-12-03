@@ -1,5 +1,6 @@
-/** Fluff (meta currency) earned per Run. Formula from docs/legacy/design.md. */
+/** Fluff (meta currency) earned per Run. Formula from docs/legacy/design.md, plus Lint left over (docs/design.md, "Meta progression"). */
 import { AREAS } from "../data/areas";
+import { CURRENCY } from "../data/currency";
 import { getDifficulty } from "../data/difficulty";
 import { AreaProgress, type ClearedFlag } from "../game/areaProgress";
 import type { RunEndReason } from "../game/runStats";
@@ -43,7 +44,7 @@ export const CLEARED_FLUFF_MULTIPLIERS: Readonly<Record<AreaId, number | null>> 
 /** What the formula reads: a full `RunStats`, or a ledger row's bounded `CreditStats` (docs/adr/0003). */
 type FluffStats = Pick<
   CreditStats,
-  "maxRadius" | "debrisAbsorbed" | "tierReached" | "difficulty" | "areas" | ClearedFlag
+  "maxRadius" | "debrisAbsorbed" | "tierReached" | "difficulty" | "areas" | "currency" | ClearedFlag
 >;
 
 /**
@@ -78,8 +79,13 @@ export function fluffRadiusTerm(
   );
 }
 
+/** Lint term: Lint left at the end × `CURRENCY.fluffPerUnit` (0.1: 10 Lint is 1 Fluff before the multipliers). */
+export function fluffCurrencyTerm(stats: Pick<CreditStats, "currency">): number {
+  return Math.max(0, stats.currency ?? 0) * CURRENCY.fluffPerUnit;
+}
+
 /**
- * floor((tierReached × 4 + radius term + debrisAbsorbed / 1000) × multiplier × difficulty):
+ * floor((tierReached × 4 + radius term + debrisAbsorbed / 1000 + Lint term) × multiplier × difficulty):
  * multiplier 1.75 on victory, otherwise the furthest cleared Area's (`CLEARED_FLUFF_MULTIPLIERS`:
  * 1.25 for the house up to 1.7 for the galaxy; 1 when none was cleared); difficulty 1 on Casual, 2 on Arcade, 5 on Hardcore
  * (`DifficultyDef.fluff`). Tier reached is the main term, so a Casual win pays about 100 and a
@@ -89,7 +95,8 @@ export function fluffForRun(reason: RunEndReason, stats: FluffStats): number {
   const base =
     stats.tierReached * 4 +
     fluffRadiusTerm(stats) +
-    stats.debrisAbsorbed / 1000;
+    stats.debrisAbsorbed / 1000 +
+    fluffCurrencyTerm(stats);
   const mult =
     reason === "victory"
       ? VICTORY_FLUFF_MULTIPLIER

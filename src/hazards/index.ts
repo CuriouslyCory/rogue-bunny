@@ -6,14 +6,22 @@
  * The HazardManager (a System) owns live Hazards: it calls update(), adds/removes their
  * object3d under run.entityRoot, and resolves Bunny contact generically:
  *   - hazard.size <= Bunny radius × absorbRatio → absorbed (growth via run.absorbMass,
- *     hazard.onAbsorbed, hazardRemoved {absorbed: true})
+ *     hazard.onAbsorbed, hazardRemoved {absorbed: true}); never for a Hazard with `health`
+ *     (Broken, not outgrown) unless its health is `absorbable` (a boss's outgrow path)
  *   - otherwise, if `manager.contactOverride` is set and returns true for it, that handled the
  *     contact (src/abilities: Tumble's Amass swallows small Hazards and stops charging bosses)
+ *   - otherwise, for a Hazard with `health`, contact on its weak point (`inWeakPoint`, or anywhere
+ *     while stunned) never hurts the Bunny: a Dash there lands once per Dash (`landDash`: `dashHit`
+ *     damage, `hazardDamaged` with cause 'dash', then `onDamaged`), and a Hazard whose health runs
+ *     out is Broken (`breakHazard`: scrap, `hazardBroken`, onBroken, hazardRemoved {absorbed: false})
  *   - otherwise → hazard.onContact(run) (deal damage, knockback, suction... your call); while the
  *     Hazard ignores the Bunny (`ignoresBunnyFor`; ignoresBunny) it runs with `bunny.harmless`
  *     set, so it still separates its body but its hit lands nothing
  *   An `intangible` Hazard (the Expansion) never touches, so none of these apply to it.
- * Status effects (stun, clog, Grounded, Unnoticed) and boss Hits go through `manager.status`
+ * Abilities and Perks deal damage in Dash units through the same rule (docs/design.md, "Abilities"):
+ * `damageHazard(h, dashes, cause)` (Discharge, Amass) deals `dashes` × what a Dash would deal, and
+ * nothing while a Dash would be too small; Smother lands a whole Dash (`landDash`, cause 'smother').
+ * Status effects (stun, clog, Grounded, Unnoticed, slowed: the update runs at `slowFactor` × dt) and boss Hits go through `manager.status`
  * (./status.ts), which the manager ticks once per frame before any Hazard updates.
  * Spawning policy is pluggable via `manager.director`.
  */
@@ -24,8 +32,11 @@ import type { Rng } from '../core/rng';
 import type { Run } from '../game/run';
 import { SYSTEM_ORDER, type System } from '../game/system';
 import { canAbsorb } from '../systems/absorb';
-import { ignoresBunny } from './common';
-import { HazardStatus, type StunCause } from './status';
+import { ignoresBunny, knockbackCm, pushBunnyOut } from './common';
+import { dashHit, dropScrap, type DashHit, type HazardHealth } from './health';
+import type { Debris } from '../entities/debris';
+import { HAZARD_HEALTH, type WeakArc } from '../data/massHealth';
+import { HazardStatus, isStunned, slowFactor, type StunCause } from './status';
 import type { RoomType } from '../world/types';
 import './events';
 
@@ -52,7 +63,7 @@ export interface Hazard {
   readonly ranged?: boolean;
   /**
    * Not a body (the Expansion): never touches the Bunny or the Decoy (`HazardManager.touches` is
-   * false), so it is never absorbed or contacted, and Abilities and Spiky Dash ignore it.
+   * false), so it is never absorbed or contacted, and Abilities and Cactus Spine ignore it.
    */
   readonly intangible?: boolean;
   /** Seconds of Stun left: no movement or attacks. Written only by HazardStatus (./status.ts), like the timers below. */
@@ -66,6 +77,35 @@ export interface Hazard {
    * chasing it and no contact damage. Read through ignoresBunny.
    */
   readonly ignoresBunnyFor?: number;
+  /** Seconds this Hazard stays slowed (Chewing Gum, the Sticky set), at `slowFactor` × its pace. */
+  readonly slowedFor?: number;
+  readonly slowFactor?: number;
+  /**
+   * Hazard health (src/hazards/health.ts): Broken by Dashes into the weak point, never absorbed by
+   * size (unless `absorbable`). Without it the inherited absorb rule applies.
+   */
+  readonly health?: HazardHealth;
+  /** Facing (radians about +Y; 0 faces +Z), for Hazards that have one (`BaseHazard`). */
+  readonly yaw?: number;
+  /**
+   * Its weak point as arcs of its body off its facing `yaw` (src/data/massHealth.ts WEAK_POINTS:
+   * the rear and sides, both ends, both sides, or the whole body): the Bunny's centre on one of
+   * them is on it (`onWeakPoint`). Undefined: none. `BaseHazard` builds `inWeakPoint` and the
+   * weak-point arcs on its floor ring from it.
+   */
+  readonly weakArcs?: readonly WeakArc[];
+  /** An Elite (toughness 2: HAZARD_HEALTH.toughness.elite), raised by `makeElite`. */
+  readonly elite?: boolean;
+  /** Raises it to an Elite before it takes damage (a spawn table entry's `elite`); true if it is one now. */
+  makeElite?(): boolean;
+  /** True if the Bunny centred at (x, z) touches this Hazard's weak point, its arcs widened by `widen` radians each edge (Thumbtack; while stunned the whole body is one). */
+  inWeakPoint?(x: number, z: number, widen?: number): boolean;
+  /** A Dash into the weak point took `damage` health (not called for the Dash that breaks it). */
+  onDamaged?(run: Run, damage: number): void;
+  /** Its health ran out: Broken (scrap already dropped; removed at the end of the tick). */
+  onBroken?(run: Run): void;
+  /** Separates its body from the Bunny after a weak-point contact (default: pushes the Bunny out of its shape). */
+  separate?(run: Run): void;
   /** Reaction to a stun HazardStatus just applied (a boss drops its charge); the stun itself is `stunnedFor`. */
   onStunned?(cause: StunCause, seconds: number): void;
   /** Bunny touches the Hazard and is too small to absorb it. */
@@ -98,6 +138,11 @@ export function tuningFootprint(cfg: { readonly size: number; readonly height: n
 export interface HazardDef {
   id: string;
   name: string;
+  /**
+   * What it is and where to hit it, in a line (the House's Hazards: HOMEBASE's smart-home devices,
+   * docs/design.md "Weak points"). Not shown in play yet; optional for the Areas past the House.
+   */
+  description?: string;
   /** Placement footprint used by every spawn path. */
   footprint: HazardFootprint;
   /**
@@ -118,6 +163,20 @@ export const hazardRegistry = new Registry<HazardDef>('hazard');
 
 /** Pluggable spawn policy, called every tick before Hazards update. */
 export type HazardDirector = (dt: number, run: Run, manager: HazardManager) => void;
+
+/**
+ * What damaged or broke a Hazard: a Dash into its weak point, or an Ability or Perk dealing damage
+ * in Dash units (Discharge, Amass, Smother). 'other': broken by a test or debug call.
+ */
+export type DamageCause = 'dash' | 'discharge' | 'amass' | 'smother' | 'trinket' | 'other';
+
+/** What `damageHazard` did. */
+export interface HazardDamage extends DashHit {
+  /** Its health ran out: Broken (scrap on the floor). */
+  broken: boolean;
+  /** The scrap it dropped when Broken (empty otherwise). */
+  scrap: Debris[];
+}
 
 /** Ability contact handler (installed by src/abilities): true if it handled the contact, so onContact is skipped. */
 export type ContactOverride = (run: Run, hazard: Hazard) => boolean;
@@ -142,9 +201,11 @@ export class HazardManager implements System {
     this.status = new HazardStatus(run);
   }
 
-  spawn(defId: string, x: number, z: number): Hazard {
+  /** Spawns `defId` at (x, z); `elite`: raised to an Elite (`makeElite`) if it has health. */
+  spawn(defId: string, x: number, z: number, opts: { elite?: boolean } = {}): Hazard {
     const def = hazardRegistry.require(defId);
     const h = def.create(this.run, x, z, this.nextId++, this.rng);
+    if (opts.elite) h.makeElite?.();
     this.hazards.push(h);
     if (h.object3d) this.run.entityRoot.add(h.object3d);
     this.run.events.emit('hazardSpawned', { hazardId: h.id, defId });
@@ -177,12 +238,16 @@ export class HazardManager implements System {
     absorbed.clear();
     for (const h of [...this.hazards]) {
       if (h.dead) continue;
-      h.update(dt, run);
+      h.update(dt * slowFactor(h), run);
       if (h.dead || !HazardManager.touches(run, h)) continue;
-      if (canAbsorb(b.radius, b.stats.get('absorbRatio'), h.size)) {
+      if ((!h.health || h.health.opts.absorbable) && canAbsorb(b.radius, b.stats.get('absorbRatio'), h.size)) {
         this.absorb(h);
         if (run.ended) break;
-      } else if (!this.contactOverride?.(run, h)) {
+      } else if (this.contactOverride?.(run, h)) {
+        // Handled (an Ability).
+      } else if (h.health && this.weakPointContact(run, h)) {
+        if (run.ended) break;
+      } else {
         // A Hazard ignoring the Bunny still collides with it, but its hit lands nothing (no
         // damage, so no knockback, sticking or recoil either).
         b.harmless = ignoresBunny(h);
@@ -218,6 +283,82 @@ export class HazardManager implements System {
     this.absorbedNow.add(h);
     run.events.emit('hazardAbsorbed', { hazardId: h.id, defId: h.def.id, size: h.size, radius: b.radius, boss: !!h.def.boss });
     h.onAbsorbed?.(run);
+  }
+
+  /**
+   * The Bunny touches a Hazard with health: on its weak point (or anywhere while it is stunned) the
+   * contact never hurts the Bunny, and a Dash deals damage once per Dash (`dashHit`; too small: it
+   * bounces off). Returns false off the weak point (the caller runs onContact).
+   */
+  private weakPointContact(run: Run, h: Hazard): boolean {
+    const b = run.bunny;
+    const hp = h.health!;
+    if (!isStunned(h) && !(h.inWeakPoint?.(b.x, b.z, b.weakPointWiden) ?? false)) return false;
+    if (b.dashing && hp.lastDash !== b.dashCount && !h.dead) {
+      hp.lastDash = b.dashCount;
+      this.landDash(h, 'dash');
+    }
+    if (h.dead) return true;
+    if (h.separate) h.separate(run);
+    else pushBunnyOut(run, h.x, h.z, h.shape.kind === 'circle' ? h.shape.radius : Math.max(h.shape.halfW, h.shape.halfD));
+    return true;
+  }
+
+  /**
+   * A Dash lands on a Hazard's weak point (or what counts as one: Smother touching a clogged
+   * Hazard): `dashHit` damage (`hazardDamaged`; nothing when too small), the Dash ends against its
+   * body and the Bunny bounces back; then the Hazard is Broken if its health ran out, else
+   * `onDamaged`. Needs `health`; the caller keeps the once-per-Dash bookkeeping.
+   */
+  landDash(h: Hazard, cause: 'dash' | 'smother'): DashHit {
+    const run = this.run;
+    const b = run.bunny;
+    const hp = h.health!;
+    const hit = dashHit(b.radius, hp.size, hp.toughness);
+    hp.damage += hit.damage;
+    // Emitted while the Bunny is still dashing: Cactus Spine stuns on it (src/trinkets/system.ts).
+    run.events.emit('hazardDamaged', { hazardId: h.id, defId: h.def.id, damage: hit.damage, tooSmall: hit.tooSmall, health: hp.left, maxHealth: hp.max, boss: !!h.def.boss, cause });
+    // Landed or not, the Dash ends against its body and the Bunny bounces back.
+    b.dashTime = 0;
+    knockbackCm(b, b.x - h.x, b.z - h.z, b.radius * HAZARD_HEALTH.dashBounceRadii);
+    if (hp.broken) this.breakHazard(h, cause);
+    else if (hit.damage > 0) h.onDamaged?.(run, hit.damage);
+    return hit;
+  }
+
+  /**
+   * An Ability deals `dashes` Dashes' worth of damage to a Hazard with health (docs/design.md,
+   * "Abilities": the same unit and rule as a Dash): `dashes` × `dashHit` from the Bunny's mass, and
+   * nothing while a Dash would be too small. No bounce and no `onDamaged` (a boss's stun is not cut
+   * short). Emits hazardDamaged with `cause`; breaks the Hazard if its health ran out. A Hazard
+   * without health, or already dead, takes nothing.
+   */
+  damageHazard(h: Hazard, dashes: number, cause: Exclude<DamageCause, 'dash' | 'smother' | 'other'>): HazardDamage {
+    const run = this.run;
+    const hp = h.health;
+    if (!hp || h.dead || dashes <= 0) return { damage: 0, tooSmall: false, broken: false, scrap: [] };
+    const one = dashHit(run.bunny.radius, hp.size, hp.toughness);
+    const damage = one.damage * dashes;
+    hp.damage += damage;
+    run.events.emit('hazardDamaged', { hazardId: h.id, defId: h.def.id, damage, tooSmall: one.tooSmall, health: hp.left, maxHealth: hp.max, boss: !!h.def.boss, cause });
+    const broken = hp.broken;
+    return { damage, tooSmall: one.tooSmall, broken, scrap: broken ? this.breakHazard(h, cause) : [] };
+  }
+
+  /**
+   * Breaks a Hazard now (its health ran out, or Amass swallowed it): drops its scrap (`dropScrap`),
+   * emits hazardBroken and calls onBroken; it is removed at the end of this tick with
+   * hazardRemoved { absorbed: false }. Returns the scrap that landed.
+   */
+  breakHazard(h: Hazard, cause: DamageCause = 'other'): Debris[] {
+    if (h.dead) return [];
+    const run = this.run;
+    h.dead = true;
+    const pieces = h.health?.opts.scrapPieces ?? HAZARD_HEALTH.scrapPieces.normal;
+    const scrap = dropScrap(run, this.rng, h.x, h.z, h.health?.size ?? h.size, pieces);
+    run.events.emit('hazardBroken', { hazardId: h.id, defId: h.def.id, size: h.size, boss: !!h.def.boss, cause, x: h.x, z: h.z });
+    h.onBroken?.(run);
+    return scrap;
   }
 
   private removeHazard(h: Hazard, absorbed: boolean): void {

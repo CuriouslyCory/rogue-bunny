@@ -9,8 +9,8 @@
  *                  the usual i-frames and no knockback (hitBunny only knocks back when damage
  *                  lands). It recharges after mattedCoatRecharge s without taking damage: any hit
  *                  that lands (bunnyDamaged) restarts the count.
- *   Shedding       each heart emptied by a hit (bunnyDamaged; fractional hits count when they
- *                  empty a heart) drops sheddingPieces hair clumps around Tumble, each worth
+ *   Shedding       each hit that lands (bunnyDamaged, not a lethal one; mass is health)
+ *                  drops sheddingPieces hair clumps around Tumble, each worth
  *                  sheddingVolume × Tumble's volume when re-absorbed. It's free volume: Tumble
  *                  loses nothing. Pieces are sized like shed mass (planShed: growth factor, the
  *                  Area's growth and the type's mass) and stay absorbable (more, smaller pieces if
@@ -45,7 +45,7 @@ declare module '../core/events' {
     furCoatBlocked: { source: string };
     /** Matted Coat is charged again. */
     furCoatRecharged: Record<string, never>;
-    /** Shedding dropped hair clumps after a heart was lost. */
+    /** Shedding dropped hair clumps after a hit landed. */
     hairShed: { pieces: number; volume: number };
     /** Heavy Landing's shockwave; `radius` is its reach from Tumble's centre (world units). */
     heavyLanding: { x: number; z: number; radius: number; hit: number };
@@ -105,7 +105,7 @@ export class TumblePerks implements System {
     run.disposables.add(
       run.events.on('bunnyDamaged', (e) => {
         this.coatTimer = 0;
-        this.shed(e.health, e.amount);
+        if (!e.lethal) this.shed();
       }),
     );
   }
@@ -190,15 +190,13 @@ export class TumblePerks implements System {
     return hit;
   }
 
-  /** Shedding: hair clumps for each heart a hit emptied (see file header). Returns pieces placed. */
-  private shed(health: number, amount: number): number {
+  /** Shedding: hair clumps for each hit that lands (see file header). Returns pieces placed. */
+  private shed(): number {
     const run = this.run;
     const stacks = run.perkStacks('shedding');
-    if (stacks <= 0 || health <= 0 || run.ended) return 0;
-    const hearts = Math.ceil(health + amount - 1e-9) - Math.ceil(health - 1e-9);
-    if (hearts <= 0) return 0;
+    if (stacks <= 0 || run.ended) return 0;
     const b = run.bunny;
-    const pieces = perStack(FX.sheddingPieces, stacks)! * hearts;
+    const pieces = perStack(FX.sheddingPieces, stacks)!;
     const fraction = FX.sheddingVolume * pieces;
     const ratio = b.stats.get('absorbRatio');
     const hair = run.debris.types.find((t) => t.id === HAIR_DEBRIS && (t.area ?? 'house') === run.area);

@@ -14,7 +14,8 @@
  * their own orbit inside the fur and the big disc's lint puffs up round them (BlackHoleCluster).
  * Appearance comes from a BunnyLook (the Character `look`), see bunnyLook.ts.
  *
- * Hierarchy: root (x, r·squashY, z) → body (yaw = heading, squash scale) → roll (fur, Debris)
+ * Hierarchy: root (x, r·squashY, z) → body (yaw = heading, squash scale) → roll (fur, Debris,
+ *                                                                          trinketMount)
  *                                                                        → eyes
  */
 import {
@@ -192,6 +193,8 @@ export class BunnyView {
   private readonly eyes = new Group();
   /** Extra props worn on the body (cheats: the party hat), in units of the Bunny's radius; turns with the heading. */
   readonly accessories = new Group();
+  /** The Run's Trinkets stuck in the fur (src/trinkets/view.ts), in the rolling frame, in units of the Bunny's radius. */
+  readonly trinketMount = new Group();
   private readonly pupils: Group[] = [];
   private readonly lids: Mesh[] = [];
   private readonly ball: Mesh;
@@ -235,6 +238,8 @@ export class BunnyView {
   private squeezeView = 1;
   /** 0..1 eased Amass channel (compacts the ball and makes it shiver). */
   private plantView = 0;
+  /** Cut off in a pocket (bunny.pocketRadius, src/systems/pocket.ts): 0 no, 1 yes (smoothed). */
+  private pocketView = 0;
   private wasDashing = false;
   /**
    * The intro (src/story/intro.ts): how open the eyes are, 0..1 (null: open, blinking on their own),
@@ -335,6 +340,7 @@ export class BunnyView {
     if (bunny.form === 'black_hole') this.holeGrow = 1;
     if (bunny.form === 'black_hole' && bunny.unit === AREAS.universe.unit) this.clusterGrow = 1;
 
+    this.rollGroup.add(this.trinketMount);
     this.body.add(this.rollGroup);
     this.buildEyes();
     this.body.add(this.eyes);
@@ -621,10 +627,14 @@ export class BunnyView {
     // Amass: compact into a dense core that shivers with the strain.
     this.plantView = lerp(this.plantView, b.amassing ? 1 : 0, Math.min(1, dt * 14));
     const plantWide = (1 - this.plantView * 0.1) * (1 + this.plantView * 0.025 * Math.sin(this.time * 47));
-    const sz = (((1 + st) * (1 + sq * 0.5)) / this.squeezeView) * plantWide;
+    // Cut off in a pocket: squashed flat and wide (it moves slower until it is out).
+    this.pocketView = lerp(this.pocketView, b.pocketRadius !== null ? 1 : 0, Math.min(1, dt * 8));
+    const pocketFlat = 1 - this.pocketView * 0.2;
+    const pocketWide = 1 + this.pocketView * 0.1;
+    const sz = (((1 + st) * (1 + sq * 0.5)) / this.squeezeView) * plantWide * pocketWide;
     const sxy = 1 / Math.sqrt(1 + st);
-    const sy = sxy * (1 - sq) * plantWide;
-    const sx = sxy * (1 + sq * 0.5) * this.squeezeView * plantWide;
+    const sy = sxy * (1 - sq) * plantWide * pocketFlat;
+    const sx = sxy * (1 + sq * 0.5) * this.squeezeView * plantWide * pocketWide;
     this.body.scale.set(sx, sy, sz);
     this.body.rotation.y = this.heading;
     this.root.position.set(x, r * sy, z);
@@ -634,6 +644,7 @@ export class BunnyView {
     this.rollGroup.quaternion.copy(_q).multiply(b.rollQuat);
     this.ball.scale.setScalar(r);
     this.shells.scale.setScalar(r);
+    this.trinketMount.scale.setScalar(r);
     // Mountain peaks in the fur while in the Continent (grow in after the leap).
     const continent = b.unit === AREAS.continent.unit;
     if (continent) this.peaks ??= this.buildPeaks();

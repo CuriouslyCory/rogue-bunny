@@ -1,8 +1,8 @@
 /**
- * Perk extension point. The twelve design Perks are registered in ./perks.ts.
+ * Perk extension point. The eleven shared Perks and the Character Perks are registered in ./perks.ts.
  * run.applyPerk(id) tracks stacks, calls def.apply(run, stacks) and emits perkApplied.
  * Typical apply: run.bunny.stats.add({ stat: 'speed', op: 'mul', value: 1.1, source: `perk:${id}` }).
- * Drafting (pick 1 of perkChoices per Tier crossed) is run.perkDraft (./draft.ts), shown by
+ * Drafting (pick 1 of perkChoices per Room reward on a Floor, per Tier crossed off one) is run.perkDraft (./draft.ts), shown by
  * src/ui/screens/perkDraft.ts.
  */
 import { Registry } from '../core/registry';

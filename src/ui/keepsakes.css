@@ -590,3 +590,115 @@
   font-size: var(--fs-xs);
   font-weight: 700;
 }
+
+/* --- Fusing (end of Run) --- */
+
+.fuse-bonus {
+  margin: 0;
+  font-weight: 700;
+  color: var(--accent);
+}
+.fuse-trinkets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+.fuse-trinket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 112px;
+  padding: 22px 10px 10px;
+  border-radius: var(--radius-md, 12px);
+  border: 2px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 var(--fs-sm) / 1.2 var(--font-display);
+  cursor: pointer;
+}
+.fuse-trinket.picked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--paper));
+}
+.fuse-trinket:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.fuse-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+.fuse-slot {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+}
+.fuse-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.fuse-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fuse-from,
+.fuse-hint,
+.fuse-status {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-soft);
+}
+.fuse-new {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--paper);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+/* --- Under the Couch: shared Keepsakes, Stitching, the recipe book --- */
+
+.utc-shared-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.utc-stitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+.utc-stitch select {
+  max-width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--radius-pill);
+  border: 2px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 var(--fs-sm) / 1.2 var(--font-display);
+}
+.utc-section-head {
+  margin: 16px 0 6px;
+  font: 700 var(--fs-md, 1rem) / 1.2 var(--font-display);
+}
+.utc-book {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+.utc-book td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--line);
+}
+.utc-book .unknown {
+  color: var(--ink-soft);
+}

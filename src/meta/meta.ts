@@ -1,13 +1,16 @@
 /**
  * Meta-progression on top of SaveStore: Fluff wallet, Upgrade purchases, Run awards,
- * last Character and Difficulty, settings, and each Character's Keepsake Hoard (credit, Felting,
- * shedding, the remembered Loadout). `getMeta()` returns the browser singleton (localStorage).
+ * last Character and Difficulty, settings, each Character's Keepsake Hoard (credit, Felting,
+ * shedding, the remembered Loadout), and the shared Keepsakes (Fusing, Stitching, the recipe book;
+ * rules in ./fusing.ts). `getMeta()` returns the browser singleton (localStorage).
  *
  * Every check that decides a write (can this be afforded? is the Keepsake still there?) runs inside
  * the store's update callback, on the freshly read save, so another tab's spend is never undone.
  */
 import type { DifficultyId } from '../data/difficulty';
-import { FELT_INPUT, feltCeiling, feltCost, getKeepsakeType, HOARD_STACK_MAX, MAX_RARITY, shedValue, type KeepsakeRef, type Loadout } from '../data/keepsakes';
+import { copyRef, FELT_INPUT, feltCeiling, feltCost, getKeepsakeType, HOARD_STACK_MAX, isSharedType, MAX_RARITY, shedValue, type KeepsakeRef, type Loadout } from '../data/keepsakes';
+import { PROGRESS_BOUNDS } from '../shared/progress';
+import { getUnlock } from '../data/unlocks';
 import { getUpgrade } from '../data/upgrades';
 import type { StatModifier } from '../entities/stats';
 import type { RunEndReason } from '../game/runStats';
@@ -15,7 +18,8 @@ import { CREDITED_RUNS_MAX, type CreditStats } from '../shared/runCredit';
 import { AREA_ORDER } from '../world/types';
 import { CreditedRunsMirrorStore } from './creditedRuns';
 import { fluffForRun } from './fluff';
-import { addToHoard, countOf, emptyCharacterHoard, hasKeepsakes, repairLoadout, sameLoadout, type CharacterHoard } from './hoard';
+import { stitchPlan, type Fused, type StitchInput, type StitchPlan } from './fusing';
+import { addToCells, addToHoard, countIn, countOf, emptyCharacterHoard, hasKeepsakes, repairLoadout, sameLoadout, type CharacterHoard, type HoardCells } from './hoard';
 import { browserStorage, browserStorageEvents, type KeyValueStorage, type SaveData, type SaveSettings, SaveStore, type StorageEventSource, type StoreStatus } from './save';
 import { levelOf, upgradeCost, upgradeModifiers } from './upgrades';
 
@@ -28,6 +32,8 @@ declare module '../core/events' {
      */
     fluffAwarded: { runKey: string; amount: number; total: number; reason: RunEndReason; pending: boolean };
     upgradePurchased: { upgradeId: string; level: number; cost: number; fluffLeft: number };
+    /** An unlock was bought in the Shop (src/data/unlocks.ts). */
+    unlockPurchased: { unlockId: string; cost: number; fluffLeft: number };
   }
 }
 
@@ -86,28 +92,54 @@ export type FeltResult = (FeltCheck & { ok: false }) | { ok: true; result: Keeps
 
 export type ShedResult = { ok: true; fluff: number } | { ok: false; reason: 'unknown' | 'none' };
 
-/** Drops Loadout slots the Hoard can no longer fill (after Felting, shedding or a swap). */
+/** Drops Loadout slots the Hoards can no longer fill (after Felting, shedding, Stitching or a swap). */
 function repairStoredLoadout(d: SaveData, characterId: string): void {
   const l = d.lastLoadout[characterId];
   if (!l) return;
-  const repaired = repairLoadout(characterId, l, d.characters[characterId]);
+  const repaired = repairLoadout(characterId, l, d.characters[characterId], d.sharedHoard);
   if (repaired.length) d.lastLoadout[characterId] = repaired;
   else delete d.lastLoadout[characterId];
 }
 
-/** Whether `d` allows Felting three of `ref` (see FeltCheck). */
-function feltCheckOn(d: SaveData, characterId: string, ref: KeepsakeRef): FeltCheck {
-  const h = d.characters[characterId];
-  const ceiling = feltCeiling(h?.bossesBeaten ?? []);
-  if (getKeepsakeType(ref.type)?.characterId !== characterId) return { ok: false, reason: 'unknown', ceiling };
+/** The same for every Character (a shared Keepsake can sit in any Character's Loadout). */
+function repairAllLoadouts(d: SaveData): void {
+  for (const id of Object.keys(d.lastLoadout)) repairStoredLoadout(d, id);
+}
+
+/** Whether `d` allows Felting three of `ref` (see FeltCheck). `characterId` null: a shared Keepsake (no ceiling). */
+function feltCheckOn(d: SaveData, characterId: string | null, ref: KeepsakeRef): FeltCheck {
+  const h = characterId === null ? undefined : d.characters[characterId];
+  const cells = characterId === null ? d.sharedHoard : h?.hoard;
+  const ceiling = characterId === null ? MAX_RARITY : feltCeiling(h?.bossesBeaten ?? []);
+  const type = getKeepsakeType(ref.type);
+  if (!type || type.characterId !== characterId) return { ok: false, reason: 'unknown', ceiling };
   if (ref.rarity >= MAX_RARITY) return { ok: false, reason: 'max', ceiling };
-  const result = { type: ref.type, rarity: ref.rarity + 1 };
+  const result = { ...copyRef(ref), rarity: ref.rarity + 1 };
   const cost = feltCost(result.rarity);
-  if (countOf(h, ref) < FELT_INPUT) return { ok: false, reason: 'count', result, cost, ceiling };
+  if (countIn(cells, ref) < FELT_INPUT) return { ok: false, reason: 'count', result, cost, ceiling };
   if (result.rarity > ceiling) return { ok: false, reason: 'ceiling', result, cost, ceiling };
-  if (countOf(h, result) >= 99) return { ok: false, reason: 'full', result, cost, ceiling };
+  if (countIn(cells, result) >= 99) return { ok: false, reason: 'full', result, cost, ceiling };
   if (d.fluff < cost) return { ok: false, reason: 'poor', result, cost, ceiling };
   return { ok: true, result, cost, ceiling };
+}
+
+/** Whether Stitching `a` and `b` can go ahead (`plan` from ./fusing.ts, then counts, room and Fluff). */
+export type StitchCheck =
+  | { ok: true; result: KeepsakeRef; owner: string | null; key: string; cost: number }
+  | { ok: false; reason: 'unknown' | 'same' | 'abilities' | 'missing' | 'full' | 'poor'; result?: KeepsakeRef; cost?: number };
+
+/** The Hoard cells a Stitching input comes from. */
+const cellsFor = (d: SaveData, i: StitchInput): HoardCells | undefined => (isSharedType(i.ref.type) ? d.sharedHoard : i.characterId ? d.characters[i.characterId]?.hoard : undefined);
+
+function stitchCheckOn(d: SaveData, a: StitchInput, b: StitchInput): StitchCheck {
+  const plan: StitchPlan = stitchPlan(a, b);
+  if (!plan.ok) return plan;
+  const { result, cost } = plan;
+  if (countIn(cellsFor(d, a), a.ref) < 1 || countIn(cellsFor(d, b), b.ref) < 1) return { ok: false, reason: 'missing', result, cost };
+  const out = plan.owner === null ? d.sharedHoard : d.characters[plan.owner]?.hoard;
+  if (countIn(out, result) >= HOARD_STACK_MAX) return { ok: false, reason: 'full', result, cost };
+  if (d.fluff < cost) return { ok: false, reason: 'poor', result, cost };
+  return plan;
 }
 
 export class MetaProgress {
@@ -222,6 +254,32 @@ export class MetaProgress {
   /** Stat modifiers from owned Upgrades, for game.nextRunConfig.modifiers. */
   runModifiers(): StatModifier[] {
     return upgradeModifiers(this.store.data.upgrades);
+  }
+
+  /** Unlocks bought (known ids only), for game.nextRunConfig.unlocks. */
+  get unlocks(): string[] {
+    return this.store.data.unlocks.filter((id) => getUnlock(id));
+  }
+
+  unlocked(unlockId: string): boolean {
+    return this.store.data.unlocks.includes(unlockId);
+  }
+
+  /** Buys an unlock once (src/data/unlocks.ts): `maxed` if already owned, `poor` without the Fluff. */
+  buyUnlock(unlockId: string): BuyResult {
+    const u = getUnlock(unlockId);
+    if (!u) return { ok: false, reason: 'unknown' };
+    let result: BuyResult = { ok: false, reason: 'poor' };
+    this.store.updateIf((d) => {
+      if (d.unlocks.includes(unlockId)) result = { ok: false, reason: 'maxed' };
+      else if (d.fluff >= u.cost) {
+        d.fluff -= u.cost;
+        d.unlocks.push(unlockId);
+        result = { ok: true, level: 1, cost: u.cost };
+      }
+      return result.ok;
+    });
+    return result;
   }
 
   /** Universe victories so far (the title shows "Universe N" with N = universes + 1). */
@@ -339,12 +397,13 @@ export class MetaProgress {
     return ok;
   }
 
-  feltCheck(characterId: string, ref: KeepsakeRef): FeltCheck {
+  /** Whether three of `ref` can be felted (`characterId` null: a shared Keepsake, felted up to Mythic). */
+  feltCheck(characterId: string | null, ref: KeepsakeRef): FeltCheck {
     return feltCheckOn(this.store.data, characterId, ref);
   }
 
-  /** Felts three of `ref` into one of the next rarity for its Fluff cost. */
-  felt(characterId: string, ref: KeepsakeRef): FeltResult {
+  /** Felts three of `ref` into one of the next rarity for its Fluff cost (`characterId` null: a shared Keepsake). */
+  felt(characterId: string | null, ref: KeepsakeRef): FeltResult {
     let out!: FeltResult;
     this.store.updateIf((d) => {
       const check = feltCheckOn(d, characterId, ref);
@@ -353,12 +412,13 @@ export class MetaProgress {
         return false;
       }
       out = { ...check, first: d.stats.feltings === 0 };
-      const h = d.characters[characterId]!;
-      addToHoard(h, ref, -FELT_INPUT);
-      addToHoard(h, check.result, 1);
+      const cells = characterId === null ? d.sharedHoard : d.characters[characterId]!.hoard;
+      addToCells(cells, ref, -FELT_INPUT);
+      addToCells(cells, check.result, 1);
       d.fluff -= check.cost;
       d.stats.feltings++;
-      repairStoredLoadout(d, characterId);
+      if (characterId === null) repairAllLoadouts(d);
+      else repairStoredLoadout(d, characterId);
       return true;
     });
     return out;
@@ -368,29 +428,93 @@ export class MetaProgress {
    * Discards one Keepsake for `shedValue(rarity)` Fluff. Like spending, this doesn't count toward
    * `totalFluffEarned`, so shedding can't win a cloud-save comparison.
    */
-  shed(characterId: string, ref: KeepsakeRef): ShedResult {
-    if (getKeepsakeType(ref.type)?.characterId !== characterId) return { ok: false, reason: 'unknown' };
+  shed(characterId: string | null, ref: KeepsakeRef): ShedResult {
+    const type = getKeepsakeType(ref.type);
+    if (!type || type.characterId !== characterId) return { ok: false, reason: 'unknown' };
     const fluff = shedValue(ref.rarity);
     const shed = this.store.updateIf((d) => {
-      if (countOf(d.characters[characterId], ref) < 1) return false;
-      addToHoard(d.characters[characterId]!, ref, -1);
+      const cells = characterId === null ? d.sharedHoard : d.characters[characterId]?.hoard;
+      if (!cells || countIn(cells, ref) < 1) return false;
+      addToCells(cells, ref, -1);
       d.fluff += fluff;
-      repairStoredLoadout(d, characterId);
+      if (characterId === null) repairAllLoadouts(d);
+      else repairStoredLoadout(d, characterId);
       return true;
     });
     return shed ? { ok: true, fluff } : { ok: false, reason: 'none' };
   }
 
-  /** The Loadout last tucked in for a Character, minus anything the Hoard no longer holds. */
+  // --- Shared Keepsakes: Fusing, Stitching and the recipe book ---
+
+  /** The shared Keepsake Hoard ("type:rarity" → count). Read-only view. */
+  get sharedHoard(): Readonly<HoardCells> {
+    return this.store.data.sharedHoard;
+  }
+
+  sharedCount(ref: KeepsakeRef): number {
+    return countIn(this.store.data.sharedHoard, ref);
+  }
+
+  /** Recipe book keys found so far. */
+  get recipes(): readonly string[] {
+    return this.store.data.recipes;
+  }
+
+  knowsRecipe(key: string): boolean {
+    return this.store.data.recipes.includes(key);
+  }
+
+  /**
+   * Credits a Run's fused Keepsakes (./fusing.ts `resolveFusing`) to the shared Hoard (each cell
+   * capped at 99) and adds their recipes to the book. Returns how many were added.
+   */
+  creditFused(fused: readonly Fused[]): number {
+    const refs = fused.filter((f) => isSharedType(f.ref.type) && f.ref.rarity >= 1 && f.ref.rarity <= MAX_RARITY);
+    if (refs.length === 0) return 0;
+    let added = 0;
+    this.store.update((d) => {
+      for (const f of refs) {
+        added += addToCells(d.sharedHoard, copyRef(f.ref), 1);
+        learn(d, f.key);
+      }
+    });
+    return added;
+  }
+
+  stitchCheck(a: StitchInput, b: StitchInput): StitchCheck {
+    return stitchCheckOn(this.store.data, a, b);
+  }
+
+  /** Stitches `a` and `b` into one (see ./fusing.ts) for its Fluff cost, and adds the recipe to the book. */
+  stitch(a: StitchInput, b: StitchInput): StitchCheck & { first?: boolean } {
+    let out!: StitchCheck & { first?: boolean };
+    this.store.updateIf((d) => {
+      const check = stitchCheckOn(d, a, b);
+      out = check;
+      if (!check.ok) return false;
+      out = { ...check, first: !d.recipes.includes(check.key) };
+      addToCells(cellsFor(d, a)!, a.ref, -1);
+      addToCells(cellsFor(d, b)!, b.ref, -1);
+      const target = check.owner === null ? d.sharedHoard : (d.characters[check.owner] ??= emptyCharacterHoard()).hoard;
+      addToCells(target, check.result, 1);
+      d.fluff -= check.cost;
+      learn(d, check.key);
+      repairAllLoadouts(d);
+      return true;
+    });
+    return out;
+  }
+
+  /** The Loadout last tucked in for a Character, minus anything the Hoards no longer hold. */
   lastLoadout(characterId: string): KeepsakeRef[] {
-    return repairLoadout(characterId, this.store.data.lastLoadout[characterId], this.store.data.characters[characterId]);
+    return repairLoadout(characterId, this.store.data.lastLoadout[characterId], this.store.data.characters[characterId], this.store.data.sharedHoard);
   }
 
   /** Remembers a Loadout (repaired against the Hoard) for the Character (synced by the cloud save). */
   setLastLoadout(characterId: string, loadout: Loadout): KeepsakeRef[] {
     let repaired: KeepsakeRef[] = [];
     this.store.updateIf((d) => {
-      repaired = repairLoadout(characterId, loadout, d.characters[characterId]);
+      repaired = repairLoadout(characterId, loadout, d.characters[characterId], d.sharedHoard);
       if (sameLoadout(repaired, d.lastLoadout[characterId])) return false;
       if (repaired.length) d.lastLoadout[characterId] = repaired;
       else delete d.lastLoadout[characterId];
@@ -424,6 +548,11 @@ export class MetaProgress {
       d.settings = { ...d.settings, ...patch };
     });
   }
+}
+
+/** Adds a recipe book key once (the book is bounded like the cloud save's). */
+function learn(d: SaveData, key: string): void {
+  if (!d.recipes.includes(key) && d.recipes.length < PROGRESS_BOUNDS.recipeCount) d.recipes.push(key);
 }
 
 let singleton: MetaProgress | null = null;

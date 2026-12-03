@@ -6,7 +6,8 @@ import { CROP_DUSTER, INCINERATOR, RIVER_BARGE, tierValue } from '../data/hazard
 import { getTier } from '../data/tiers';
 import { getHazardDirector, installGameplay } from '../game/assembly';
 import { Run } from '../game/run';
-import { absorbRadiusFor, setLure, type Lure } from './common';
+import { installCombatHooks } from '../perks/combat';
+import { absorbRadiusFor, setLure, suctionMassFactor, type Lure } from './common';
 import { hazardRegistry, type Hazard } from './index';
 import type { Mop } from './mop';
 import { type RoboVac9000 } from './robovac';
@@ -61,21 +62,26 @@ describe('region Hazards', () => {
     (h as unknown as { yaw: number }).yaw = Math.PI / 2; // driving away (+X)
     const x0 = b.x;
     for (let i = 0; i < 10; i++) run.hazards.update(1 / 60, run);
-    expect(b.x).toBeGreaterThan(x0 + 0.05);
+    // Weaker for a Bunny heavier next to it (size has costs: `suctionMassFactor`).
+    expect(suctionMassFactor(b.radius, h.size)).toBeLessThan(1);
+    expect(b.x).toBeGreaterThan(x0 + 0.05 * suctionMassFactor(b.radius, h.size));
   });
 
   for (const id of ['snowplow', 'freight_train']) {
     it(`a ${id} hit knocks the Bunny off its lane and sheds mass (no sticking)`, () => {
       const { run, events } = makeRun(`lane-${id}`);
+      installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
       moveToCentre(run);
       const b = run.bunny;
       const h = run.hazards.spawn(id, b.x + 4, b.z);
       expect(h.dead).toBeFalsy();
       let shed = 0;
       events.on('bunnyShed', (e) => e.source === id && shed++);
+      let hits = 0;
+      events.on('bunnyDamaged', (e) => !e.lethal && hits++);
       const r0 = b.radius;
       h.onContact!(run);
-      expect(b.health).toBe(b.maxHealth - 1);
+      expect(hits).toBe(1);
       expect(shed).toBe(1);
       expect(b.radius).toBeLessThan(r0);
       expect(b.rooted).toBe(0);
@@ -90,12 +96,13 @@ describe('region Hazards', () => {
     // Above the Bunny on screen (−Z is up), well inside range.
     const h = run.hazards.spawn('crop_duster', b.x, b.z - 5) as SprayBottle;
     expect(tierValue(CROP_DUSTER.range, run.tier)).toBeGreaterThan(5);
+    const r0 = b.radius;
     let hit = false;
     let flying = 0;
     for (let i = 0; i < 60 * 8 && !hit; i++) {
       run.hazards.update(1 / 60, run);
       flying = Math.max(flying, h.droplets.length);
-      hit = b.health < b.maxHealth;
+      hit = b.radius < r0;
     }
     expect(hit).toBe(true);
     expect(flying).toBeGreaterThan(0);
@@ -136,7 +143,7 @@ describe('region Hazards', () => {
   it('the Incinerator hunts, summons mini compactors, is stunned when a charge hits the map edge and takes a hit', () => {
     const { run, events } = makeRun('incinerator-hunt');
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     // Mid Tier 10: too small to absorb it by size.
     b.setRadius(tierRadius(run, 10) * 2);
     // Close to the east edge, so a charge at the Bunny ends in the ridge.
@@ -175,8 +182,9 @@ describe('region Hazards', () => {
    */
   function ashFight(seed: string, place: (run: Run, boss: RoboVac9000) => void, until: () => boolean, seconds = 14) {
     const { run, events } = makeRun(seed);
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(tierRadius(run, 11) * 1.05);
     const boss = run.hazards.spawn('incinerator', 30, 75) as RoboVac9000;
     place(run, boss);
@@ -205,7 +213,7 @@ describe('region Hazards', () => {
     expect(pellets).toBeGreaterThan(0);
     expect(touched).toBe(false);
     expect(sheds).toEqual(['incinerator']);
-    expect(run.bunny.health).toBeLessThan(999);
+    expect(run.bunny.radius).toBeLessThan(tierRadius(run, 11) * 1.05);
   });
 
   it('ash aims at the Decoy and pops it', () => {

@@ -179,6 +179,14 @@ CREATE INDEX IF NOT EXISTS run_credits_user_idx ON run_credits (user_id, id DESC
 -- travels with the Fluff. Kept as it is when an upload from before the ledger omits it.
 ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS credited_runs jsonb;
 
+-- Unlocks bought with Fluff (Progress.unlocks, src/data/unlocks.ts): an array of unlock ids.
+ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS unlocks jsonb NOT NULL DEFAULT '[]';
+
+-- Shared Keepsakes from Fusing and Stitching (Progress.sharedHoard: "type:rarity" → count) and the
+-- recipe book's known keys (Progress.recipes). Kept as they are when an upload omits them.
+ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS shared_hoard jsonb NOT NULL DEFAULT '{}';
+ALTER TABLE player_progress ADD COLUMN IF NOT EXISTS recipes jsonb NOT NULL DEFAULT '[]';
+
 -- Who holds each Run (server/runCredits.ts): the lease it was last stored or taken under, and
 -- ended_at once it is over (an end, a claim, or a replace of its stored copy). It outlives the
 -- saved_runs slot, which only shows the last Run stored: a Run another device replaced in the slot

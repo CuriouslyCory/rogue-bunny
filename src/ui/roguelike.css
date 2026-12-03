@@ -517,6 +517,19 @@
   background: var(--accent);
 }
 
+/* An unlock row has no level pips. */
+.shop-item.unlock {
+  grid-template-columns: 44px 1fr auto;
+}
+
+.shop-section {
+  margin: 6px 2px 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
 .btn.shop-buy {
   min-width: 104px;
   font-size: var(--fs-md);

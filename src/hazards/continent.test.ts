@@ -14,6 +14,7 @@ import { CALVED_ICEBERG_ID } from '../data/iceSheetDebris';
 import type { Debris } from '../entities/debris';
 import { getHazardDirector, installGameplay } from '../game/assembly';
 import { Run } from '../game/run';
+import { installCombatHooks } from '../perks/combat';
 import { roomAt } from '../world/house';
 import type { HouseLayout, Obstacle } from '../world/types';
 import { absorbRadiusFor, hazardFloorFree } from './common';
@@ -80,6 +81,7 @@ describe('continent Hazards', () => {
 
   it('a Glacier Tongue creeps along a straight lane; a hit shoves the Bunny off it and sheds mass (no sticking)', () => {
     const { run, events } = makeRun('glacier');
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     const p = moveToOpen(run);
     const b = run.bunny;
     const h = run.hazards.spawn('glacier_tongue', p.x + 6, p.z);
@@ -105,9 +107,11 @@ describe('continent Hazards', () => {
     b.teleport(h.x + 2, h.z);
     let shed = 0;
     events.on('bunnyShed', (e) => e.source === 'glacier_tongue' && shed++);
+    let hits = 0;
+    events.on('bunnyDamaged', (e) => !e.lethal && hits++);
     const r0 = b.radius;
     h.onContact!(run);
-    expect(b.health).toBe(b.maxHealth - 1);
+    expect(hits).toBe(1);
     expect(shed).toBe(1);
     expect(b.radius).toBeLessThan(r0);
     expect(b.rooted).toBe(0);
@@ -138,12 +142,13 @@ describe('continent Hazards', () => {
     const yaw0 = h.body.rotation.y;
     const crater = h.model.getObjectByName('crater')!;
     const aim0 = crater.rotation.y;
+    const r0 = b.radius;
     let hit = false;
     let peak = 0;
     for (let i = 0; i < 60 * 8 && !hit; i++) {
       run.hazards.update(1 / 60, run);
       for (const d of h.droplets) peak = Math.max(peak, d.mesh.position.y);
-      hit = b.health < b.maxHealth;
+      hit = b.radius < r0;
       expect(h.x).toBe(p.x);
     }
     expect(hit).toBe(true);
@@ -196,7 +201,7 @@ describe('the Ice Sheet', () => {
     // Room for the Ice Sheet behind it, inside the map.
     const p = moveToOpen(run, Math.max(20, d + 8));
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(2);
     const boss = run.hazards.spawn('ice_sheet', p.x - d, p.z) as IceSheet;
     expect(boss.x).toBe(p.x - d);
@@ -211,7 +216,7 @@ describe('the Ice Sheet', () => {
     expect(d0).toBeGreaterThan(ICE_SHEET.contactRadius + b.radius);
     for (let i = 0; i < 10; i++) run.hazards.update(1 / 60, run);
     expect(Math.hypot(b.x - boss.x, b.z - boss.z)).toBeGreaterThan(d0 + 0.5);
-    expect(b.health).toBe(999);
+    expect(b.radius).toBe(2);
     // Beside it (outside the slab's width) nothing pushes.
     const side = { x: boss.x, z: boss.z + 7 };
     b.teleport(side.x, side.z);
@@ -261,7 +266,7 @@ describe('the Ice Sheet', () => {
   function chargeAt(seed: string, place: (run: Run) => { bunny: { x: number; z: number }; boss: { x: number; z: number } }) {
     const { run, events } = makeRun(seed);
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(2);
     const spot = place(run);
     b.teleport(spot.bunny.x, spot.bunny.z);

@@ -11,6 +11,12 @@ import { AMASS, DECOY, DISCHARGE } from '../data/abilities';
 import type { Run } from '../game/run';
 
 export interface DecoyParams {
+  /** Share of the Bunny's volume it costs (given back by absorbing it or its remains). */
+  cost: number;
+  /** Extra share of the Bunny's volume (at shedding) it gives back on top of the cost (Reclaim: 1 % → 4 %). */
+  reclaimBonus: number;
+  /** Pieces its remains split into. */
+  remainsPieces: number;
   /** Lint ball radius (r, at the moment it is shed). */
   radius: number;
   /** Seconds on the floor. */
@@ -41,7 +47,11 @@ export interface AmassParams {
   suctionMul: number;
   /** Debris and non-boss Hazards up to pullRatio × r are pulled. */
   pullRatio: number;
-  /** Non-boss Hazards up to absorbRatio × r that touch Tumble while channelling are swallowed. */
+  /** Stun (s) on a pulled-in non-boss Hazard that touches Tumble while channelling. */
+  pullStun: number;
+  /** Damage (Dashes) a charging boss takes when it crashes into the channel. */
+  bossCrashDashes: number;
+  /** Hazards without health up to absorbRatio × r that touch Tumble while channelling are swallowed. */
   absorbRatio: number;
   /** Pull speed at full strength (r/s) × forceMul (Dense Core). */
   pullSpeed: number;
@@ -88,10 +98,15 @@ export interface DischargeParams {
   drainDelay: number;
   /** Target range from the Bunny's surface (r) (Long Reach: +1 → +4). */
   range: number;
+  /** Damage to each target in Dashes (from Zap's mass), and the stun on a non-boss target (s). */
+  dashes: number;
+  /** Damage to a boss, in Dashes (0: the stun only). */
+  bossDashes: number;
+  stun: number;
   /** Boss stun (s), then Grounded (immune to Discharge) for groundedFor seconds. */
   bossStun: number;
   groundedFor: number;
-  /** Scrap a shorted-out non-boss Hazard bursts into: count and size (r). */
+  /** Scrap a shorted-out Hazard without health (past the House) bursts into: count and size (r). */
   scrapPieces: number;
   scrapSize: number;
   /** More non-boss Hazards the Discharge jumps to (Arc: +1..+3; 0 = off). */
@@ -117,6 +132,9 @@ export interface AbilityParams {
 export function baseAbilityParams(): AbilityParams {
   return {
     decoy: {
+      cost: DECOY.cost,
+      reclaimBonus: 0,
+      remainsPieces: DECOY.remainsPieces,
       radius: DECOY.radius,
       duration: DECOY.duration,
       cooldown: DECOY.cooldown,
@@ -133,6 +151,8 @@ export function baseAbilityParams(): AbilityParams {
       damageReduction: AMASS.damageReduction,
       suctionMul: AMASS.suctionMul,
       pullRatio: AMASS.pullRatio,
+      pullStun: AMASS.pullStun,
+      bossCrashDashes: AMASS.bossCrashDashes,
       absorbRatio: AMASS.absorbRatio,
       pullSpeed: AMASS.pullSpeed,
       forceMul: 1,
@@ -161,6 +181,9 @@ export function baseAbilityParams(): AbilityParams {
       drainPerSec: DISCHARGE.drainPerSec,
       drainDelay: 0,
       range: DISCHARGE.range,
+      dashes: DISCHARGE.dashes,
+      bossDashes: DISCHARGE.bossDashes,
+      stun: DISCHARGE.stun,
       bossStun: DISCHARGE.bossStun,
       groundedFor: DISCHARGE.groundedFor,
       scrapPieces: DISCHARGE.scrapPieces,

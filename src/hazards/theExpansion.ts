@@ -3,7 +3,7 @@
  * not a body: the expansion of space itself, drawn as a metric lattice round the Bunny (the
  * `the_expansion` model centred on it, its hollow `hollow` × the Bunny's radius; `grid` stretches
  * outward as the expansion gains, `ring` turns). It is `intangible`: it never touches the Bunny
- * or the Decoy, is never absorbed by size (`size` is Infinity), and Abilities and Spiky Dash
+ * or the Decoy, is never absorbed by size (`size` is Infinity), and Abilities and Cactus Spine
  * ignore it. Arrives like the other bosses (`bossSpawned` 4 s after Tier 21).
  *
  * - **Tug-of-war.** Its health is `gravity` in [0, 1], starting at `gravity.start`. Everything the
@@ -50,7 +50,7 @@ import { BaseHazard } from './base';
 import { ringDecal } from './decals';
 import { playAbsorbFx } from './fx';
 import { hazardRegistry, type HazardDef } from './index';
-import { pickShedType, shedMass } from './shed';
+import { pickShedType } from './shed';
 
 export type ExpansionState = 'intro' | 'expanding' | 'collapse';
 
@@ -331,9 +331,10 @@ export class TheExpansion extends BaseHazard {
   /** The bar bottomed out: the Big Rip. */
   private rip(run: Run): void {
     const c = this.cfg;
-    const damaged = run.bunny.damage(c.rip.damage, this.def.id);
-    // Like every Hazard hit, only a hit that lands sheds (i-frames, Bubble Wrap, a revive).
-    const volume = damaged && run.bunny.alive ? shedMass(run, this.rng, c.rip.shedFraction, this.def.id).volume : 0;
+    // Mass is health: the Big Rip sheds its share as the hit (only a hit that lands: i-frames, Bubble Wrap, a revive).
+    const before = run.bunny.radius ** 3;
+    const damaged = run.bunny.damage(c.rip.shedFraction * c.rip.damage, this.def.id);
+    const volume = damaged && run.bunny.alive ? before - run.bunny.radius ** 3 : 0;
     this.gravity = this.ripFloor + c.gravity.ripReset;
     this.ripGrace = c.gravity.ripGrace;
     this.ripFlash = 1;
@@ -389,7 +390,7 @@ export class TheExpansion extends BaseHazard {
     }
     this.crunch = [];
     this.dead = true;
-    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time });
+    run.events.emit('bossDefeated', { hazardId: this.id, defId: this.def.id, timeSec: run.time, how: 'absorbed' });
     // The last Area: clearing it wins the Run (victory, then runEnded).
     run.clearArea();
   }

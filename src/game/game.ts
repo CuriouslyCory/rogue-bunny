@@ -28,7 +28,7 @@ import { installHorizon, installLimb, showHorizon } from '../fx/horizon';
 import { GalaxySky } from '../fx/galaxy';
 import { installCmb, showCmb, UniverseSky } from '../fx/universe';
 import { SolarSky, VICTORY_HOLD_SECONDS } from '../fx/solar';
-import { EventBus } from '../core/events';
+import { EventBus, type GameEvents } from '../core/events';
 import { CompositeInput, KeyboardInput, PointerSteerInput } from '../core/input';
 import { FixedLoop } from '../core/loop';
 import { randomSeed } from '../core/rng';
@@ -118,6 +118,17 @@ export class Game {
   ending: { render(renderer: WebGLRenderer): void } | null = null;
   /** Default config for the next Run (character select / shop write here). */
   nextRunConfig: Partial<RunConfig> = {};
+  /**
+   * The screen a finished Run goes to (params: the `runEnded` payload): 'results', unless the
+   * roguelike layer has something to show first (the Fusing screen, src/meta/install.ts). It may
+   * run inside Game's own `runEnded` listener, before later listeners, so it decides from the payload.
+   */
+  resultsScreen: (e: GameEvents['runEnded']) => string = () => 'results';
+  /**
+   * The Run (its runKey) quit to the title from pause while the screen `resultsScreen` chose (Fusing)
+   * is up: the title follows that screen instead of the results (`continueAfterRun`).
+   */
+  private titleAfterRun: string | null = null;
   /**
    * Screen a new Run opens on instead of `playing` (null: `playing`). The story claims a first
    * Run for the diegetic intro (src/story/install.ts).
@@ -241,18 +252,22 @@ export class Game {
           // Checked every 0.25 s at most, so results follow soon after the player dismisses the banner.
           const left = this.hud.bannerLeft;
           if (left > 0.1 || this.hud.bannerBusy) this.resultsTimer = window.setTimeout(show, Math.min(Math.max(left, 0.1), 0.25) * 1000);
-          else this.go('results', e);
+          else this.go(this.resultsScreen(e), e);
         };
         this.resultsTimer = window.setTimeout(show, VICTORY_HOLD_SECONDS * 1000);
         return;
       }
-      this.go('results', e);
+      this.go(this.resultsScreen(e), e);
     });
     this.events.on('areaEntered', () => {
       const run = this.run;
       if (!run) return;
       this.applyAtmosphere();
       this.rig.snap(run.bunny.x, run.bunny.z, run.bunny.radius, run.tier);
+    });
+    this.events.on('roomEntered', () => {
+      const run = this.run;
+      if (run) this.rig.snap(run.bunny.x, run.bunny.z, run.bunny.radius, run.tier);
     });
     this.loop = new FixedLoop({ update: (dt) => this.update(dt), render: (a, fdt) => this.render(a, fdt) });
   }
@@ -307,6 +322,7 @@ export class Game {
       characterId: config.characterId ?? this.nextRunConfig.characterId ?? DEFAULT_CHARACTER_ID,
       difficulty: config.difficulty ?? this.nextRunConfig.difficulty,
       modifiers: [...(this.nextRunConfig.modifiers ?? []), ...(config.modifiers ?? [])],
+      unlocks: config.unlocks ?? this.nextRunConfig.unlocks,
       perks: config.perks ?? this.nextRunConfig.perks,
       area: config.area ?? this.nextRunConfig.area,
       loadout: config.loadout ?? this.nextRunConfig.loadout,
@@ -327,6 +343,7 @@ export class Game {
       characterId: snapshot.characterId,
       difficulty: snapshot.difficulty,
       modifiers: snapshot.modifiers.map((m) => ({ ...m })),
+      unlocks: [...snapshot.unlocks],
       area: snapshot.startArea,
       loadout,
       resume: snapshot,
@@ -367,13 +384,28 @@ export class Game {
     if (!run || run.ended || this.handoff.busy) return Promise.resolve(false);
     return this.handoff.takeBack().then((ok) => {
       if (!ok || this.run !== run || run.ended) return false;
-      run.end('quit'); // emits runEnded so meta progress still records the Run
+      run.end('quit'); // emits runEnded so meta progress still records the Run (→ `resultsScreen`)
       if (toTitle) {
-        this.disposeRun();
-        this.go('title');
+        // A screen shown before the results (Fusing) stays up; the title follows it (`continueAfterRun`).
+        if (this.screens.current?.id !== 'results') this.titleAfterRun = run.runKey;
+        else {
+          this.disposeRun();
+          this.go('title');
+        }
       }
       return true;
     });
+  }
+
+  /**
+   * Called by a screen `resultsScreen` showed first (Fusing) when it is done: the results, or the
+   * title when the Run was quit to the title from pause (`endRun(true)`).
+   */
+  continueAfterRun(e: GameEvents['runEnded']): void {
+    if (this.titleAfterRun !== null && this.titleAfterRun === e.runKey) {
+      this.disposeRun();
+      this.go('title');
+    } else this.go('results', e);
   }
 
   /** True while there is a Run in progress that Save & quit can keep. */
@@ -455,6 +487,7 @@ export class Game {
   disposeRun(): void {
     // A Run stored on pause stays in the slot, as Save & quit leaves it.
     this.handoff.forget();
+    this.titleAfterRun = null;
     if (this.resultsTimer !== null) window.clearTimeout(this.resultsTimer);
     this.resultsTimer = null;
     this.solarSky.attach(null);

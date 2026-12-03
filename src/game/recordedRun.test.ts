@@ -1,8 +1,9 @@
 /**
  * A recorded Run: a deterministic Run driven through several Areas (cleared, skipped, rewound by the
  * cheats, the black-hole Form) whose snapshots, RunStats and CreditStats were saved as JSON before
- * Area progress became one value in `Run` (#67). They must stay byte-identical, and the stored
- * snapshots (saved by that older build) must still resume.
+ * Area progress became one value in `Run` (#67), and re-recorded for the House Floor and mass as
+ * health (the House part is played in the Floor's Boss Room), then for the seeded Floor graph (the snapshot keeps the path), then for Room types (it keeps whether the Room's reward was given), then for Lint (it keeps the Lint held, earned and spent, and RunStats the Lint left), then for the per-Room Core (it keeps the Room's Core), then for Trinkets (it keeps the Trinkets taken and the Stash picks waiting), then for unlocks and the shared Reroll (it keeps the Run's unlocks and its rerolls spent), then for Fusing (RunStats keep the Trinkets carried and the Floor row reached), then for the boss parity tuning (the House boss's size, toughness and Boss Room stock), then for the opened-up Boss Room (its layout, the boss's retune and the Bunny's entry spot). They must stay byte-identical, and the
+ * stored snapshots must still resume.
  *
  * `RECORD=1 pnpm vitest run src/game/recordedRun.test.ts` rewrites the fixture; only do that for a
  * change that is meant to alter saved data (and then ADR 0001 applies).
@@ -34,9 +35,12 @@ interface Recording {
 function record(): Recording {
   const snapshots: Record<string, unknown> = {};
   const run = createRun(new EventBus(), { seed: 'recorded-run', characterId: 'tumble', difficulty: 'arcade' });
+  // The House Floor's Boss Room (the whole House): the boss falls and the front door opens.
+  run.enterRoom(run.floor!.roomCount - 1);
   step(run, 2);
-  run.openExit();
+  run.clearArea();
   snapshots.houseCleared = run.toSnapshot();
+  // The inherited Area transition (off the Floor): on to the Neighborhood.
   run.enterNextArea();
   step(run, 2);
   snapshots.neighborhood = run.toSnapshot();

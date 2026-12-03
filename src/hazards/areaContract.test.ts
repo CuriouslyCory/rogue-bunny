@@ -1,12 +1,14 @@
 /**
  * The contract every Area's Hazards keep, checked over `AREA_ORDER`: they run in the Area's unit,
- * are a threat on arrival and absorbable before the boss, the spawn tables list only them, the
- * director spawns them and brings the boss at its arrival size, and the boss arrives short of its
- * absorb radius. Area-specific behaviour stays in each Area's own test file.
+ * are a threat on arrival and absorbable before the boss (the House's: Broken, not absorbed, and
+ * breakable before the Boss Room), the spawn tables list only them, the director spawns them and
+ * brings the boss at its arrival size, and the boss arrives short of its absorb radius.
+ * Area-specific behaviour stays in each Area's own test file.
  */
 import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { AREAS } from '../data/areas';
+import { HOUSE_FLOOR } from '../data/floor';
 import {
   AREA_BOSSES,
   AREA_DIRECTORS,
@@ -40,6 +42,7 @@ import { areaStartRadius, Run } from '../game/run';
 import { AREA_ORDER, type AreaId } from '../world/types';
 import { roomAt } from '../world/house';
 import { absorbRadiusFor, hazardFloorFree } from './common';
+import { dashReachRadius } from './health';
 import { spawnWeights } from './director';
 import { hazardRegistry } from './index';
 
@@ -139,6 +142,23 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
   });
 
   it('are a threat on arrival and absorbable before the boss; the early ones are food by early in the last Tier', () => {
+    if (area === 'house') {
+      // The House's Hazards have health (docs/design.md, "Never absorbed by size"): a Dash on arrival
+      // does nothing, and each becomes breakable before the Boss Room's Doors (from 22 cm).
+      const { firstMin, bossMin } = HOUSE_FLOOR.growth;
+      for (const id of c.hazards) {
+        const { run } = makeRun(area, `break-${id}`);
+        const p = moveToOpen(run, c.open);
+        const h = run.hazards.spawn(id, p.x + c.open.clear / 2, p.z);
+        expect(h.health, id).toBeDefined();
+        expect(h.health!.opts.absorbable ?? false, id).toBe(false);
+        const reach = dashReachRadius(h.health!.size, h.health!.toughness);
+        expect(reach, id).toBeGreaterThan(run.bunny.radius);
+        expect(reach, id).toBeGreaterThan(firstMin);
+        expect(reach, id).toBeLessThan(bossMin);
+      }
+      return;
+    }
     const boss = bossAbsorbRadius(area, ratio);
     const last = tierRadius(area, lastTier);
     for (const id of c.hazards) {
@@ -191,19 +211,36 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
     expect(tierValue(c.perTier, lastTier + 3)).toBe(c.perTier[lastTier - 1]);
   });
 
-  it('the director spawns its Hazards and brings the boss at its arrival size', () => {
+  it('the director spawns its Hazards and brings the boss at its arrival size (the House: with the Boss Room)', () => {
     const { run, events } = makeRun(area, `director-${area}`);
     installGameplay(run);
     const spawned: string[] = [];
     const bosses: string[] = [];
     events.on('hazardSpawned', (e) => spawned.push(e.defId));
     events.on('bossSpawned', (e) => bosses.push(e.name));
-    run.bunny.health = 999;
+    run.bunny.coreRealRadius = 0;
     // It arrives in the band's first Tier, or the Tier before it (after a size leap).
     const tier = run.tier;
     expect([firstTier - 1, firstTier]).toContain(tier);
     step(run, 40);
     expect(run.tier).toBe(tier);
+    if (run.floor) {
+      // The House plays as a Floor: each Room spawns from its own table, and the boss comes with
+      // the Boss Room, not at an arrival size.
+      run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02);
+      step(run, 60);
+      expect(spawned.length).toBeGreaterThan(0);
+      const table = run.floor.room.hazards;
+      for (const id of spawned) expect([...(table.first ?? []), ...Object.keys(table.types)]).toContain(id);
+      expect(bosses).toEqual([]);
+      run.enterRoom(run.floor.roomCount - 1);
+      step(run, AREA_BOSSES[area].arrivalDelay + 1);
+      expect(bosses).toEqual([c.bossName]);
+      expect(run.hazards.count(AREA_BOSSES[area].id)).toBe(1);
+      // Plus the start Room's teaching Hazard (the Micro Roomba).
+      for (const id of spawned) expect([...c.hazards, ...bossIds(area), ...(table.first ?? [])]).toContain(id);
+      return;
+    }
     run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 0.95);
     step(run, 60);
     expect(spawned.length).toBeGreaterThan(2);

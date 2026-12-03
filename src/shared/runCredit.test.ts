@@ -54,6 +54,16 @@ describe('pickCreditStats', () => {
     expect(pickCreditStats([])).toBeNull();
   });
 
+  it('keeps the Lint left (it adds to the Fluff), bounded', () => {
+    const base = { maxRadius: 1, debrisAbsorbed: 0, tierReached: 1 };
+    expect(pickCreditStats({ ...base, currency: 42 })).toEqual({ ...base, currency: 42 });
+    expect(pickCreditStats({ ...base, currency: -1 })).toBeNull();
+    expect(pickCreditStats({ ...base, currency: CREDIT_STATS_BOUNDS.currency + 1 })).toBeNull();
+    expect(pickCreditStats({ ...base, currency: 'lots' })).toBeNull();
+    expect(salvageCreditStats({ ...base, currency: CREDIT_STATS_BOUNDS.currency * 2 })).toEqual({ ...base, currency: CREDIT_STATS_BOUNDS.currency });
+    expect(salvageCreditStats({ ...base, currency: 'lots' })).toEqual({ ...base, currency: 0 });
+  });
+
   it('accepts a Universe-sized Run: radii are real centimetres', () => {
     // A Universe Run's maxRadius is past 2.8e25 cm; the bound is the cloud save's (`bestRadius`).
     expect(CREDIT_STATS_BOUNDS.radius).toBe(PROGRESS_BOUNDS.bestRadius);

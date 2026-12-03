@@ -44,7 +44,7 @@ The ending keeps the inherited one with a new meaning: the Bunny gathers everyth
 1. Pick an unlocked Area, a Character, a Difficulty and a Loadout (up to 2 Keepsakes).
 2. **Floor**: one Area as a branching map of 7–9 **Rooms**, shown on a map screen between Rooms (a blueprint in the House). Each step offers 2–3 **Doors**; each Door shows its Room type, its reward and its **fit window**.
 3. **Room**: the Doors lock. Meet the Room's goal, take its reward, grow into the window of the Door you want, and go through.
-4. **Boss Room**: the last Room of a Floor is the whole Area with its walls opened up. Beating the boss opens the Area's exit (the front door in the House), a Door whose minimum is the next Area's starting size. The boss's scrap and the Boss Room's Debris get the Bunny there; going through wins the Run.
+4. **Boss Room**: the last Room of a Floor is the whole Area with its walls opened up. In the House that is the whole House without its interior walls: the furniture stays where it stood, and the outer walls and the front door stay. Beating the boss opens the Area's exit (the front door in the House), a Door whose minimum is the next Area's starting size. The boss's scrap and the Boss Room's Debris get the Bunny there; going through wins the Run.
 5. **End of Run** (win or loss): **Fusing** turns the Trinkets carried into Keepsakes (see Builds). Results → Fluff → Under the Couch → new Run.
 
 **Each Area is its own Run.** Winning a Run unlocks the next Area: the Bunny unlocks it by growing big enough to go through the exit. A Run in any unlocked Area starts the Bunny at that Area's starting size, so a player who has reached the City can start a House Run as a Speck or a City Run at City size. Per-Area leaderboards fit this directly.
@@ -73,7 +73,7 @@ Lint left at the end of a Run adds to the Fluff earned.
 
 ### Mass is health
 
-There are no hearts. A hit sheds a share of the Bunny's volume that grows with the Hazard's size (see Health and damage under Hazards). The shed mass scatters as **Tufts** that the Bunny can re-absorb at any size for 4 s, during the 1 s of invulnerability after the hit and after it. Each Floor has a **Core** at 0.6 × the Floor's starting radius: a hit that would take the Bunny below it ends the Run. The HUD shows one bar with the radius, the Core line and the next Door's window.
+There are no hearts. A hit sheds a share of the Bunny's volume that grows with the Hazard's size (see Health and damage under Hazards). The shed mass scatters as **Tufts** that the Bunny can re-absorb at any size for 4 s, during the 1 s of invulnerability after the hit and after it. Each Room has a **Core** at 0.6 × the minimum of the Door the Bunny came in by (or its radius on arrival, after the surplus is compacted, if that is smaller, so entering a Room never kills); the start Room's is 0.6 × the starting radius. A hit that would take the Bunny below it ends the Run. The Core is set on entering the Room and stays fixed until the next one, so it rises row by row with the Floor's growth curve; the Boss Room's is about 0.6 × 22 cm. The Lint Trader's Room and the Boss Room are stocked so a Bunny down at its Core can grow back (to the next Door's minimum; to the size at which its Dash hurts the boss). The HUD shows one bar with the radius, the Core line and the next Door's window; the Core line moves up with a short "Core rises" flash on entering a Room.
 
 ### Size has costs
 
@@ -86,6 +86,8 @@ A bigger Bunny:
 
 Suction pulls a bigger Bunny **less** (pull strength falls with mass), so growth helps against vacuums. These costs matter because growth never lets the Bunny absorb the Hazards on its Floor.
 
+Growth never traps the Bunny, though. A Bunny that grows inside a pocket of furniture (or is thrown into one) until the gap it came in by is too narrow for it gets **squeezed**: it keeps colliding with furniture and walls at the last size that could still reach the Room's main floor, moves at 60 % speed and looks squashed, until it is back out on open floor at full size. Mass, absorbing, Hazard contact, Doors and fit windows use its real size all the while. Debris can close a pocket too, such as a waste bin across the corner between two counters that the Bunny can neither absorb nor push. While such Debris cuts the Bunny off from the Room's main floor, the Bunny can shove any Debris it presses into, whatever its size, until it is out. Furniture still stops the shoved Debris.
+
 ## Hazards
 
 ### Never absorbed by size
@@ -94,10 +96,10 @@ A Hazard on a Floor is always too big for the Bunny to absorb at any size the Fl
 
 ### Health and damage
 
-- **Health is mass.** A Hazard's health is its mass times its **toughness**: 1 for ordinary Hazards, 2 for Elites, 3 for bosses.
+- **Health is mass.** A Hazard's health is its mass times its **toughness**: 1 for ordinary Hazards, 2 for Elites, 3.5 for bosses.
 - **Damage is the Bunny's mass.** A Dash into a weak point deals damage equal to the Bunny's mass, times any Perk, Trinket or Keepsake modifiers. Without a modifier that says otherwise, only a Dash deals damage; rolling into a Hazard does nothing to it.
-- **The rule of thumb is "same size, one Dash"** for an ordinary Hazard, two for an Elite, three for a boss. A Hazard with twice the Bunny's mass takes twice the Dashes. Mass goes with the cube of size, so a Hazard that looks a little bigger takes noticeably more: at 80 % of its size the Bunny needs 2 Dashes, at 60 % about 5.
-- **Too small to hurt.** A Dash that would need more than 6 hits to break a Hazard deals no damage: the Bunny bounces off. At toughness 1 the Bunny starts hurting a Hazard at about 55 % of its size, at toughness 2 at about 70 %, at toughness 3 at about 80 %.
+- **The rule of thumb is "same size, one Dash"** for an ordinary Hazard, two for an Elite, four for the House boss (toughness 3.5). A Hazard with twice the Bunny's mass takes twice the Dashes. Mass goes with the cube of size, so a Hazard that looks a little bigger takes noticeably more: at 80 % of its size the Bunny needs 2 Dashes, at 60 % about 5.
+- **Too small to hurt.** A Dash that would need more than 6 hits to break a Hazard deals no damage: the Bunny bounces off. At toughness 1 the Bunny starts hurting a Hazard at about 55 % of its size, at toughness 2 at about 70 %, at toughness 3.5 (the boss) at about 84 %.
 - **Damage sticks.** Hazards do not heal, so damaging one and coming back later works.
 - **Damage runs the other way too.** A hit from a Hazard sheds 12 % of the Bunny's volume at equal size, scaled by the Hazard's size over the Bunny's: twice the Bunny's size, twice the loss. The share stays between 4 % and 40 %. A Hazard's toughness does not change the damage it deals; it only changes its health.
 - **Scrap is the reward.** A Broken Hazard drops a fixed amount of scrap for its type: 30 % of its mass, in 8 pieces (12 for an Elite, 16 for a boss). Scrap, like Tufts, can be absorbed at any size, so a Bunny that wins against a much bigger Hazard always collects the reward. It counts toward the window as usual, so scrap past a Door's maximum becomes Lint.
@@ -137,7 +139,7 @@ Stun sources: a charging Hazard that crashes into furniture or a wall (inherited
 Abilities deal damage in the same unit as a Dash, so they follow the same rule:
 
 - **Amass** (Tumble) swallows any non-boss Hazard down to its last pip, collecting its scrap at once, and stuns the others it pulls in.
-- **Discharge** (Zap) deals 2 Dashes' worth of damage to its target and stuns it.
+- **Discharge** (Zap) deals 2 Dashes' worth of damage to its target and stuns it. A boss is only stunned (set by the boss parity check: with the damage, Zap broke the House boss about twice as fast as it outgrew it).
 - **Smother** (a Lint Perk) makes touching a clogged Hazard count as a Dash.
 
 ### Smart-home Hazards
@@ -146,12 +148,12 @@ Every House Hazard is a device a near-future house could run. No weapons: anythi
 
 ### Bosses
 
-A boss follows the same health rule at toughness 3: three Dashes into its weak point at equal size, more while the Bunny is smaller, nothing until the Bunny is about 80 % of its size. This replaces the inherited fixed 3 hits. It has two win paths:
+A boss follows the same health rule at toughness 3.5: four Dashes into its weak point at equal size, more while the Bunny is smaller, nothing until the Bunny is about 84 % of its size. This replaces the inherited fixed 3 hits. The House boss's size (its mass and absorb size) is 33 cm, smaller than its body, so it can be outgrown from about 47 cm; its health (33³ × 3.5) is about 10 % less than toughness 3 gave it at 36 cm (36³ × 3), but it takes four Dashes at equal size instead of three. It drives round the furniture rather than under it, so it never parks where a Bunny at its fight sizes cannot follow, and when it has pushed into furniture or a wall for a moment it backs off and turns away. It has two win paths:
 
 - **Break it**: run its health out.
 - **Outgrow it**: absorb it at its absorb size, possible because the Boss Room has no maximum.
 
-The paths overlap, because every bit of growth also makes each Dash hit harder, so most fights will mix them. The pure versions should be about equally hard: `pnpm sim` runs each Character with a break-only and a grow-only policy, and the average fight time and win rate of one must stay within 10–20 % of the other's. Toughness and the Boss Room's Debris are the levers.
+The paths overlap, because every bit of growth also makes each Dash hit harder, so most fights will mix them. The pure versions should be about equally hard: `pnpm sim:parity` (`pnpm sim --parity`) fights each Character's boss once break-only and once grow-only per seed, from the same start, on seeds s1–s60 (`BOSS_PARITY`). The **typical fight time** (the geometric mean of the paired per-seed ratios t_break / t_grow over the 60 seeds, a lost fight counted as the 300 s limit) must lie between 0.8 and 1.25 at Casual. At Casual and at Hardcore the two **win rates** must be within 10 points of each other, and each path must win at least 80 % of its fights. A pure policy may use an Ability on the boss that deals it no damage (Lint's Decoy, Zap's Discharge), not one that does (Tumble's Amass crash). Toughness, the boss's absorb size and the Boss Room's Debris are the global levers; a Character that alone fails is tuned only through its own Ability's effect on bosses. With the Boss Room opened up, toughness 3.5, absorb size 33 cm and 1200 scattered Debris pass for all three Characters.
 
 The House boss is HOMEBASE fighting through the Robo-Vac 9000; breaking or absorbing it unplugs the hub.
 
@@ -298,7 +300,7 @@ The inherited Continent has no place in this arc yet. Inherited bosses past the 
 - HOMEBASE boss with both win paths.
 - 8 Trinkets over 4 tags (Sharp, Magnetic, Charged, Sticky), set bonuses, and a reworked House Perk pool.
 - Fusing at the end of the Run, shared Keepsakes in the Loadout, Stitching and the recipe book.
-- A route-choosing policy for the sim bot, and a sim check that the boss's two win paths stay within 10–20 % of each other.
+- A route-choosing policy for the sim bot, and a sim gate that the boss's two win paths stay about equally hard (`pnpm sim:parity`, see Bosses).
 
 **How we'll know it works:**
 
@@ -308,7 +310,7 @@ The inherited Continent has no place in this arc yet. Inherited bosses past the 
 
 ## Open questions
 
-1. The starting numbers, all tuned in the House: hit share (12 % at equal size, 4–40 %), Character hit resistance (±25 %), Thick Fur (15 % a stack), regrowth time (5 s), scrap (30 % of a Hazard's mass), Core (0.6 ×), Tuft window (4 s), window width (1.6 ×), the "too small" cut-off (6 hits) and toughness (1 / 2 / 3).
+1. The starting numbers, all tuned in the House: hit share (12 % at equal size, 4–40 %), Character hit resistance (±25 %), Thick Fur (15 % a stack), regrowth time (5 s), scrap (30 % of a Hazard's mass), Core (0.6 ×), Tuft window (4 s), window width (1.6 ×), the "too small" cut-off (6 hits) and toughness (1 / 2 / 3.5).
 2. The currency's name. "Lint" is also a Character, part of the Lint Trail Perk's name and a kind of Debris; settle the name before the currency lands in code.
 
 ## Glossary (new terms)
@@ -321,7 +323,7 @@ The inherited Continent has no place in this arc yet. Inherited bosses past the 
 - **Lint**: the Run's currency, from surplus mass.
 - **Lint Trader**: the Room type that sells for Lint or mass.
 - **Tuft**: shed mass from a hit, re-absorbable at any size for a few seconds.
-- **Core**: the size below which a hit ends the Run.
+- **Core**: the size below which a hit ends the Run. Each Room has one, set on entry at 0.6 × the minimum of the Door the Bunny came in by (or its radius on arrival, if smaller) and fixed until the next Room.
 - **Broken**: a Hazard whose health has run out; it drops scrap.
 - **Scrap**: what a Broken Hazard drops: a fixed mass for its type, absorbable at any size.
 - **Weak point**: the part of a Hazard's body where a Dash deals damage; the whole body while it is stunned.

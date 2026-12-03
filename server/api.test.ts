@@ -78,6 +78,7 @@ const post = (path: string, body: unknown, cookie?: string) =>
 const progress = (fluff: number, totalFluffEarned: number, runs: number, upgrades: Record<string, number> = {}, characters: Progress['characters'] = {}, universes = 0): Progress => ({
   fluff,
   upgrades,
+  unlocks: [],
   characters,
   universes,
   stats: { runs, wins: 0, bestRadius: 2.5, bestTier: 2, totalFluffEarned, keepsakesEarned: 0 },
@@ -128,9 +129,9 @@ describe.skipIf(!DB)('API integration (TEST_DATABASE_URL)', () => {
     await ensureSchema();
     const probe = async () => (await query<{ ready: boolean }>(SCHEMA_PROBE))[0]!.ready;
     expect(await probe()).toBe(true);
-    // A database from before the credit ledger, or before holder records: the probe says no, and
+    // A database from before the credit ledger, before holder records or before Fusing: the probe says no, and
     // the next instance applies the DDL.
-    for (const ddl of [`DROP INDEX run_credits_user_idx`, `DROP TABLE run_holders`]) {
+    for (const ddl of [`DROP INDEX run_credits_user_idx`, `DROP TABLE run_holders`, `ALTER TABLE player_progress DROP COLUMN recipes`]) {
       await query(ddl);
       expect(await probe()).toBe(false);
       await resetDbForTests();
@@ -299,15 +300,15 @@ describe.skipIf(!DB)('API integration (TEST_DATABASE_URL)', () => {
 
     expect((await get()).progress).toBeNull();
 
-    const first = progress(120, 150, 3, { fast_feet: 1 });
+    const first = progress(120, 150, 3, { reroll: 1 });
     expect(await put(first)).toMatchObject({ accepted: true, progress: first });
 
     // Another device with less lifetime progress: rejected, and it gets the stored copy back.
     const stale = progress(500, 100, 9);
     expect(await put(stale)).toMatchObject({ accepted: false, progress: first });
 
-    // Spending Fluff keeps the totals: accepted.
-    const spent = progress(40, 150, 3, { fast_feet: 2 });
+    // Spending Fluff keeps the totals: accepted (an unlock bought, stored with it).
+    const spent = { ...progress(40, 150, 3, { reroll: 1 }), unlocks: ['safety_pin'] };
     expect(await put(spent)).toMatchObject({ accepted: true, progress: spent });
     expect((await get()).progress).toEqual(spent);
 

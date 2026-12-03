@@ -1,7 +1,7 @@
 /**
  * Difficulty tuning (data only). Casual is the original balance (every multiplier 1); Arcade
- * and Hardcore scale the Hazards (speed, numbers, reaction time) and trim the Bunny's safety
- * net. Chosen on character select, remembered in the save, `?difficulty=` overrides it.
+ * and Hardcore scale the Hazards (speed, numbers, reaction time) and Hardcore trims the Bunny's
+ * safety net (hits shed 25 % more, fewer Pickups). Chosen on character select, remembered in the save, `?difficulty=` overrides it.
  * Leaderboard score multipliers live in `src/shared/difficulty.ts` (the server needs them).
  */
 import type { StatModifier } from '../entities/stats';
@@ -24,12 +24,10 @@ export interface DifficultyDef {
   graceSeconds: number;
   /** × attack wind-ups (telegraphs, warm-ups), turret cooldowns and boss summon intervals. */
   attackTiming: number;
-  /** Hearts added to the Character's max health (negative removes; at least 1 remains). */
-  maxHealth: number;
+  /** × the share of volume every hit sheds, after the Character's hit resistance (the `hitShare` stat; Hardcore: hits shed 25 % more). */
+  hitShare: number;
   /** × Pickup spawn rate (the pickupLuck stat). */
   pickupRate: number;
-  /** Hearts restored on reaching a new area. */
-  areaHeal: number;
   /** × Fluff earned by a Run. */
   fluff: number;
 }
@@ -44,9 +42,8 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultyDef>> = {
     spawnInterval: 1,
     graceSeconds: 1,
     attackTiming: 1,
-    maxHealth: 0,
+    hitShare: 1,
     pickupRate: 1,
-    areaHeal: 1,
     fluff: 1,
   },
   arcade: {
@@ -58,23 +55,21 @@ export const DIFFICULTIES: Readonly<Record<DifficultyId, DifficultyDef>> = {
     spawnInterval: 0.8,
     graceSeconds: 0.6,
     attackTiming: 0.85,
-    maxHealth: 0,
+    hitShare: 1,
     pickupRate: 1,
-    areaHeal: 1,
     fluff: 2,
   },
   hardcore: {
     id: 'hardcore',
     name: 'Hardcore',
-    description: 'Relentless Hazards, one heart fewer, fewer Pickups, no heal between areas.',
+    description: 'Relentless Hazards, hits shed 25% more, fewer Pickups.',
     hazardSpeed: 1.4,
     hazardBudget: 1.6,
     spawnInterval: 0.6,
     graceSeconds: 0.35,
     attackTiming: 0.7,
-    maxHealth: -1,
+    hitShare: 1.25,
     pickupRate: 0.7,
-    areaHeal: 0,
     fluff: 5,
   },
 };
@@ -87,7 +82,7 @@ export function getDifficulty(id: string | null | undefined): DifficultyDef {
 export function difficultyModifiers(d: DifficultyDef): StatModifier[] {
   const out: StatModifier[] = [];
   const source = `difficulty:${d.id}`;
-  if (d.maxHealth !== 0) out.push({ stat: 'maxHealth', op: 'add', value: d.maxHealth, source });
+  if (d.hitShare !== 1) out.push({ stat: 'hitShare', op: 'mul', value: d.hitShare, source });
   if (d.pickupRate !== 1) out.push({ stat: 'pickupLuck', op: 'mul', value: d.pickupRate, source });
   return out;
 }

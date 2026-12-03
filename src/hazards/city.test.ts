@@ -4,6 +4,7 @@ import { EventBus } from '../core/events';
 import { BROOM, GARBAGE_TRUCK, LEAF_BLOWER, STREET_FLUSHER, tierValue } from '../data/hazards';
 import { getTier } from '../data/tiers';
 import { Run } from '../game/run';
+import { installCombatHooks } from '../perks/combat';
 import { CITY } from '../world/city';
 import { absorbRadiusFor, hazardFloorFree } from './common';
 import type { Mop } from './mop';
@@ -88,10 +89,11 @@ describe('city Hazards', () => {
     const h = run.hazards.spawn('pressure_washer', b.x, b.z - 650) as SprayBottle;
     run.hazards.update(1 / 60, run);
     const bodyYaw = h.body.rotation.y;
+    const r0 = b.radius;
     let hit = false;
     for (let i = 0; i < 60 * 6 && !hit; i++) {
       run.hazards.update(1 / 60, run);
-      hit = b.health < b.maxHealth;
+      hit = b.radius < r0;
     }
     expect(hit).toBe(true);
     expect(b.stats.get('speed')).toBeLessThan(speed0);
@@ -100,6 +102,7 @@ describe('city Hazards', () => {
 
   it('the Litter Vacuum pulls the Bunny into its intake and sheds mass on contact', () => {
     const { run, events } = makeRun('litter-vac');
+    installCombatHooks(run); // scatters a landed hit's volume (bunnyShed)
     moveToAvenue(run);
     const b = run.bunny;
     const h = run.hazards.spawn('litter_vacuum', b.x + 700, b.z) as UprightVacuum;
@@ -111,9 +114,11 @@ describe('city Hazards', () => {
 
     let shed = 0;
     events.on('bunnyShed', () => shed++);
+    let hits = 0;
+    events.on('bunnyDamaged', (e) => !e.lethal && hits++);
     const r0 = b.radius;
     h.onContact(run);
-    expect(b.health).toBe(b.maxHealth - 1);
+    expect(hits).toBe(1);
     expect(shed).toBe(1);
     expect(b.radius).toBeLessThan(r0);
   });
@@ -122,7 +127,7 @@ describe('city Hazards', () => {
     const { run, events } = makeRun('truck-hunt');
     moveToAvenue(run);
     const b = run.bunny;
-    b.health = 999;
+    b.coreRealRadius = 0;
     b.setRadius(getTier(9).minRadius);
     const boss = run.hazards.spawn('garbage_truck', b.x + 4000, b.z) as RoboVac9000;
     const d0 = Math.hypot(boss.x - b.x, boss.z - b.z);

@@ -1,8 +1,9 @@
 /**
  * Cloud save contract shared by the client (`src/meta/cloudSave.ts`) and `api/progress.ts`:
  * the part of the meta save that follows a signed-in player between devices (Fluff wallet,
- * Upgrade levels, each Character's Hoard of Keepsakes and bosses beaten, each Character's
- * remembered Loadout, lifetime stats). Settings, last Character and Difficulty stay per device.
+ * Upgrade levels, unlocks, each Character's Hoard of Keepsakes and bosses beaten, the shared Keepsake
+ * Hoard and the recipe book, each Character's remembered Loadout, lifetime stats). Settings, last
+ * Character and Difficulty stay per device.
  * Pure and dependency-free (see the note in `./score.ts`).
  *
  * Which copy wins: the one with more lifetime Fluff earned (`stats.totalFluffEarned` only ever
@@ -14,7 +15,7 @@
  * `universes` (Universe victories) never goes down: both sides keep the larger of the two copies
  * (`mergeUniverses`), whichever copy wins otherwise.
  */
-import { KEEPSAKE_STACK_MAX, keepsakeTypesForCharacter, parseLoadout, parseSharedHoardKey, sharedHoardKey, type SharedKeepsakeRef } from './keepsakes.js';
+import { KEEPSAKE_STACK_MAX, keepsakeTypesForCharacter, parseLoadout, parseSharedHoardKey, parseSharedKeepsakeKey, sharedHoardKey, type SharedKeepsakeRef } from './keepsakes.js';
 import { sameCreditedRuns, validateCreditedRuns } from './runCredit.js';
 import { SCORE_TIER_MIN_RADII } from './score.js';
 
@@ -38,8 +39,17 @@ export interface Progress {
   fluff: number;
   /** Upgrade id → owned level (levels ≥ 1 only). */
   upgrades: Record<string, number>;
+  /** Unlock ids bought (src/data/unlocks.ts), each once, in the order bought. */
+  unlocks: string[];
   /** Character id → Hoard and bosses beaten (Characters with neither are left out). */
   characters: Record<string, ProgressCharacter>;
+  /**
+   * Shared Keepsakes (from Fusing and Stitching): "type:rarity" → count (1–99). Missing (a bundle or
+   * stored row from before shared Keepsakes) means unknown: the other copy's are kept.
+   */
+  sharedHoard?: Record<string, number>;
+  /** Recipe book keys found so far (missing means unknown, as for `sharedHoard`). */
+  recipes?: string[];
   /**
    * Character id → the Loadout last tucked in (Characters with an empty one are left out). Missing
    * (a bundle or stored row from before Loadouts synced) means unknown: the other copy's are kept.
@@ -61,6 +71,9 @@ export const PROGRESS_BOUNDS = {
   fluff: 100_000_000,
   upgradeLevel: 100,
   upgradeCount: 64,
+  unlockCount: 64,
+  /** Recipe book keys (28 tag pairs and 21 Ability versions today; room for written recipes). */
+  recipeCount: 256,
   count: 10_000_000,
   /** Real cm, same ceiling as a leaderboard Run's maxRadius (a Globe Run passes 6,000,000). */
   bestRadius: SCORE_TIER_MIN_RADII[SCORE_TIER_MIN_RADII.length - 1]! * 10,
@@ -68,8 +81,19 @@ export const PROGRESS_BOUNDS = {
   bossesBeaten: 32,
 } as const;
 
+/**
+ * Largest progress upload `api/progress.ts` reads: the biggest body `validateProgress` accepts (every
+ * Hoard cell of every Character, tagged or not, and every shared cell at 99, and each list at its
+ * bound with the longest ids, about 60 KB; `progress.test.ts` builds it) fits, with headroom. With
+ * the game's real ids a full collection is about 35 KB, under the 64 KB a `keepalive` upload may carry.
+ */
+export const MAX_PROGRESS_BYTES = 98_304;
+
 const UPGRADE_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const BOSS_ID = UPGRADE_ID;
+export const UNLOCK_ID = UPGRADE_ID;
+/** A recipe book key ("sharp+magnetic", "ability:lint+charged", a written recipe's id). */
+export const RECIPE_KEY = /^[a-z][a-z0-9_+:]{0,63}$/;
 
 export type ProgressValidation = { ok: true; value: Progress } | { ok: false; field: string; message: string };
 
@@ -111,6 +135,32 @@ export function validateCharacters(raw: unknown): { ok: true; value: Record<stri
   return { ok: true, value: out };
 }
 
+/** Validates the `sharedHoard` field (missing stays undefined). */
+export function validateSharedHoard(raw: unknown): { ok: true; value: Record<string, number> | undefined } | Fail {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (!isObj(raw)) return { ok: false, field: 'sharedHoard', message: 'sharedHoard must be an object.' };
+  const out: Record<string, number> = {};
+  for (const [key, n] of Object.entries(raw)) {
+    if (!parseSharedKeepsakeKey(key)) return { ok: false, field: 'sharedHoard', message: `Invalid Keepsake "${key.slice(0, 40)}".` };
+    if (!isCount(n, KEEPSAKE_STACK_MAX)) return { ok: false, field: 'sharedHoard', message: `Invalid count for "${key}".` };
+    if (n > 0) out[key] = n;
+  }
+  return { ok: true, value: out };
+}
+
+/** Validates the `recipes` field (missing stays undefined; duplicates dropped). */
+export function validateRecipes(raw: unknown): { ok: true; value: string[] | undefined } | Fail {
+  if (raw === undefined) return { ok: true, value: undefined };
+  if (!Array.isArray(raw)) return { ok: false, field: 'recipes', message: 'recipes must be an array.' };
+  if (raw.length > PROGRESS_BOUNDS.recipeCount) return { ok: false, field: 'recipes', message: 'Too many recipes.' };
+  const out: string[] = [];
+  for (const k of raw) {
+    if (typeof k !== 'string' || !RECIPE_KEY.test(k)) return { ok: false, field: 'recipes', message: `Invalid recipe "${String(k).slice(0, 40)}".` };
+    if (!out.includes(k)) out.push(k);
+  }
+  return { ok: true, value: out };
+}
+
 /**
  * Validates the `loadouts` field: each Character's 0–2 own Keepsakes (`parseLoadout`; empty ones
  * are dropped). Missing stays undefined. The Hoard isn't checked: clients repair a Loadout against
@@ -145,6 +195,14 @@ export function validateProgress(body: unknown): ProgressValidation {
     if (level > 0) upgrades[id] = level;
   }
 
+  if (!Array.isArray(body.unlocks)) return fail('unlocks', 'unlocks must be an array.');
+  if (body.unlocks.length > PROGRESS_BOUNDS.unlockCount) return fail('unlocks', 'Too many unlocks.');
+  const unlocks: string[] = [];
+  for (const id of body.unlocks) {
+    if (typeof id !== 'string' || !UNLOCK_ID.test(id)) return fail('unlocks', `Invalid unlock id "${String(id).slice(0, 40)}".`);
+    if (!unlocks.includes(id)) unlocks.push(id);
+  }
+
   const s = body.stats;
   if (!isObj(s)) return fail('stats', 'stats must be an object.');
   const { runs, wins, bestRadius, bestTier, totalFluffEarned } = s;
@@ -164,14 +222,21 @@ export function validateProgress(body: unknown): ProgressValidation {
   const loadouts = validateLoadouts(body.loadouts);
   if (!loadouts.ok) return loadouts;
 
+  const sharedHoard = validateSharedHoard(body.sharedHoard);
+  if (!sharedHoard.ok) return sharedHoard;
+  const recipes = validateRecipes(body.recipes);
+  if (!recipes.ok) return recipes;
+
   const universes = body.universes ?? 0;
   if (!isCount(universes, PROGRESS_BOUNDS.count)) return fail('universes', 'universes must be a non-negative integer.');
 
   const creditedRuns = validateCreditedRuns(body.creditedRuns);
   if (!creditedRuns.ok) return fail('creditedRuns', creditedRuns.message);
 
-  const value: Progress = { fluff: body.fluff, upgrades, characters: characters.value, stats: { runs, wins, bestRadius, bestTier, totalFluffEarned, keepsakesEarned }, universes };
+  const value: Progress = { fluff: body.fluff, upgrades, unlocks, characters: characters.value, stats: { runs, wins, bestRadius, bestTier, totalFluffEarned, keepsakesEarned }, universes };
   if (loadouts.value) value.loadouts = loadouts.value;
+  if (sharedHoard.value) value.sharedHoard = sharedHoard.value;
+  if (recipes.value) value.recipes = recipes.value;
   if (creditedRuns.value) value.creditedRuns = creditedRuns.value;
   return { ok: true, value };
 }
@@ -194,7 +259,10 @@ export function isEmptyProgress(p: Progress): boolean {
     p.stats.totalFluffEarned === 0 &&
     (p.universes ?? 0) === 0 &&
     Object.keys(p.upgrades).length === 0 &&
-    Object.keys(p.characters ?? {}).length === 0
+    p.unlocks.length === 0 &&
+    Object.keys(p.characters ?? {}).length === 0 &&
+    Object.keys(p.sharedHoard ?? {}).length === 0 &&
+    (p.recipes ?? []).length === 0
   );
 }
 
@@ -220,17 +288,20 @@ export function sameLoadouts(a: Record<string, SharedKeepsakeRef[]> = {}, b: Rec
   for (const id of new Set([...Object.keys(a), ...Object.keys(b)])) {
     const x = a[id] ?? [];
     const y = b[id] ?? [];
-    if (x.length !== y.length || x.some((k, i) => k.type !== y[i]!.type || k.rarity !== y[i]!.rarity)) return false;
+    if (x.length !== y.length || x.some((k, i) => k.type !== y[i]!.type || k.rarity !== y[i]!.rarity || (k.tag ?? null) !== (y[i]!.tag ?? null))) return false;
   }
   return true;
 }
 
-/** Deep equality for the synced fields (upgrade and Hoard key order ignored). */
+/** Deep equality for the synced fields (upgrade, unlock and Hoard order ignored). */
 export function sameProgress(a: Progress, b: Progress): boolean {
   const ka = Object.keys(a.upgrades);
   if (ka.length !== Object.keys(b.upgrades).length || ka.some((k) => a.upgrades[k] !== b.upgrades[k])) return false;
+  if (a.unlocks.length !== b.unlocks.length || a.unlocks.some((id) => !b.unlocks.includes(id))) return false;
   if (!sameCharacters(a.characters, b.characters)) return false;
   if (!sameLoadouts(a.loadouts, b.loadouts)) return false;
+  if (!sameCounts(a.sharedHoard ?? {}, b.sharedHoard ?? {})) return false;
+  if ((a.recipes ?? []).length !== (b.recipes ?? []).length || (a.recipes ?? []).some((k) => !(b.recipes ?? []).includes(k))) return false;
   if (!sameCreditedRuns(a.creditedRuns, b.creditedRuns)) return false;
   const sa = a.stats;
   const sb = b.stats;

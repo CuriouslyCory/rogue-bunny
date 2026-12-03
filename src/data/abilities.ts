@@ -21,21 +21,21 @@ export const ABILITIES: Record<AbilityId, AbilityData> = {
     id: 'decoy',
     name: 'Decoy',
     icon: '🧶',
-    description: 'Shed a lint ball. Hazards aim at it, and anything that touches it clogs.',
+    description: 'Shed a lint ball from 3% of your volume. Hazards aim at it, anything that touches it clogs, and you can absorb it or its remains back.',
     trigger: 'tap',
   },
   amass: {
     id: 'amass',
     name: 'Amass',
     icon: '🪐',
-    description: 'Hold to compact your core. Gravity drags Debris and small Hazards in, and small Hazards that touch you are swallowed.',
+    description: 'Hold to compact your core. Gravity drags Debris and small Hazards in, stunning them; a Hazard one Dash from breaking is swallowed whole.',
     trigger: 'hold',
   },
   discharge: {
     id: 'discharge',
     name: 'Discharge',
     icon: '⚡',
-    description: 'Roll fast to build static, then short out the nearest Hazard.',
+    description: 'Roll fast to build static, then zap the nearest Hazard: 2 Dashes of damage and a stun (a boss: the stun only).',
     trigger: 'tap',
   },
 };
@@ -51,6 +51,10 @@ export const ABILITY_RULES = {
 } as const;
 
 export const DECOY = {
+  /** Share of Lint's volume the Decoy is made of (given back by absorbing it or its remains). */
+  cost: 0.03,
+  /** Pieces its remains split into when it pops. */
+  remainsPieces: 5,
   /** Lint ball radius, in Bunny radii. */
   radius: 0.8,
   /** Seconds the Decoy stays on the floor. */
@@ -75,7 +79,11 @@ export const AMASS = {
   suctionMul: 1.2,
   /** Debris and non-boss Hazards up to this × r are pulled; bigger ones only shake. */
   pullRatio: 1.25,
-  /** Non-boss Hazards up to this × r that touch Tumble while channelling are swallowed. */
+  /** Seconds a pulled-in non-boss Hazard (up to pullRatio × r) stays stunned after it touches Tumble. */
+  pullStun: 1,
+  /** Damage a charging boss takes when it crashes into the channel, in Dashes from Tumble's mass. */
+  bossCrashDashes: 1,
+  /** Hazards without health (past the House) up to this × r that touch Tumble while channelling are swallowed. */
   absorbRatio: 1.15,
   /** Pull speed at full strength, in Bunny radii per second (Dense Core multiplies it). */
   pullSpeed: 2,
@@ -87,13 +95,13 @@ export const AMASS = {
   swirlDeg: 15,
   /** Seconds the pull takes to reach full strength after the channel starts. */
   rampTime: 0.25,
-  /** A swallowed Hazard bursts into this many scrap pieces of scrapSize × r. */
+  /** A swallowed Hazard without health (past the House) bursts into this many scrap pieces of scrapSize × r. */
   scrapPieces: 3,
   scrapSize: 0.35,
   /** The swallow's micro-shockwave: non-boss Hazards within this many r of the Bunny's surface are stunned. */
   shockwaveRadius: 2,
   shockwaveStun: 0.4,
-  /** Parts a boss sheds on top of its usual hit when it crashes into an Amassing Tumble. */
+  /** Parts a boss without health (past the House) sheds on top of its usual hit when it crashes into an Amassing Tumble. */
   bossHitParts: 2,
   /** Knockback of Collapse's detonation on non-boss Hazards, in Bunny radii. */
   collapseKnockback: 2.5,
@@ -115,10 +123,19 @@ export const DISCHARGE = {
   drainPerSec: 0.1,
   /** Target range from the Bunny's surface, in Bunny radii. */
   range: 4,
-  /** Boss stun from a Discharge (no hit), then Grounded: immune to Discharge for groundedFor seconds. */
+  /** Damage to each target, in Dashes from Zap's mass (none while a Dash would be too small). */
+  dashes: 2,
+  /**
+   * Damage to a boss instead, in Dashes (0: the stun only). Slice 12's parity check (`pnpm sim
+   * --parity`): at 2 Dashes Zap broke the House boss about twice as fast as it could outgrow it.
+   */
+  bossDashes: 0,
+  /** Stun on a non-boss target (s): its whole body is a weak point meanwhile. */
+  stun: 1.5,
+  /** Boss stun from a Discharge, then Grounded: immune to Discharge for groundedFor seconds. */
   bossStun: 1.5,
   groundedFor: 10,
-  /** A shorted-out non-boss Hazard bursts into this many absorbable scrap pieces of scrapSize × r. */
+  /** A shorted-out Hazard without health (the Areas past the House) bursts into this many absorbable scrap pieces of scrapSize × r. */
   scrapPieces: 4,
   scrapSize: 0.4,
   /** Zap's glow follows the meter: glowBase + glowPerCharge × charge (0..1). */

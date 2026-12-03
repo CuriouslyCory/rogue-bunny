@@ -6,7 +6,7 @@ import { TUNING } from '../data/tuning';
 import type { Run } from '../game/run';
 import type { HouseLayout, Obstacle } from '../world/types';
 import { SYSTEM_ORDER, type System } from '../game/system';
-import { canAbsorb, debrisLocked } from './absorb';
+import { canAbsorbDebris, debrisLocked } from './absorb';
 import { canonicalX } from '../world/wrap';
 
 /** True if the Bunny can pass under this obstacle (diameter below its clearance). */
@@ -92,8 +92,8 @@ function applyPush(b: Bunny, p: PushOut): void {
 function ejectThrough(b: Bunny, o: Obstacle): PushOut {
   const e = o.exitDir!;
   const r = o.rect;
-  const dx = e.x > 0 ? r.maxX + b.radius - b.x : e.x < 0 ? r.minX - b.radius - b.x : 0;
-  const dz = e.z > 0 ? r.maxZ + b.radius - b.z : e.z < 0 ? r.minZ - b.radius - b.z : 0;
+  const dx = e.x > 0 ? r.maxX + b.staticRadius - b.x : e.x < 0 ? r.minX - b.staticRadius - b.x : 0;
+  const dz = e.z > 0 ? r.maxZ + b.staticRadius - b.z : e.z < 0 ? r.minZ - b.staticRadius - b.z : 0;
   return { x: dx, z: dz, nx: e.x, nz: e.z, depth: Math.hypot(dx, dz) };
 }
 
@@ -113,16 +113,23 @@ function debrisPenetration(house: HouseLayout, x: number, z: number, size: numbe
   return pen;
 }
 
+/** Debris too big (above radius × pushRatio) or locked for the Bunny to shove, unless it is cut off (`bunny.shoveDebris`). */
+export function debrisTooBigToPush(b: Bunny, d: Debris): boolean {
+  return d.size > b.radius * TUNING.push.ratio || debrisLocked(b, d);
+}
+
 /**
  * Almost-absorbable Obstacle Debris (size ≤ radius × pushRatio) gets shoved: it takes most of
  * the overlap and the Bunny is slowed rather than stopped. Reads as "nearly big enough" and
- * keeps the Bunny from being boxed in by clutter it can't absorb yet. Returns false (no push)
- * when the Debris is too big or would be shoved into a wall or furniture.
+ * keeps the Bunny from being boxed in by clutter it can't absorb yet. While such Debris cuts the
+ * Bunny off from the Room's main floor (`bunny.shoveDebris`, src/systems/pocket.ts) any Debris
+ * is shoved, whatever its size. Returns false (no push) when the Debris is too big or would be
+ * shoved into a wall or furniture.
  */
 export function pushDebris(run: Run, d: Debris, p: PushOut): boolean {
   const b = run.bunny;
   const c = TUNING.push;
-  if (d.size > b.radius * c.ratio || debrisLocked(b, d)) return false;
+  if (!b.shoveDebris && debrisTooBigToPush(b, d)) return false;
   const nx = d.x - p.x * c.share;
   const nz = d.z - p.z * c.share;
   // Template Debris (chairs at a table) may start touching furniture: allow any shove that
@@ -146,17 +153,18 @@ export const collisionSystem: System = {
   order: SYSTEM_ORDER.collision,
   update(_dt, run) {
     const b = run.bunny;
-    const ratio = b.stats.get('absorbRatio');
     // On a map that wraps east–west the obstacles are stored once (canonical x): resolve them
     // against the Bunny moved back by whole laps. Debris lives in the Bunny's own lap.
     const lap = b.x - canonicalX(run.house, b.x);
-    const gapR = gapRadiusAt(run.house, b.x - lap, b.z, b.radius);
-    const wallR = Math.min(gapR, wallRadiusAt(run.house, b.x - lap, b.z, b.radius));
-    b.squeeze = wallR / b.radius;
+    // Walls and furniture: the static-collision radius (smaller only while cut off in a pocket, src/systems/pocket.ts).
+    const sr = b.staticRadius;
+    const gapR = gapRadiusAt(run.house, b.x - lap, b.z, sr);
+    const wallR = Math.min(gapR, wallRadiusAt(run.house, b.x - lap, b.z, sr));
+    b.squeeze = wallR / sr;
     for (let iter = 0; iter < 2; iter++) {
       b.x -= lap;
       for (const o of run.house.obstacles) {
-        if (passesUnder(b.radius, o)) continue;
+        if (passesUnder(sr, o)) continue;
         const rr = o.kind === 'wall' ? wallR : gapR;
         const p = o.exitDir && rectContains(o.rect, b.x, b.z) ? ejectThrough(b, o) : circleVsRect(b.x, b.z, rr, o.rect);
         if (p) applyPush(b, p);
@@ -165,11 +173,12 @@ export const collisionSystem: System = {
       scratch.length = 0;
       run.debris.queryOverlapping(b.x, b.z, b.radius, scratch);
       for (const d of scratch) {
-        if (canAbsorb(b.radius, ratio, d.size) && !debrisLocked(b, d)) continue;
+        if (canAbsorbDebris(b, d)) continue;
         // Debris collides with a slightly smaller disc so things feel less sticky.
         const p = circleVsCircle(b.x, b.z, b.radius, d.x, d.z, d.size * 0.85);
         if (!p) continue;
         if (pushDebris(run, d, p)) continue;
+        b.debrisBlocked = true;
         applyPush(b, p);
       }
     }

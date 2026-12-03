@@ -4,14 +4,23 @@
  * The variant is seeded by the Run seed and the beat, so it doesn't depend on what else was said.
  */
 import { Rng } from '../core/rng';
-import { STORY, type Story, type StoryLine } from '../data/story';
+import type { RoomKind } from '../data/floor';
+import { STORY, type FloorMoment, type Story, type StoryLine } from '../data/story';
 import { getTier } from '../data/tiers';
+import type { BossWinPath } from '../hazards/events';
 import { AREA_ORDER, type AreaId } from '../world/types';
 
+/**
+ * A moment the narrator may speak at. On a Floor (the House): `room` on entering a Room of a type,
+ * `defeated` when the boss falls by one of its win paths, and the `floor` moments (FloorMoment).
+ */
 export type StoryBeat =
   | { kind: 'tier'; tier: number }
   | { kind: 'entered' | 'cleared' | 'boss'; area: AreaId }
-  | { kind: 'debris'; typeId: string };
+  | { kind: 'debris'; typeId: string }
+  | { kind: 'floor'; area: AreaId; moment: FloorMoment }
+  | { kind: 'room'; area: AreaId; room: RoomKind }
+  | { kind: 'defeated'; area: AreaId; how: BossWinPath };
 
 /** Every variant a beat can be told with (empty when the story has nothing to say there). */
 export function beatLines(beat: StoryBeat, story: Story = STORY): readonly StoryLine[] {
@@ -20,15 +29,44 @@ export function beatLines(beat: StoryBeat, story: Story = STORY): readonly Story
       return story.tiers[getTier(beat.tier).id] ?? [];
     case 'debris':
       return story.debris[beat.typeId] ?? [];
+    case 'floor':
+      return story.areas[beat.area].floor?.[beat.moment] ?? [];
+    case 'room':
+      return story.areas[beat.area].floor?.rooms[beat.room] ?? [];
+    case 'defeated':
+      return story.areas[beat.area].floor?.defeated[beat.how] ?? [];
     default:
       return story.areas[beat.area][beat.kind];
   }
 }
 
 function beatKey(beat: StoryBeat): string {
-  if (beat.kind === 'tier') return `tier:${beat.tier}`;
-  if (beat.kind === 'debris') return `debris:${beat.typeId}`;
-  return `${beat.kind}:${beat.area}`;
+  switch (beat.kind) {
+    case 'tier':
+      return `tier:${beat.tier}`;
+    case 'debris':
+      return `debris:${beat.typeId}`;
+    case 'floor':
+      return `floor:${beat.area}:${beat.moment}`;
+    case 'room':
+      return `room:${beat.area}:${beat.room}`;
+    case 'defeated':
+      return `defeated:${beat.area}:${beat.how}`;
+    default:
+      return `${beat.kind}:${beat.area}`;
+  }
+}
+
+/**
+ * The beat for entering the last Room of `path` (the Room types along a Floor path, the start Room
+ * first): the start Room's `firstRoom`, the first Room of each type after it, else null (the
+ * narrator says each type once a Run).
+ */
+export function roomEntryBeat(area: AreaId, path: readonly RoomKind[]): StoryBeat | null {
+  const room = path[path.length - 1];
+  if (room === undefined) return null;
+  if (path.length === 1) return { kind: 'floor', area, moment: 'firstRoom' };
+  return path.slice(1, -1).includes(room) ? null : { kind: 'room', area, room };
 }
 
 /** The variant of `beat` told in the Run with this seed, or null when there is none. */

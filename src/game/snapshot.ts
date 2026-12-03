@@ -4,10 +4,12 @@
  *
  * It holds the Run's identity and progression, not its moment-to-moment world: the seed,
  * Character, Difficulty, Upgrades and Keepsake Loadout it started with, the Area and whether its
- * boss has fallen, the Bunny (real size, position, health, shield and revive charges, form), Perks
- * with stacks, active timed Pickups, pending Perk drafts, the clock, counters, per-Area stats and
- * the fixed Debris placements already absorbed in the Area. On resume the Area is rebuilt from the
- * seed and repopulated around the Bunny; live Hazards (a boss mid-fight included) are not kept, so
+ * boss has fallen, the Floor position (the Room, its goal's progress, its Door), the Bunny (real
+ * size, position, shield and revive charges, form; mass is its health), Perks
+ * with stacks, Trinkets, active timed Pickups, pending Perk drafts and Trinket picks, the Lint held (with the Run's totals
+ * earned and spent) and a Lint Trader's stall, the clock, counters, per-Area stats and
+ * the fixed Debris placements already absorbed in the Area or Room. On resume the Area (or the
+ * Room) is rebuilt from the seed and repopulated around the Bunny; live Hazards (a boss mid-fight included) are not kept, so
  * the director starts the Area over with its grace period (a boss that was already absorbed stays
  * gone and the exit stays open).
  *
@@ -41,6 +43,7 @@ import type { DifficultyId } from '../shared/difficulty';
 import { migrateRunSnapshot, SNAPSHOT_VERSION } from '../shared/savedRun';
 import { AREA_ORDER, type AreaId } from '../world/types';
 import type { AreaStats, RunStats } from './runStats';
+import type { FloorSnapshot } from './floor';
 
 export { isNewerSnapshot, SNAPSHOT_VERSION } from '../shared/savedRun';
 
@@ -55,6 +58,8 @@ export interface RunSnapshot {
   difficulty?: DifficultyId;
   /** The Run's start modifiers (Upgrades owned when it started; Upgrades bought later don't apply). */
   modifiers: StatModifier[];
+  /** Unlocks in force for the Run (`RunConfig.unlocks`: the Trinket pool it draws from). */
+  unlocks: string[];
   /** Keepsakes tucked in for the Run. */
   loadout: KeepsakeRef[];
   area: AreaId;
@@ -80,19 +85,31 @@ export interface RunSnapshot {
     realRadius: number;
     /** Largest real radius (cm) this Run. */
     maxRealRadius: number;
-    health: number;
     shield: number;
     revives: number;
     form: BunnyForm;
     heading: number;
+    /** On a Floor: the held radius (real cm) while the squeeze rule has the Bunny cut off in a pocket (src/systems/pocket.ts). */
+    pocketRadius?: number;
   };
   /** Perk id → stacks. */
   perks: Record<string, number>;
-  perkDraft: { pending: number; rerollsUsed: number };
+  perkDraft: { pending: number };
+  /** Rerolls spent this Run (shared by the Perk draft and the Trinket pick). */
+  rerollsUsed: number;
+  /** Regrowth still running when saved: the volume the hit shed, how much has come back and the seconds since (src/perks/combat.ts). */
+  regrowth?: { total: number; credited: number; elapsed: number };
+  /** Trinket ids in the order taken, and the Stash picks still to make (the offer is drawn again on resume). */
+  trinkets: string[];
+  trinketPick: { pending: number };
+  /** Lint held, and the Run's totals earned and spent (`run.currency`, src/data/currency.ts). */
+  currency: { held: number; earned: number; spent: number };
   /** Active timed Pickups. */
   pickups: { id: string; remaining: number }[];
-  /** Indexes into the Area's `debrisPlacements` that are gone (absorbed): not placed again. */
+  /** Indexes into the Area's (or Room's) `debrisPlacements` that are gone (absorbed): not placed again. */
   placementsGone: number[];
+  /** On a Floor (a House Run): the path taken to the Room it was left in (the graph comes from the seed), the Room goal's progress, whether its doorway is open and its reward given (src/game/floor.ts). */
+  floor?: FloorSnapshot;
   /** The Run's stats when it was saved (the title's summary; Fluff when it is abandoned). */
   stats: RunStats;
   /** The Keepsake tracker's per-Run state (browser). */
@@ -184,6 +201,7 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   if (s.runKey !== undefined && !(isStr(s.runKey) && s.runKey.length > 0)) return null;
   if (s.difficulty !== undefined && !isDifficultyId(s.difficulty)) return null;
   if (!Array.isArray(s.modifiers) || !s.modifiers.every((m) => isObj(m) && isStr(m.stat) && (m.op === 'add' || m.op === 'mul') && isNum(m.value) && isStr(m.source))) return null;
+  if (!Array.isArray(s.unlocks) || !s.unlocks.every(isStr)) return null;
   if (!Array.isArray(s.loadout) || !s.loadout.every(isRef)) return null;
   if (!isArea(s.area) || typeof s.areaCleared !== 'boolean') return null;
   if (!isNum(s.time) || s.time < 0 || !isNum(s.tier) || s.tier < 1 || !isNumRecord(s.tierTimes) || !isNum(s.debrisAbsorbed) || !isNum(s.hazardsAbsorbed)) return null;
@@ -192,13 +210,26 @@ export function parseRunSnapshot(input: unknown): RunSnapshot | null {
   const st = s.areaStart;
   if (st !== null && !(isObj(st) && isArea(st.area) && isNum(st.startSec) && isNum(st.radiusIn) && isNum(st.maxRadiusIn) && isNum(st.debris))) return null;
   const b = s.bunny;
-  if (!isObj(b) || ![b.x, b.z, b.realRadius, b.maxRealRadius, b.health, b.shield, b.revives, b.heading].every(isNum) || (b.form !== 'dust' && b.form !== 'black_hole')) return null;
+  if (!isObj(b) || ![b.x, b.z, b.realRadius, b.maxRealRadius, b.shield, b.revives, b.heading].every(isNum) || (b.form !== 'dust' && b.form !== 'black_hole')) return null;
   if (!((b.realRadius as number) > 0)) return null;
+  if (b.pocketRadius !== undefined && !(isNum(b.pocketRadius) && (b.pocketRadius as number) > 0)) return null;
   if (!isNumRecord(s.perks)) return null;
   const d = s.perkDraft;
-  if (!isObj(d) || !isNum(d.pending) || !isNum(d.rerollsUsed)) return null;
+  if (!isObj(d) || !isNum(d.pending) || !isNum(s.rerollsUsed)) return null;
+  const rg = s.regrowth;
+  if (rg !== undefined && !(isObj(rg) && [rg.total, rg.credited, rg.elapsed].every((v) => isNum(v) && v >= 0))) return null;
+  if (!Array.isArray(s.trinkets) || s.trinkets.length > 64 || !s.trinkets.every(isStr)) return null;
+  const tp = s.trinketPick;
+  if (!isObj(tp) || !isNum(tp.pending)) return null;
+  const c = s.currency;
+  if (!isObj(c) || ![c.held, c.earned, c.spent].every((v) => isNum(v) && v >= 0)) return null;
   if (!Array.isArray(s.pickups) || !s.pickups.every((p) => isObj(p) && isStr(p.id) && isNum(p.remaining))) return null;
   if (!Array.isArray(s.placementsGone) || !s.placementsGone.every((i) => Number.isInteger(i) && (i as number) >= 0)) return null;
+  const fl = s.floor;
+  if (fl !== undefined && !(isObj(fl) && Array.isArray(fl.path) && fl.path.length > 0 && fl.path.length <= 64 && fl.path.every((i) => Number.isInteger(i) && (i as number) >= 0) && isNum(fl.goalProgress) && isNum(fl.goalTarget) && typeof fl.doorOpen === 'boolean' && typeof fl.rewarded === 'boolean')) return null;
+  if (fl !== undefined && fl.regrow !== undefined && typeof fl.regrow !== 'boolean') return null;
+  if (fl !== undefined && fl.core !== undefined && !(isNum(fl.core) && (fl.core as number) > 0)) return null;
+  if (fl !== undefined && fl.trader !== undefined && !(Array.isArray(fl.trader) && fl.trader.length <= 16 && fl.trader.every((o) => isObj(o) && isStr(o.item) && typeof o.sold === 'boolean'))) return null;
   if (!isObj(s.stats) || !isStr(s.stats.seed) || !isNum(s.stats.timeSec) || !isNum(s.stats.maxRadius) || !isNum(s.stats.tierReached) || !isArea(s.stats.area)) return null;
   if (s.keepsakes !== undefined && !(isObj(s.keepsakes) && isStr(s.keepsakes.salt) && Array.isArray(s.keepsakes.drops))) return null;
   if (s.leaderboardRunId !== undefined && !isStr(s.leaderboardRunId)) return null;

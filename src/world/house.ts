@@ -5,6 +5,10 @@
  * mirrored by seed) and three below (two bedrooms + bathroom, shuffled). Every room opens
  * onto the hallway; the living room and kitchen also connect directly. The front door sits in
  * the outer wall at one end of the hallway; it stays shut (an obstacle) until the boss is beaten.
+ *
+ * `{ open: true }` is the Floor's Boss Room (docs/design.md, "Run structure": the whole Area with
+ * its walls opened up): the same rooms, furniture and front door, without the interior walls or
+ * their doorways, so a Bunny of any size reaches the whole floor.
  */
 import type { Rect } from '../core/math';
 import { rect, rectContains, rectsOverlap } from '../core/math';
@@ -28,7 +32,7 @@ export const HOUSE = {
   frontDoorWidth: 110,
 };
 
-interface DoorSpec {
+export interface DoorSpec {
   /** 'h' = wall runs along X at z = fixed; 'v' = wall runs along Z at x = fixed. */
   axis: 'h' | 'v';
   fixed: number;
@@ -51,11 +55,16 @@ export function wallSegments(axis: 'h' | 'v', fixed: number, from: number, to: n
   return out;
 }
 
-function seg(axis: 'h' | 'v', fixed: number, a: number, b: number, t: number): Rect {
+export function seg(axis: 'h' | 'v', fixed: number, a: number, b: number, t: number): Rect {
   return axis === 'h' ? rect(a, fixed - t / 2, b, fixed + t / 2) : rect(fixed - t / 2, a, fixed + t / 2, b);
 }
 
-export function generateHouse(seed: string | number): HouseLayout {
+export interface HouseOptions {
+  /** Leave out the interior walls and their doorways (the Floor's Boss Room). Furniture is placed as in the walled House. */
+  open?: boolean;
+}
+
+export function generateHouse(seed: string | number, opts: HouseOptions = {}): HouseLayout {
   const root = new Rng(seed);
   const rng = root.fork('house');
   const { width: W, depth: D, wallThickness: T, doorWidth: DW } = HOUSE;
@@ -113,7 +122,8 @@ export function generateHouse(seed: string | number): HouseLayout {
   doors.push({ axis: 'v', fixed: frontWest ? 0 : W, from: fdMid - FDW / 2, to: fdMid + FDW / 2, rooms: ['hallway', 'outside'] });
 
   const doorRect = (d: DoorSpec): Rect => seg(d.axis, d.fixed, d.from, d.to, T);
-  const doorways: Doorway[] = doors.map((d) => ({ rect: doorRect(d), rooms: d.rooms }));
+  // Open: only the front door is a doorway (the interior ones would squeeze the Bunny where no wall is).
+  const doorways: Doorway[] = doors.filter((d) => !opts.open || d.rooms[1] === 'outside').map((d) => ({ rect: doorRect(d), rooms: d.rooms }));
 
   // ── Walls ──
   const gapsFor = (axis: 'h' | 'v', fixed: number): Array<[number, number]> =>
@@ -123,17 +133,61 @@ export function generateHouse(seed: string | number): HouseLayout {
     ...wallSegments('h', D, 0, W, [], T),
     ...wallSegments('v', 0, 0, D, gapsFor('v', 0), T),
     ...wallSegments('v', W, 0, D, gapsFor('v', W), T),
-    ...wallSegments('h', hz0, 0, W, gapsFor('h', hz0), T),
-    ...wallSegments('h', hz1, 0, W, gapsFor('h', hz1), T),
-    ...wallSegments('v', split, 0, hz0, gapsFor('v', split), T),
-    ...bottomSplits.flatMap((sx) => wallSegments('v', sx, hz1, D, [], T)),
   ];
+  if (!opts.open) {
+    wallRects.push(
+      ...wallSegments('h', hz0, 0, W, gapsFor('h', hz0), T),
+      ...wallSegments('h', hz1, 0, W, gapsFor('h', hz1), T),
+      ...wallSegments('v', split, 0, hz0, gapsFor('v', split), T),
+      ...bottomSplits.flatMap((sx) => wallSegments('v', sx, hz1, D, [], T)),
+    );
+  }
   const walls: Obstacle[] = wallRects.map((r, i) => ({ id: `wall${i}`, kind: 'wall', rect: r, height: HOUSE.wallHeight, clearance: 0 }));
   const exitRect = doorRect(doors.find((d) => d.rooms[1] === 'outside')!);
   const exit: ExitDoor = { rect: exitRect, dir: { x: frontWest ? -1 : 1, z: 0 }, obstacleId: 'front_door', open: false };
   const frontDoor: Obstacle = { id: exit.obstacleId, kind: 'wall', rect: exitRect, height: HOUSE.wallHeight, clearance: 0 };
 
   // ── Furniture ──
+  const { furniture, rugs, debrisPlacements, spawn } = furnishRooms(root, rooms, doors);
+
+  const living = rooms[0]!;
+  const finalSpawn = spawn ?? { x: (living.rect.minX + living.rect.maxX) / 2, z: (living.rect.minZ + living.rect.maxZ) / 2, roomId: living.id };
+
+  const obstacles: Obstacle[] = [...walls, frontDoor, ...furniture.flatMap((f) => furnitureObstacles(f, FURNITURE[f.defId]!))];
+
+  return {
+    area: 'house',
+    seed: root.seed,
+    bounds: rect(0, 0, W, D),
+    rooms,
+    doorways,
+    walls,
+    furniture,
+    obstacles,
+    rugs,
+    debrisPlacements,
+    spawn: finalSpawn,
+    exit,
+  };
+}
+
+/** What furnishing a set of rooms produced. */
+export interface Furnished {
+  furniture: FurnitureInstance[];
+  rugs: Rug[];
+  debrisPlacements: DebrisPlacement[];
+  /** Set by a template that picks the Run's spawn (the living room: under the couch). */
+  spawn: HouseLayout['spawn'] | null;
+}
+
+/**
+ * Furnishes each room with its template (ROOM_TEMPLATES), keeping furniture out of the doorways
+ * in `doors`. Seeded per room id from `root`, so the same seed and rooms give the same furniture.
+ * Shared by the House (`generateHouse`) and the Floor's Rooms (`generateRoom`).
+ */
+export function furnishRooms(root: Rng, rooms: readonly Room[], doors: readonly DoorSpec[]): Furnished {
+  const { wallThickness: T } = HOUSE;
+  const doorRect = (d: DoorSpec): Rect => seg(d.axis, d.fixed, d.from, d.to, T);
   const furniture: FurnitureInstance[] = [];
   const rugs: Rug[] = [];
   const debrisPlacements: DebrisPlacement[] = [];
@@ -237,25 +291,7 @@ export function generateHouse(seed: string | number): HouseLayout {
     ROOM_TEMPLATES[room.type as IndoorRoomType].furnish(ctx);
   }
 
-  const living = rooms[0]!;
-  const finalSpawn = spawn ?? { x: (living.rect.minX + living.rect.maxX) / 2, z: (living.rect.minZ + living.rect.maxZ) / 2, roomId: living.id };
-
-  const obstacles: Obstacle[] = [...walls, frontDoor, ...furniture.flatMap((f) => furnitureObstacles(f, FURNITURE[f.defId]!))];
-
-  return {
-    area: 'house',
-    seed: root.seed,
-    bounds: rect(0, 0, W, D),
-    rooms,
-    doorways,
-    walls,
-    furniture,
-    obstacles,
-    rugs,
-    debrisPlacements,
-    spawn: finalSpawn,
-    exit,
-  };
+  return { furniture, rugs, debrisPlacements, spawn };
 }
 
 /** Opens the area exit (front door / road barrier): removes its obstacle. Returns false if already open. */

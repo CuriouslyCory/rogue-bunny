@@ -61,9 +61,9 @@ describe('How to play reference', () => {
       expect(cards[i]!.textContent).toContain('Permanent stat limits');
       expect(cards[i]!.textContent).toContain('touch Ability button');
     });
-    expect(cards[0]!.textContent).toContain('3 hearts');
-    expect(cards[1]!.textContent).toContain('5 hearts');
-    expect(cards[2]!.textContent).toContain('2 hearts');
+    expect(cards[0]!.textContent).toContain('hit resistance 0%');
+    expect(cards[1]!.textContent).toContain('hit resistance 25%');
+    expect(cards[2]!.textContent).toContain('hit resistance -25%');
     expect(body().textContent).not.toContain('undefined');
   });
 

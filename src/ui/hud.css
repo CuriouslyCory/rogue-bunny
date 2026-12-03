@@ -76,54 +76,189 @@
   box-shadow: 0 6px 16px rgba(20, 10, 5, 0.25);
 }
 
-/* ── Hearts ───────────────────────────────────────────────── */
-.hearts {
+/* ── Floor card (Room, mass bar, goal) ───────────────────── */
+.room-card {
+  min-width: 190px;
   display: flex;
+  flex-direction: column;
   gap: 4px;
-  padding: 2px 0;
 }
 
-.heart {
-  width: 30px;
-  height: 27px;
-  display: block;
-  filter: drop-shadow(0 2px 0 rgba(42, 29, 23, 0.7)) drop-shadow(0 3px 4px rgba(20, 10, 5, 0.35));
-  transition: transform var(--dur-med) var(--ease-bounce);
+.room-card-title {
+  font-weight: 800;
+  font-size: 0.95rem;
 }
 
-.heart svg {
-  width: 100%;
+/* The mass bar: radius (fill), the Core (red line) and the Doors' fit window (green band). */
+.mass-bar {
+  position: relative;
+  height: 12px;
+  margin: 2px 0;
+  border-radius: 6px;
+  background: rgba(20, 12, 8, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 220, 0.12);
+}
+
+.mass-window {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(108, 196, 161, 0.35);
+  border-left: 2px solid var(--mint);
+  border-right: 2px solid var(--mint);
+  box-sizing: border-box;
+}
+
+.mass-fill {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 0;
+  border-radius: 4px;
+  background: #f3e6d4;
+  transition: width var(--dur-med), background var(--dur-med);
+}
+
+.mass-bar.in-window .mass-fill {
+  background: #bff3b0;
+}
+
+.mass-bar.near-core .mass-fill {
+  background: var(--danger);
+}
+
+/* The hit preview (src/ui/hud.ts): the part of the fill a hit from the nearest Hazard would take. */
+.mass-preview {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(135deg, rgba(40, 20, 10, 0.55) 0 3px, rgba(40, 20, 10, 0.15) 3px 6px);
+  box-shadow: inset 2px 0 0 #fff4e0;
+}
+
+.mass-preview[hidden] {
+  display: none;
+}
+
+/* That hit would take the Bunny below the Core: it ends the Run. */
+.mass-preview.lethal {
+  top: 0;
+  bottom: 0;
+  background: repeating-linear-gradient(135deg, rgba(255, 80, 60, 0.85) 0 3px, rgba(255, 80, 60, 0.35) 3px 6px);
+  box-shadow: inset 2px 0 0 #ffffff;
+}
+
+.mass-core {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--danger);
+  box-shadow: 0 0 0 1px rgba(20, 10, 5, 0.6);
+}
+
+/* A Room with a higher Core was entered: the line and its label pulse (src/ui/hud.ts, CORE_RISE_SECONDS). */
+.mass-core.rise {
+  animation: core-rise 0.6s ease-out 3;
+}
+
+.mass-core-label.rise {
+  animation: core-rise-label 2.5s ease-out;
+}
+
+@keyframes core-rise {
+  0% {
+    box-shadow: 0 0 0 1px rgba(20, 10, 5, 0.6), 0 0 0 0 rgba(255, 120, 100, 0.9);
+  }
+  100% {
+    box-shadow: 0 0 0 1px rgba(20, 10, 5, 0.6), 0 0 0 6px rgba(255, 120, 100, 0);
+  }
+}
+
+@keyframes core-rise-label {
+  0%,
+  60% {
+    color: #ffffff;
+    font-weight: 800;
+  }
+  100% {
+    color: #ffb3a8;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mass-core.rise,
+  .mass-core-label.rise {
+    animation: none;
+  }
+}
+
+.mass-labels {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mass-radius {
+  font-weight: 800;
+}
+
+.mass-core-label {
+  color: #ffb3a8;
+}
+
+.mass-doors {
+  color: #bff3b0;
+}
+
+.room-card-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(42, 29, 23, 0.35);
+  overflow: hidden;
+}
+
+.room-card-fill {
   height: 100%;
-  display: block;
-  fill: var(--berry);
-  stroke: #fff;
-  stroke-width: 2.5px;
-  transition: fill var(--dur-med);
+  width: 0;
+  background: var(--berry);
+  transition: width var(--dur-med);
 }
 
-.heart.empty svg {
-  fill: rgba(42, 29, 23, 0.55);
-  stroke: rgba(255, 255, 255, 0.55);
+.room-card-line {
+  font-size: 0.8rem;
+  opacity: 0.9;
 }
 
-.heart.lost {
-  animation: heart-lost 0.6s var(--ease-out);
+.room-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.hud-widget-health.shake {
-  animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+.room-card-currency {
+  font-weight: 800;
+  font-size: 0.85rem;
 }
 
-.hud-widget-health.heal .heart:not(.empty) {
-  animation: heart-pulse 0.5s var(--ease-bounce);
+.room-card.door-open .room-card-line {
+  color: #bff3b0;
 }
 
-.hearts.low .heart:not(.empty) {
-  animation: heart-pulse 0.9s ease-in-out infinite;
-}
-
-.hearts.invulnerable {
+.room-card.invulnerable {
   animation: blink-soft 0.18s steps(2) infinite;
+}
+
+.hud-widget-room.shake {
+  animation: shake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
 @keyframes shake {
@@ -143,21 +278,6 @@
   40%,
   60% {
     transform: translateX(7px) rotate(2deg);
-  }
-}
-
-@keyframes heart-lost {
-  30% {
-    transform: scale(1.5) rotate(-12deg);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes heart-pulse {
-  50% {
-    transform: scale(1.18);
   }
 }
 
@@ -876,9 +996,12 @@
   .tier-next {
     display: none;
   }
-  .heart {
-    width: 25px;
-    height: 23px;
+  .room-card {
+    min-width: 150px;
+  }
+  .mass-labels {
+    font-size: 0.7rem;
+    column-gap: 6px;
   }
   .hud-counter {
     font-size: var(--fs-md);
@@ -916,11 +1039,82 @@
   display: none;
 }
 
+/* ── Trinkets (src/ui/trinketHud.ts): the Run's Trinkets and set progress ── */
+.hud-trinkets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 230px;
+  padding: 6px 10px;
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+}
+
+.hud-trinkets[hidden] {
+  display: none;
+}
+
+.trinket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trinket-row {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.trinket-name {
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.trinket-tags {
+  min-width: 0;
+  overflow: hidden;
+  opacity: 0.72;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trinket-sets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.trinket-set {
+  padding: 1px 7px;
+  border: 1px solid rgba(255, 240, 220, 0.22);
+  border-radius: var(--radius-pill);
+  background: rgba(255, 247, 236, 0.1);
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.trinket-set.active {
+  border-color: #fff;
+  background: var(--honey);
+  color: var(--cocoa-900);
+  text-shadow: none;
+  box-shadow: 0 0 8px rgba(246, 184, 96, 0.65);
+  opacity: 1;
+}
+
 /* ── Phones: top-centre Tier pill + one-line toast ticker ─────
    .hud-compact is toggled by hud.ts from COMPACT_QUERY (components.ts); the Tier card and the
    toast layer move into the top-centre slot. */
 .hud-compact {
-  /* Room kept clear for the corner clusters (hearts / counter + buttons) beside the pill. */
+  /* Room kept clear for the corner clusters (Floor card / counter + buttons) beside the pill. */
   --hud-side: calc(max(var(--safe-left), var(--safe-right)) + 200px);
 }
 
@@ -1013,6 +1207,37 @@
 .hud-compact .hud-top-right > .hud-widget-pause {
   order: 3;
   flex-basis: auto;
+}
+
+/* The Trinket card keeps its own width on its own line (the 100%-wide rows around it wrap it). */
+.hud-compact .hud-top-right > .hud-widget-trinkets {
+  flex-basis: auto;
+  margin-left: auto;
+  text-align: left;
+}
+
+/* Phones: icons only, so the card fits beside the Room card (names and tags stay in the labels). */
+.hud-compact .hud-trinkets {
+  max-width: 120px;
+  padding: 4px 6px;
+}
+
+.hud-compact .trinket-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  font-size: var(--fs-sm);
+}
+
+.hud-compact .trinket-name,
+.hud-compact .trinket-tags,
+.hud-compact .trinket-set-name {
+  display: none;
+}
+
+.hud-compact .trinket-set {
+  padding: 1px 5px;
 }
 
 .hud-compact .hud-center {

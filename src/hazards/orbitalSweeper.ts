@@ -12,7 +12,7 @@
  * - **Only the Moon stuns it.** The Globe has no obstacles; the poles (the map's north and south
  *   bounds) just end a charge. A charge that runs into a Moon (Debris type `moon.typeId`) the Bunny
  *   can't absorb yet stops against it and stuns it (`chargeBlocked`, `crashStuns`); such a Moon
- *   also blocks it while it hunts. Abilities and Spiky Dash still stun it as usual.
+ *   also blocks it while it hunts. Abilities and Cactus Spine still stun it as usual.
  * - **The Moon swings round.** When it arrives, and every `moon.interval` s while it hunts, if no
  *   Moon the Bunny can't absorb is within `moon.range` of the Bunny, one lands near the Bunny
  *   (between the Bunny and the Sweeper the first time): at least the type's size and `moon.margin`
@@ -101,7 +101,7 @@ export class OrbitalSweeper extends RoboVac9000 {
     const tip = this.netTip;
     const reach = suctionReachFor(n.reach * this.k, b.stats.get('suctionMultiplier'));
     const falloff = suctionFalloff(Math.hypot(b.x - tip.x, b.z - tip.z) - b.radius, 0, reach);
-    applySuction(run, tip.x, tip.z, n.strength, falloff, dt);
+    applySuction(run, tip.x, tip.z, n.strength, falloff, dt, this.size);
   }
 
   /** Moves it out of a blocking Moon it overlaps, to just touching. True if there was one. */

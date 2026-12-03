@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EventBus } from '../core/events';
 import { createRun } from '../game/assembly';
 import { Run } from '../game/run';
+import { mainFloor } from '../systems/spawner';
 import { roomAt } from './house';
 import { GLOBE, generateGlobe } from './globe';
 import { generateContinent } from './continent';
@@ -38,6 +39,16 @@ describe('wrap helpers', () => {
     expect(wrapDeltaX(globe, 5, W - 5)).toBeCloseTo(-10);
     expect(wrapCopies(globe, 2.5 * W)).toEqual([W, 2 * W, 3 * W]);
     expect(wrapCopies(globe, -0.5 * W)).toEqual([-2 * W, -W, 0]);
+  });
+
+  it('mainFloor answers the same on any lap (the bot\'s pocket test past the seam)', () => {
+    const test = mainFloor(globe, 4)!;
+    expect(typeof test).toBe('function');
+    for (const x of [3, 120, 260, 399]) {
+      expect(test(x, 50, 1)).toBe(true);
+      expect(test(x + W, 50, 1)).toBe(true);
+      expect(test(x - 2 * W, 50, 1)).toBe(true);
+    }
   });
 
   it('looks rooms up on any lap', () => {
