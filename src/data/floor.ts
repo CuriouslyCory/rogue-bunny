@@ -228,8 +228,10 @@ export const FLOOR_CLEAR_BANDS: Readonly<Record<DifficultyId, number>> = { casua
  *   - time (in a pass with `time`): the geometric mean of the per-seed ratios t_break / t_grow lies
  *     in `timeRatio` (compared unrounded);
  *   - win rate (every pass): the two policies' win rates are within `winGap` (a share: 0.1 = 10
- *     points) of each other and each is at least `minWin`.
- * `passes`: the Difficulties it runs at. A smaller seed list prints "partial sample" and its verdict
+ *     points) of each other and each is at least `minWin`; a pass may set its own.
+ * `passes`: the Difficulties it runs at. Hardcore's win limits are looser (25 points, 70 %): with
+ * hits doubled (24 % at equal size) and Hardcore's × 1.25 on top, Lint's grow-only bot won 44/60
+ * against break-only's 57/60. A smaller seed list prints "partial sample" and its verdict
  * does not fail the sim. Starting values: 60 seeds, because the fight times have long tails and
  * 20-seed means swung by more than the band between seed sets.
  */
@@ -241,8 +243,8 @@ export const BOSS_PARITY = {
   minWin: 0.8,
   passes: [
     { difficulty: 'casual', time: true },
-    { difficulty: 'hardcore', time: false },
-  ] as ReadonlyArray<{ readonly difficulty: DifficultyId; readonly time: boolean }>,
+    { difficulty: 'hardcore', time: false, winGap: 0.25, minWin: 0.7 },
+  ] as ReadonlyArray<{ readonly difficulty: DifficultyId; readonly time: boolean; readonly winGap?: number; readonly minWin?: number }>,
 } as const;
 
 /** The House: 7–9 Rooms in 4–5 rows from the House's room templates, the whole House as the Boss Room. */

@@ -1701,8 +1701,8 @@ function summarize(fights: BossFight[]): PolicySummary {
  * Hardcore), every seed fought once break-only and once grow-only from the same start.
  *   - Time (Casual): the geometric mean of the per-seed ratios t_break / t_grow (a loss counts as the
  *     whole limit) must lie in BOSS_PARITY.timeRatio.
- *   - Win rate (both passes): the two policies' win rates within BOSS_PARITY.winGap of each other, and
- *     each at least BOSS_PARITY.minWin.
+ *   - Win rate (both passes): the two policies' win rates within the pass's winGap of each other, and
+ *     each at least its minWin (BOSS_PARITY's, unless the pass sets its own: Hardcore does).
  * Only the full sample (s1 … s{BOSS_PARITY.seeds}) gives a verdict; a smaller or other seed list
  * prints "partial sample" and its verdict does not fail the sim. Also printed: arithmetic means and
  * medians, the 90th percentile of winning fights, deaths and time-outs, each 20-seed block's ratio
@@ -1716,11 +1716,13 @@ if (parity && chars.length) {
   const full = paritySeeds.length === BOSS_PARITY.seeds && paritySeeds.every((s, i) => s === `s${i + 1}`);
   const range = (seeds: readonly string[]) => (seeds.length > 1 ? `${seeds[0]}–${seeds[seeds.length - 1]}` : (seeds[0] ?? ''));
   // Both passes, unless --difficulty names one.
-  const passes = opt('difficulty') ? [{ difficulty, time: difficulty !== 'hardcore' }] : BOSS_PARITY.passes;
+  const passes = opt('difficulty') ? [BOSS_PARITY.passes.find((p) => p.difficulty === difficulty) ?? { difficulty, time: difficulty !== 'hardcore' }] : BOSS_PARITY.passes;
   for (const pass of passes) {
+    const winGap = pass.winGap ?? BOSS_PARITY.winGap;
+    const minWin = pass.minWin ?? BOSS_PARITY.minWin;
     console.log(
       `\nBoss parity, ${pass.difficulty}${withAbility ? '' : ', no Abilities'}: break-only vs grow-only from the Boss Room's arrival size, ${paritySeeds.length} seeds (${range(paritySeeds)}), ${BOSS_PARITY.fightSeconds} s limit, a loss counted as the limit.` +
-        `\n  Pass: ${pass.time ? `time ratio (geometric mean of the per-seed t_break / t_grow) in [${lo}, ${hi}]; ` : 'time printed only; '}win rates within ${Math.round(BOSS_PARITY.winGap * 100)} points, each ≥ ${pct(BOSS_PARITY.minWin)}.` +
+        `\n  Pass: ${pass.time ? `time ratio (geometric mean of the per-seed t_break / t_grow) in [${lo}, ${hi}]; ` : 'time printed only; '}win rates within ${Math.round(winGap * 100)} points, each ≥ ${pct(minWin)}.` +
         (full ? '' : `\n  Partial sample: the verdict needs s1–s${BOSS_PARITY.seeds} and is informational here.`),
     );
     for (const characterId of chars) {
@@ -1729,7 +1731,7 @@ if (parity && chars.length) {
       const ratio = pairedRatio(b.fights, g.fights);
       const timeOk = !pass.time || (ratio >= lo && ratio <= hi);
       const gap = Math.abs(b.winRate - g.winRate);
-      const winOk = gap <= BOSS_PARITY.winGap + 1e-9 && b.winRate >= BOSS_PARITY.minWin && g.winRate >= BOSS_PARITY.minWin;
+      const winOk = gap <= winGap + 1e-9 && b.winRate >= minWin && g.winRate >= minWin;
       const ok = timeOk && winOk;
       if (!ok && full) parityFailed = true;
       const verdict = full ? (ok ? 'PASS' : 'FAIL') : ok ? 'pass (partial sample)' : 'fail (partial sample)';
@@ -1751,7 +1753,7 @@ if (parity && chars.length) {
     }
   }
   if (parityFailed) {
-    console.log(`\nBoss parity FAIL: a Character's time ratio left [${lo}, ${hi}] or its win rates differ by more than ${pct(BOSS_PARITY.winGap)} points or fell below ${pct(BOSS_PARITY.minWin)}.`);
+    console.log(`\nBoss parity FAIL: a Character's time ratio left [${lo}, ${hi}] or its win rates broke its pass's limits (see each pass's header).`);
     process.exitCode = 1;
   } else if (full) console.log('\nBoss parity PASS.');
 }

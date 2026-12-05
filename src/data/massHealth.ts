@@ -11,14 +11,14 @@
 export const HIT = {
   /**
    * Share of the Bunny's volume a hit sheds at equal size (scaled by Hazard size / Bunny radius).
-   * Kept at 12 % (4–40 %) with the per-Room Core. With every House Hazard in the rows (slice 7),
-   * 16 % (6–40 %) only added Boss Room deaths in `pnpm sim`: a Bunny hit in a middle row is still
-   * 3–4 × its Core's radius, so the Core's margin, not the share, is what keeps those rows safe.
+   * Doubled from 12 % (4–40 %) to 24 % (8–80 %) after playtesting: dying was far too hard. (Earlier,
+   * with every House Hazard in the rows (slice 7), 16 % (6–40 %) only added Boss Room deaths in
+   * `pnpm sim`: a Bunny hit in a middle row was still 3–4 × its Core's radius.)
    */
-  share: 0.12,
+  share: 0.24,
   /** The share never goes below / above these (before hit resistance). */
-  minShare: 0.04,
-  maxShare: 0.4,
+  minShare: 0.08,
+  maxShare: 0.8,
   /**
    * Volume share one inherited "heart" of healing restores (arriving in a later Area off the Floor),
    * never past the largest size reached this Run.

@@ -8,7 +8,7 @@
  *   massSize(size, bulk?)                     the radius of a ball with a Hazard's mass
  *   dashHit(radius, size, toughness, maxHits, mult?)
  *                                             what a Dash into the weak point deals, or `tooSmall`
- *   hitShare(hazardSize, radius, weight?)     share of the Bunny's volume a hit sheds (4–40 %)
+ *   hitShare(hazardSize, radius, weight?)     share of the Bunny's volume a hit sheds (8–80 %)
  *   coreRadius(realRadius, unit?)             a Core of CORE.share × a radius: a hit below it ends the Run
  *   roomCore(entryMin, arrival, unit?)        a Room's Core, set on entry (`Run.enterRoom`)
  *   dashReachRadius(size, toughness, maxHits) the smallest radius whose Dash hurts a Hazard

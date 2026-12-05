@@ -245,7 +245,8 @@ describe.each(AREA_ORDER.map((area) => ({ area, c: CONTRACTS[area] })))('$area H
     expect(spawned.length).toBeGreaterThan(2);
     expect(bosses).toEqual([]);
 
-    run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.02);
+    // With margin: a hit during the arrival delay must not drop it back under the arrival size.
+    run.bunny.setRadius(bossArrivalRadius(area, run.bunny.stats.get('absorbRatio')) * 1.1);
     step(run, AREA_BOSSES[area].arrivalDelay + 1);
     expect(bosses).toEqual([c.bossName]);
     expect(run.hazards.count(AREA_BOSSES[area].id)).toBe(1);

@@ -260,7 +260,7 @@ describe('the Sun', () => {
   });
 
   /** Holds the Bunny still until a charge ends; returns what happened. */
-  function chargeAt(seed: string, opts: { radius: number; giant?: { type: string; dx: number; size: number }; bunnyZ?: (run: Run) => number; bossDz?: number }) {
+  function chargeAt(seed: string, opts: { radius: number; giant?: { type: string; dx: number; size: number }; bunnyZ?: (run: Run) => number; bossDz?: number; unhurt?: boolean }) {
     const { run, events } = makeRun(seed);
     const b = run.bunny;
     b.coreRealRadius = 0;
@@ -280,6 +280,7 @@ describe('the Sun', () => {
     let last = state();
     events.on('bossStunned', (e) => e.cause === 'wall' && stuns++);
     for (let i = 0; i < 60 * 12 && stuns === 0 && ended === 0; i++) {
+      if (opts.unhurt) b.invulnerable = 1;
       run.hazards.update(1 / 60, run);
       b.teleport(spot.x, spot.z);
       const now = state();
@@ -308,8 +309,9 @@ describe('the Sun', () => {
     const locked = chargeAt('jupiter-locked', { radius: 2.9, giant: { type: 'jupiter', dx: -7, size: 1.5 } });
     expect(debrisLocked(locked.run.bunny, locked.giant!)).toBe(true);
     expect(locked.stuns).toBe(1);
-    // Tier 17 (r 3.2): the same Jupiter is food, and the CME runs through.
-    const open = chargeAt('jupiter-open', { radius: 3.2, giant: { type: 'jupiter', dx: -7, size: 1.5 } });
+    // Tier 17 (r 3.2): the same Jupiter is food, and the CME runs through. Kept unhurt: a CME hit
+    // on the way would shrink it back under Tier 17 and lock Jupiter again.
+    const open = chargeAt('jupiter-open', { radius: 3.2, giant: { type: 'jupiter', dx: -7, size: 1.5 }, unhurt: true });
     expect(isBlockingGiant(open.run, open.giant!)).toBe(false);
     expect(open.charges).toBe(1);
     expect(open.stuns).toBe(0);
